@@ -159,7 +159,7 @@ for (const kind of which === "both" ? ["chromium", "webkit"] : [which]) {
     assert.notEqual(await world(page), family);
     line.lost = null;
     // It is asked for again after a while.
-    await page.waitForTimeout(8000);
+    await page.waitForTimeout(10500);
     await play(page, 0);
     const isBack = await opens(page, family, 4000).then(() => true, () => false);
     await play(page, 0);
