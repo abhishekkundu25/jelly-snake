@@ -98,10 +98,17 @@ export interface SnakeBody {
   step(dt: number, truth: Truth, lumps: readonly Lump[], events: readonly GameEvent[]): void;
 }
 
+/** Liquid that has got out: drops, threads and small puddles on the table. Owned by src/juice, drawn by src/picture. */
+export interface Juice {
+  /** One closed skin for all of it, with a colour for each vertex. The arrays may be longer than what counts. */
+  readonly skin: { readonly position: Float32Array; readonly normal: Float32Array; readonly colour: Uint8Array; readonly index: Uint32Array; readonly vertices: number; readonly indices: number };
+  step(dt: number, truth: Truth, body: SnakeBody, events: readonly GameEvent[]): void;
+}
+
 /** Owned by src/picture. */
 export interface Picture {
   resize(width: number, height: number, ratio: number): void;
-  draw(dt: number, truth: Truth, lumps: readonly Lump[], body: SnakeBody, events: readonly GameEvent[]): void;
+  draw(dt: number, truth: Truth, lumps: readonly Lump[], body: SnakeBody, juice: Juice | null, events: readonly GameEvent[]): void;
   /** The place on the table under a point of the page, for the hand. */
   toTable(x: number, y: number): { readonly x: number; readonly z: number };
 }
