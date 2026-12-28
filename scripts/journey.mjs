@@ -14,7 +14,7 @@ const SCREENS = {
   lying: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
 };
 /** What the page kept from another day. */
-const open = async (screen, query = "", kept = {}, { broken = false, ...more } = {}) => {
+const open = async (screen, query = "", kept = {}, { broken = false, sound = "", ...more } = {}) => {
   const context = await browser.newContext({ ...SCREENS[screen], ...more }), page = await context.newPage(), errors = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
@@ -23,6 +23,18 @@ const open = async (screen, query = "", kept = {}, { broken = false, ...more } =
     else if (!sessionStorage.visited) for (const [key, value] of Object.entries(kept)) localStorage.setItem(`jelly-snake.${key}`, value);
     if (!broken) sessionStorage.visited = 1;
   }, [kept, broken]);
+  if (sound) await context.addInitScript((sound) => {
+    window.heard = [];
+    if (sound === "without a device") return void (window.AudioContext = class { constructor() { throw new DOMException("No", "NotSupportedError"); } });
+    const start = AudioScheduledSourceNode.prototype.start, pan = Object.getOwnPropertyDescriptor(AudioParam.prototype, "value"), make = BaseAudioContext.prototype.createStereoPanner;
+    AudioScheduledSourceNode.prototype.start = function (...all) { window.heard.push({ at: performance.now() }); return start.apply(this, all); };
+    // Where a sound comes from tells which one it is.
+    BaseAudioContext.prototype.createStereoPanner = function () {
+      const panner = make.call(this), put = panner.pan;
+      Object.defineProperty(put, "value", { get: () => pan.get.call(put), set: (value) => (window.heard.push({ at: performance.now(), pan: value }), pan.set.call(put, value)) });
+      return panner;
+    };
+  }, sound);
   await page.goto(address + query);
   await page.waitForFunction(() => window.jellysnake && !document.getElementById("wake"), undefined, { polling: 50 });
   return { page, context, errors, name: screen };
@@ -202,6 +214,40 @@ for (const [what, before, more] of [["nonsense", { best: "x", fruits: "-3e999", 
   await page.keyboard.press("Space");
   await phase(page, "running", 500);
   await done(one, `memory of ${what}: ok`);
+}
+for (const how of ["heard", "muted", "without a device", "never unlocked"]) {
+  // Four notes as a world opens, water as another one washes in, and nothing breaks where there is no sound.
+  const one = await open("wide", "?fruits=39", how === "muted" ? { muted: "1" } : {}, { sound: how }), { page } = one;
+  const heard = () => page.evaluate(() => window.heard.splice(0));
+  if (how === "never unlocked") await page.mouse.move(700, 450), await page.mouse.move(800, 480, { steps: 8 });
+  await round(page, 1);
+  await page.waitForTimeout(1000);
+  await heard();
+  const opening = await page.evaluate(async () => {
+    while (window.jellysnake.world.family === "orchard") await new Promise(requestAnimationFrame);
+    const seen = performance.now();
+    await new Promise((done) => setTimeout(done, 300));
+    return window.heard.splice(0).map(({ at, ...rest }) => ({ ...rest, late: at - seen }));
+  });
+  const isHeard = how === "heard", pans = (all) => [...new Set(all.filter(({ pan }) => pan !== undefined).map(({ pan }) => +pan.toFixed(2)))];
+  if (isHeard) assert.deepEqual(pans(opening), [-0.48, -0.16, 0.16, 0.48], "four notes from left to right"), assert.ok(opening.every(({ late }) => Math.abs(late) < 40), "with the first picture of it");
+  else assert.deepEqual(opening, []);
+  await page.waitForTimeout(400);
+  if (how !== "never unlocked") {
+    await page.keyboard.press("Space");
+    await phase(page, "running", 500);
+    await page.waitForTimeout(60);
+    const into = await heard();
+    assert.equal(into.length > 0, isHeard), assert.ok(!into.some(({ pan }) => pan === -0.75), "no water where nothing washes in");
+    await round(page, 1);
+    await page.waitForTimeout(450);
+    await heard();
+    await page.keyboard.press("Space");
+    await phase(page, "running", 500);
+    await page.waitForTimeout(60);
+    assert.equal((await heard()).some(({ pan }) => pan === -0.75), isHeard, "water crosses the field with the wash");
+  }
+  await done(one, `sound ${how}: ok`);
 }
 {
   // The line when the next world is near, and `?world=`.
