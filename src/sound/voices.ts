@@ -12,8 +12,10 @@ function suction(ctx: BaseAudioContext) {
     const envelope = Math.min(t / .029, Math.exp((.029 - t) / .01));
     const hit = Math.max(0, t - .029);
     const cycles = 153 * hit + 201 * .014 * (1 - Math.exp(-hit / .014));
-    const body = .205 * Math.min(1, hit / .005) * Math.exp(-hit / .046) * Math.sin(2 * Math.PI * cycles);
-    samples[i] = envelope * (.19 * band + .085 * Math.sin(phase)) + body;
+    const angle = 2 * Math.PI * cycles;
+    const body = Math.sin(angle) + .27 * Math.sin(2 * angle) + .18 * Math.sin(3 * angle);
+    const weight = .36 * Math.min(1, hit / .009, (.32 - t) / .015) * Math.exp(-hit / .066);
+    samples[i] = envelope * (.285 * band + .135 * Math.sin(phase)) + weight * body;
   }
   function bead(at: number, hz: number, gain: number, decay: number) {
     for (let i = Math.round(at * rate); i < samples.length; i++) {
@@ -22,8 +24,8 @@ function suction(ctx: BaseAudioContext) {
       samples[i] += gain * Math.min(1, t / .002) * Math.exp(-t / decay) * Math.sin(2 * Math.PI * cycles);
     }
   }
-  bead(.029, 625, .16, .009);
-  bead(.066, 395, .086, .015);
+  bead(.029, 625, .1, .011);
+  bead(.066, 395, .144, .02);
   return clip;
 }
 
@@ -43,7 +45,7 @@ function rebound(ctx: BaseAudioContext, hz: number) {
 
 export function voices(ctx: BaseAudioContext) {
   const ceiling = ctx.createWaveShaper();
-  ceiling.curve = Float32Array.from({ length: 1025 }, (_, i) => .56 * Math.tanh((i - 512) / 220));
+  ceiling.curve = Float32Array.from({ length: 1025 }, (_, i) => .7 * Math.tanh((i - 512) / 170));
   ceiling.connect(ctx.destination);
 
   const pull = suction(ctx), low = rebound(ctx, 294), high = rebound(ctx, 588);
@@ -132,14 +134,14 @@ export function voices(ctx: BaseAudioContext) {
       wet.playbackRate.value = 1 / size;
       wet.connect(out);
       wet.start(at);
-      spring(out, pop + .004, f, .265 * Math.min(1, 510 / f));
+      spring(out, pop + .004, f, .424 * Math.min(1, 530 / f));
       if (big) {
-        tone(out, pop, 86, .38, .005, .14, 354 / size, .033);
-        tone(out, pop, 172, .16, .014, .12, 336, .033);
+        tone(out, pop, 86, .505, .009, .16, 354 / size, .033);
+        tone(out, pop, 172, .214, .014, .135, 336, .033);
         for (const side of [-1, 1]) {
           const fan = pan(x);
           fan.pan.setValueAtTime(x, pop).linearRampToValueAtTime(side * .91, pop + .23);
-          spray(fan, pop + (side < 0 ? .006 : .021), 540, 1950, .35, .049, .13);
+          spray(fan, pop + (side < 0 ? .006 : .021), 540, 1950, .435, .049, .13);
           bubble(fan, pop + .102 + .051 * side, 480 + 200 * side, .134);
           bubble(fan, pop + .24 + .039 * side, 740 - 140 * side, .09);
         }
@@ -152,14 +154,14 @@ export function voices(ctx: BaseAudioContext) {
     },
     tail(at: number, x: number, f: number, big: boolean) {
       const out = pan(x);
-      spring(out, at, f, big ? .157 : .115, true);
-      bubble(out, at + .023, 1.35 * f, .051);
+      spring(out, at, f, big ? .211 : .161, true);
+      bubble(out, at + .023, 1.35 * f, .075);
     },
     rub(at: number, x: number, force: number) {
       const out = pan(x);
-      spray(out, at, 1140, 360, .131 * force, .013, .03);
-      tone(out, at, 138, .055 * force, .008, .041, 285);
-      bubble(out, at + .03, 310 + Math.random() * 98, .028 * force);
+      spray(out, at, 1140, 360, .09 * force, .013, .03);
+      tone(out, at, 138, .039 * force, .008, .041, 285);
+      bubble(out, at + .03, 310 + Math.random() * 98, .02 * force);
     },
     press(at: number, x: number, rim: boolean) {
       const gate = ctx.createGain();

@@ -124,7 +124,7 @@ export function score(ctx: BaseAudioContext) {
         if (p > .12 && p < .91) {
           const size = .72 + Math.random() * .61;
           const f = ((front.big ? 114 : 152) + 55 * p) / size;
-          band.travel(at, along(front.at), f, (front.big ? .085 : .058) * size);
+          band.travel(at, along(front.at), f, (front.big ? .061 : .042) * size);
           nextBubble = time + .067 + .134 * Math.random() ** 2;
         }
       }
@@ -136,7 +136,7 @@ export function score(ctx: BaseAudioContext) {
       const i = Math.min(count - 1, Math.floor(count * (ending.elapsed / ending.duration)));
       if (i >= next) {
         const progress = i / (count - 1);
-        band.pop(at, positions[i], pitch(place, 8 - Math.round(progress * 10)), .17 * Math.min(1, Math.sqrt(18 / count)));
+        band.pop(at, positions[i], pitch(place, 8 - Math.round(progress * 10)), .226 * Math.min(1, Math.sqrt(18 / count)));
         ending.next = i + 1;
       }
     }

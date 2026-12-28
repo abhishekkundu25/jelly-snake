@@ -30,16 +30,18 @@ The opening D major pentatonic scale changes to B minor, G major, A major and E 
 
 Only one lump gurgles at a time. The sound takes its position from the spine under the leading lump. The strongest self-contact can make a rub every 136 ms. The press rises into a squeak and the deepest point reached sets the strength of the release.
 
-At `bitten` the sound saves the pan positions before the spine comes apart. The pops follow the same count and duration as the number, with at least four for a short snake and at most one per picture. A new best gets a higher closing chord. Starting again fades the previous round.
+At `bitten` the sound saves the pan positions before the spine comes apart. The pops and the number use the duration in `bitten.time`, with at least four for a short snake and at most one per picture. A new best gets a higher closing chord. Starting again fades the previous round.
 
-## Silent checks
+## Mix and silent checks
 
-Run `node tests/sound.mjs` and `node tests/sound.mjs --webkit`. Add `--spectrum` to write the two spectrograms under `tests/sound-*.png`. The script uses the guarded headless browsers, renders stereo at 48 kHz offline and pipes samples directly to the meter. It records the rules and body again on each run, steering straight at the fruit with seed 20 and a previous best of 6. Changes to the rules can change the take.
+The bite has a longer low pulse with two quiet harmonics to carry its weight on small speakers. The pull and the second bubble are louder and the first, sharpest bubble is softer. A fixed soft saturation curve rounds off peaks without changing the gain of the next sound.
 
-In one 25.08 s round the snake ate 24 fruits including two big and two rainbow fruits, touched itself in 115 frames and finished at 28. Both browsers measured −22.4 LUFS integrated. True peaks were −6.0 dBTP in Chromium and −6.1 dBTP in WebKit. Two 300 Hz high-pass filters gave −25.3 LUFS. Two 4 kHz high-pass filters left 31.2 dB less energy than the full mix. The reference in Room for One More measured −15.8 LUFS and −3.8 dBTP.
+Run `node tests/sound.mjs` and `node tests/sound.mjs --webkit`. Add `--spectrum` for spectrograms under `tests/sound-*.png`. The script records a round in the guarded headless browser, stepping rules, body and juice together at 60 Hz. It steers straight at the fruit with seed 20 and a previous best of 6. It replays the recorded events, touches and spine positions offline in stereo at 48 kHz and pipes samples directly to the meter.
 
-The separate cue test includes stacked effects, a press and escape and a change of harmony. It measured −21.2 LUFS and −6.4 dBTP. The first 25 ms of the pull measured −29.2 dBFS RMS and the following pop −17.6 dBFS RMS over 65 ms. The peak pitch rose from 294 to 880 Hz, then reached 740 Hz at the same heat in the next place.
+With the game at `51d7751`, the previous mix measured −24.1 LUFS in Chromium. In the new mix both browsers measured **−17.1 LUFS integrated and −3.2 dBTP**. The two runs took different paths. Chromium ate 23 fruits in 48.62 s and WebKit ate 19 in 40.70 s. Both ate two big and two rainbow fruits. Two 300 Hz high-pass filters gave −20.1 LUFS in Chromium and −20.5 in WebKit.
 
-The sound alone packed to 3,481 bytes with gzip. Scheduling in the recorded round took 0.030 ms at p99 and 0.245 ms worst in Chromium. The separate cue test hit 0.345 ms on the first gurgle. WebKit rounded individual frames to 0 or 1 ms. These timings exclude opening the device and processing on the audio thread. They cannot guarantee every frame stays under 0.3 ms.
+In the separate cue test the ordinary bite gained 7.5 dB, the big fruit gained 5.9 dB and the rub gained 1.5 dB. The phone filter left the bite at −16.9 dBFS RMS over 120 ms and the tail bloop at −25.6 over 75 ms. The travelling bubble and contact measured −38.3 and −38.0. The test also checks stacked effects, the rise in pitch, the first change of harmony and five pop onsets at each of two ending durations, 0.75 and 1.4 s.
 
-Both browsers passed the idle, hidden page and mute checks. A separate check of the game page covered M, a reload while muted, the button, the first bite and M during play. Output stayed at zero. No one listened to these renders. The measurements cannot judge how the wet detail feels, whether the top note wears thin, or the balance on a real phone.
+The sound packed to 3,509 bytes with gzip. The recorded round took 0.035 ms at p99 and 0.295 ms worst to schedule in Chromium. The separate cue test had a cold first gurgle at 3.085 ms. WebKit rounded individual frames to 0 or 1 ms. These timings exclude opening the device and processing on the audio thread.
+
+Both browsers passed the idle, hidden page and mute checks. Output stayed at zero. The measurements cannot judge the feel of the wet detail, fatigue over many rounds or the balance on a real phone.
