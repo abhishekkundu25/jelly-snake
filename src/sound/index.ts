@@ -1,4 +1,5 @@
 import type { GameEvent, Lump, SnakeBody, Truth } from "../contract";
+import type { Melody } from "../worlds/world";
 import { score } from "./score";
 
 const key = "jelly-snake.muted";
@@ -6,6 +7,7 @@ const key = "jelly-snake.muted";
 export function createSound() {
   let muted = false, unlocked = false, awake = false;
   let ctx: AudioContext | undefined, music: ReturnType<typeof score> | undefined;
+  let melody: Melody | undefined;
   let phase: Truth["phase"] = "waiting";
   let timer = 0, lastEnd = 0, near = false;
   try { muted = localStorage.getItem(key) === "1"; } catch {}
@@ -14,7 +16,7 @@ export function createSound() {
     if (ctx || muted || document.hidden) return;
     try {
       ctx = new AudioContext({ latencyHint: "interactive" });
-      music = score(ctx);
+      music = score(ctx, melody);
       void ctx.suspend().catch(() => {});
     } catch { /* The page can still play without an audio device. */ }
   }
@@ -60,6 +62,14 @@ export function createSound() {
 
   return {
     unlock, rest,
+    enter(next: Melody) {
+      melody = next;
+      music?.enter(next);
+    },
+    opened(next: Melody) {
+      if (muted || !unlocked || !ctx || !music || document.hidden) return;
+      wake(music.opened(ctx.currentTime + .004, next));
+    },
     get muted() { return muted; },
     set muted(value: boolean) {
       muted = value;

@@ -1,45 +1,54 @@
 import type { GameEvent, Lump, SnakeBody, Truth } from "../contract";
 import { FEEL } from "../body/feel";
 import { HOLD, seenAt } from "../body/gulp";
+import type { Melody } from "../worlds/world";
+import { melodyOf, scaleAt } from "../worlds/melodies";
 import { voices } from "./voices";
 
-const major = [0, 2, 4, 7, 9], minor = [0, 3, 5, 7, 10];
 const shimmer = [5, 7, 8, 6];
-const places = [
-  { root: 293.665, scale: major },
-  { root: 246.942, scale: minor },
-  { root: 195.998, scale: major },
-  { root: 220, scale: major },
-  { root: 329.628, scale: major },
-];
 
-function pitch(place: number, degree: number) {
-  const { root, scale } = places[place];
-  const octave = Math.floor(degree / 5);
-  return root * 2 ** (octave + scale[degree - octave * 5] / 12);
+function pitch(melody: Melody, place: number, degree: number) {
+  const scale = scaleAt(melody, place);
+  const semitones = degree < 0 ? scale[degree + 5] - 12 : scale[degree];
+  return melody.roots[place] * 2 ** (semitones / 12);
 }
 
-export function score(ctx: BaseAudioContext) {
+export function score(ctx: BaseAudioContext, melody = melodyOf("orchard", 0)) {
   const band = voices(ctx);
+  let bite = 0;
+  let reply: { time: number; x: number; degree: number } | undefined;
+  function enter(next: Melody) {
+    melody = next;
+    bite = 0;
+  }
+
+  function opened(at: number, next: Melody) {
+    clear(at);
+    [0, 3, 5, 8].forEach((d, i) => {
+      band.answer(next.voice, at + [0, .066, .122, .23][i], -.48 + i * .32, pitch(next, 0, d), .16);
+    });
+    return band.until;
+  }
+
   let place = -1, time = 0, nextRub = 0, nextBubble = 0, deepest = 0;
   let coil = false, pressedX = 0;
   let wave: { start: number; next: number; best: boolean; place: number } | undefined;
   let release: ((at: number) => void) | undefined;
   let ending: { elapsed: number; duration: number; next: number; positions: Float32Array } | undefined;
-  const tune: { time: number; x: number; f: number; gain: number; attack: number; decay: number }[] = [];
+  const chords: { time: number; x: number; f: number; gain: number; attack: number; decay: number }[] = [];
 
   function clear(at: number, immediate = false) {
     band.stop(at, immediate);
-    wave = release = ending = undefined;
+    wave = release = ending = reply = undefined;
     coil = false;
     place = -1;
-    nextBubble = nextRub = deepest = tune.length = 0;
+    nextBubble = nextRub = deepest = chords.length = 0;
   }
 
   function chord(degrees: number[], delay: number, spacing: number, level: number, attack: number, decay: number) {
-    degrees.forEach((d, i) => tune.push({
+    degrees.forEach((d, i) => chords.push({
       time: time + delay + i * spacing, x: (i % 2 ? 1 : -1) * (.23 + i * .07),
-      f: pitch(place, d), gain: level, attack, decay,
+      f: pitch(melody, place, d), gain: level, attack, decay,
     }));
   }
 
@@ -58,11 +67,22 @@ export function score(ctx: BaseAudioContext) {
         case "start":
           clear(at);
           place = Math.min(4, Math.floor(truth.length / 25));
-          if (previous === "bitten" || previous === "over") band.again(at, head);
+          bite = 0;
+          if (previous === "bitten" || previous === "over") band.wash(at, head, melody.roots[place]);
           break;
         case "gulp": {
           const degree = Math.round(truth.heat * 8);
-          band.bite(at, head, pitch(place, degree), event.fruit.big);
+          const { voice, tune } = melody;
+          band.bite(voice, at, head, pitch(melody, place, degree), event.fruit.big);
+          const step = tune[bite++ % tune.length];
+          reply = undefined;
+          if (!event.fruit.big && !event.fruit.rare) {
+            // Leap early, linger on repeated notes. Leave the feast and rainbow to their own runs.
+            const beat = voice === "bell" ? .091 : voice === "pluck" ? .053 : .074;
+            const leap = Math.abs(tune[bite % tune.length] - step);
+            const delay = beat * (leap === 0 ? 4 : leap <= 2 ? 3 : 2);
+            reply = { time: time + delay, x: -.65 * head, degree: step };
+          }
           if (event.fruit.big) wave = { start: time + HOLD, next: 0, best: false, place };
           if (event.fruit.rare) chord([0, 1, 2, 3, 4, 5, 6, 7, 8], .084, .066, .095, .009, .094);
           nextBubble = time + .087;
@@ -70,8 +90,8 @@ export function score(ctx: BaseAudioContext) {
         }
         case "grown": {
           // When the head reaches the top note, let the colour answer at the tail.
-          const answer = truth.heat < .95 ? 0 : [0, 3, -2, 2, 0, 3][event.colour] ?? 0;
-          band.tail(at, along(truth.length), pitch(place, answer), event.big);
+          const answer = truth.heat < .95 ? 0 : melody.tune[event.colour] ?? 0;
+          band.tail(melody.voice, at, along(truth.length), pitch(melody, place, answer), event.big);
           break;
         }
         case "best":
@@ -80,7 +100,7 @@ export function score(ctx: BaseAudioContext) {
           break;
         case "place":
           place = event.step;
-          chord([-5, -2, 0, place === 1 ? 1 : 2, 3], .012, .076, .108, .165, .37);
+          chord([-5, -2, 0, scaleAt(melody, place)[1] === 3 ? 1 : 2, 3], .012, .076, .108, .165, .37);
           break;
         case "press":
           release?.(at);
@@ -94,8 +114,8 @@ export function score(ctx: BaseAudioContext) {
         case "bitten": {
           release?.(at);
           release = undefined;
-          wave = undefined;
-          tune.length = 0;
+          wave = reply = undefined;
+          chords.length = 0;
           // The spine disappears as the jellies break away. Keep the whole path for the count.
           const count = Math.max(4, truth.score + 1);
           const positions = Float32Array.from({ length: count }, (_, i) => along(truth.length * (1 - i / (count - 1))));
@@ -128,16 +148,21 @@ export function score(ctx: BaseAudioContext) {
         coil = false;
       }
 
+      if (reply && reply.time <= time + .033) {
+        band.answer(melody.voice, at + Math.max(0, reply.time - time), reply.x, pitch(melody, place, reply.degree),
+          melody.voice === "drop" ? .086 : .122);
+        reply = undefined;
+      }
       if (wave) {
         const distance = (time - wave.start) * FEEL.best.speed - 1;
         const landed = distance >= truth.length;
         const spacing = wave.best ? Math.max(3.5, truth.length / 7) : 3.5;
         if (landed) {
-          band.glint(at, along(truth.length), pitch(wave.place, wave.best ? 8 : 5), wave.best ? .123 : .078);
+          band.glint(at, along(truth.length), pitch(melody, wave.place, wave.best ? 8 : 5), wave.best ? .123 : .078);
           wave = undefined;
         } else if (distance >= spacing * wave.next && distance < truth.length - 1.8) {
           const degree = wave.best ? 1 + Math.floor(7 * distance / truth.length) : shimmer[wave.next % shimmer.length];
-          band.glint(at, along(distance), pitch(wave.place, degree), wave.best ? .099 : .063);
+          band.glint(at, along(distance), pitch(melody, wave.place, degree), wave.best ? .099 : .063);
           wave.next++;
         }
       }
@@ -174,19 +199,19 @@ export function score(ctx: BaseAudioContext) {
       const i = Math.min(count - 1, Math.floor(count * (ending.elapsed / ending.duration)));
       if (i >= next) {
         const progress = i / (count - 1);
-        band.pop(at, positions[i], pitch(place, 8 - Math.round(progress * 10)), .226 * Math.min(1, Math.sqrt(18 / count)));
+        band.pop(at, positions[i], pitch(melody, place, 8 - Math.round(progress * 10)), .226 * Math.min(1, Math.sqrt(18 / count)));
         ending.next = i + 1;
       }
     }
 
-    for (let i = tune.length - 1; i >= 0; i--) {
-      const note = tune[i];
+    for (let i = chords.length - 1; i >= 0; i--) {
+      const note = chords[i];
       if (note.time > time + .033) continue;
       band.note(at + Math.max(0, note.time - time), note.x, note.f, note.gain, note.attack, note.decay);
-      tune.splice(i, 1);
+      chords.splice(i, 1);
     }
     return band.until;
   }
 
-  return { hear, clear };
+  return { hear, clear, enter, opened };
 }
