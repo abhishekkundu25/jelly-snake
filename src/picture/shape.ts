@@ -25,7 +25,7 @@ export class Shape {
   /** Of what grows: red, green, blue, and for a leaf how far across, from 1 to 2. */
   readonly green: number[] = [];
   /** Where a skin comes back to its first points: those look the same way. */
-  private readonly seams: number[] = [];
+  readonly seams: number[] = [];
 
   /**
    * A closed skin of rings from one end to the other. All points of the first ring are one, and so are those of the last,

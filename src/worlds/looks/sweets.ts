@@ -1,9 +1,9 @@
 import type { Mood } from "../../picture/moods";
 import type { FruitRecipe, Look, Pattern } from "../world";
-import { juice, type Rgb } from "./colour";
+import { juice, light, type Rgb } from "./colour";
 import { dice, type Dice } from "./dice";
 import { mended, type Tone } from "./mend";
-import { inksOf, moodOf } from "./seen";
+import { apart, bare, inksOf, moodOf, shown } from "./seen";
 
 /** What the counter is covered with, and the light on it. */
 interface Counter { readonly title: string; readonly ground: Rgb; readonly lamp: Rgb; readonly room: Rgb }
@@ -53,8 +53,14 @@ export function sweets(seed: number): Look {
   for (const next of others) if (pale.length < 2 && next !== first && far(next, pale.at(-1) ?? first)) pale.push(next);
   const moods: Mood[] = [first, ...pale, dark[0]!, dark[1]!].map(({ ground: [L, C, hue], lamp, room }) => moodOf([L + chance.sway(0.012), C, hue + chance.sway(7)], lamp, room, L > 0.6 ? 0.45 : 0.31));
   const wanted = (seed === 0 ? CHORDS[0]! : chance.pick(CHORDS)).map(([name, L, C, hue]): Tone => [name, L + chance.sway(0.02), C, hue + chance.sway(8)]);
-  const cream = juice(...chance.pick(seed === 0 ? CREAMS.slice(0, 1) : CREAMS)), kinds = seed === 0 ? ["wrapped", "slice", "drop", "bean", "lolly", "heart", "ring"] : chance.mixed(Object.keys(KINDS)).slice(0, 7);
-  const fruits = kinds.map((kind): FruitRecipe => ({ kind, seed: chance.whole(), ...KINDS[kind]!(chance, cream) })).map((recipe, i) => ({ ...recipe, sugar: (recipe.sugar ?? 0) * (i < 6 && wanted[i]![1] > 0.84 ? 0.35 : 1) }));
+  const seen = shown(bare(moods[0]!)), stands = ([, L, C, hue]: Tone): number => apart(light(L, C, hue), seen);
+  /** What goes with a juice: some cream or another juice, but nothing that is lost on this ground. */
+  const beside = (i: number): FruitRecipe["other"] => {
+    const all = [...CREAMS, ...[2, 3].map((k): Tone => ((tone) => [tone[0], Math.min(0.93, tone[1] + 0.12), 0.7 * tone[2], tone[3]])(wanted[(i + k) % 6]!))], good = all.filter((tone) => stands(tone) > 0.11);
+    return juice(...(seed === 0 ? CREAMS[0]! : chance.pick(good.length ? good : [all.sort((a, b) => stands(b) - stands(a))[0]!])));
+  };
+  const kinds = seed === 0 ? ["wrapped", "slice", "drop", "bean", "lolly", "heart", "ring"] : chance.mixed(Object.keys(KINDS)).slice(0, 7);
+  const fruits = kinds.map((kind, i): FruitRecipe => ({ kind, seed: chance.whole(), ...KINDS[kind]!(chance, beside(i)) })).map((recipe, i) => ({ ...recipe, sugar: (recipe.sugar ?? 0) * (i < 6 && wanted[i]![1] > 0.84 ? 0.35 : 1) }));
   const stuff = { deep: 1.5, murk: 0.7, cloud: chance.between(0.8, 1.15), glow: 0 }, ink = chance.pick<Rgb>([[1.00, 0.95, 0.88], [1.02, 1.00, 0.97], [1.05, 0.84, 0.88], [1.05, 0.98, 0.76]]);
   const pattern: Pattern = seed === 0 ? { kind: "bands", size: 0.95, strength: 1, turns: 1, ink: [1, 0.95, 0.88] }
     : chance.next() < 0.62 ? { kind: "bands", size: chance.between(0.55, 1.5), strength: 1, turns: chance.pick([-2, -1, 0, 1, 1, 2]), ink } : { kind: "pearls", size: chance.between(0.30, 0.55), strength: 1, ink };

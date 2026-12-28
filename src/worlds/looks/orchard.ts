@@ -28,22 +28,27 @@ const PLACES: readonly (readonly Mood[])[] = [
 
 const TONES: readonly Tone[] = [["cherry", 0.63, 0.25, 20], ["orange", 0.74, 0.185, 58], ["lemon", 0.89, 0.18, 96], ["lime", 0.82, 0.23, 135], ["blueberry", 0.52, 0.22, 268], ["grape", 0.60, 0.26, 306], ["mint", 0.83, 0.15, 178]];
 const flesh = (chance: Dice, L: number, C: number, hue: number): Partial<FruitRecipe> => ({ other: juice("", L, C, hue + chance.sway(8)) });
-const LIME: readonly (readonly [string, ((chance: Dice) => Partial<FruitRecipe>)?])[] = [["half"], ["half", (chance) => flesh(chance, 0.84, 0.20, 128)], ["apple"], ["pear"], ["grape"]];
+/** A cut fruit is firmer than its juice, or a pale one would be lost on pale ground. */
+const cut = (chance: Dice, L: number, C: number, hue: number): Partial<FruitRecipe> => ({ ...flesh(chance, L, C, hue), milk: 0.6 });
+const LIME: readonly (readonly [string, ((chance: Dice) => Partial<FruitRecipe>)?])[] = [["half"], ["half", (chance) => cut(chance, 0.84, 0.20, 128)], ["apple"], ["pear"], ["grape"]];
 /** What a juice may have been squeezed from. */
 const SLOTS: readonly typeof LIME[] = [
   [["cherry"], ["cherry"], ["strawberry"], ["apple"], ["raspberry"]],
-  [["orange"], ["orange"], ["plum", (chance) => flesh(chance, 0.66, 0.22, 28)], ["half", (chance) => flesh(chance, 0.76, 0.18, 60)]],
-  [["lemon"], ["lemon"], ["pear"], ["half", (chance) => flesh(chance, 0.91, 0.17, 100)], ["apple"]],
+  [["orange"], ["orange"], ["plum", (chance) => flesh(chance, 0.66, 0.22, 28)], ["half", (chance) => cut(chance, 0.73, 0.19, 54)]],
+  [["lemon"], ["lemon"], ["pear"], ["half", (chance) => cut(chance, 0.91, 0.17, 100)], ["apple"]],
   LIME,
   [["blueberry"], ["blueberry"], ["plum", (chance) => flesh(chance, 0.55, 0.22, 310)]],
-  [["grape"], ["grape"], ["raspberry"], ["plum", (chance) => flesh(chance, 0.62, 0.22, 0)], ["half", (chance) => flesh(chance, 0.70, 0.22, 2)]],
+  [["grape"], ["grape"], ["raspberry"], ["plum", (chance) => flesh(chance, 0.62, 0.22, 0)], ["half", (chance) => cut(chance, 0.70, 0.22, 2)]],
   [["apple"], ["pear"], ["strawberry"], ["grape"], ["cherry"]],
 ];
+
+/** What is left when all of a slot are taken. */
+const REST = ["apple", "pear", "strawberry", "grape", "cherry", "raspberry", "plum"];
 
 function fruitsOf(chance: Dice): FruitRecipe[] {
   const taken = new Set<string>();
   return SLOTS.map((slot) => {
-    const [kind, more] = chance.mixed(slot).find(([kind]) => !taken.has(kind)) ?? slot[0]!;
+    const [kind, more] = chance.mixed(slot).find(([kind]) => !taken.has(kind)) ?? [REST.find((kind) => !taken.has(kind))!];
     taken.add(kind);
     return { kind, seed: chance.whole(), ...more?.(chance) };
   });

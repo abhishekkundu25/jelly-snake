@@ -10,12 +10,12 @@ export type Tone = readonly [name: string, light: number, strong: number, hue: n
  * How far apart things have to be for the eye, at every mood: the snake and the fruits from the ground, any two juices from
  * each other, and any two for whoever is colour blind. The first orchard (seed 0) has 0.12, 0.09 and 0.02.
  */
-export const LEAST = { ground: 0.16, juices: 0.12, blind: 0.04 };
+export const LEAST = { ground: 0.16, juices: 0.12, blind: 0.04, flesh: 0.11 };
 
 const tones = ([name, L, C, hue]: readonly [string, number, number, number]): Colour => juice(name, L, C, hue);
 const finish = ({ milk = 0, sugar = 0, glow = 0 }: FruitRecipe): { milk: number; sugar: number; light: number } => ({ milk, sugar, light: 0.4 * glow });
 
-export interface Fault { readonly kind: keyof typeof LEAST; readonly by: number; readonly one: number; /** The other juice, or -1 for the ground. */ readonly other: number; /** Whether it is lighter than that. */ readonly isLight: boolean }
+export interface Fault { /** `flesh` is that of a cut fruit, against the ground. */ readonly kind: keyof typeof LEAST; readonly by: number; readonly one: number; /** The other juice, or -1 for the ground. */ readonly other: number; /** Whether it is lighter than that. */ readonly isLight: boolean }
 
 /** All that cannot be told apart well enough in it. */
 export function faults({ colours, fruits, jelly: stuff, moods }: Pick<Look, "colours" | "fruits" | "jelly" | "moods">): Fault[] {
@@ -29,6 +29,9 @@ export function faults({ colours, fruits, jelly: stuff, moods }: Pick<Look, "col
         const by = apart(seen, ground);
         if (by < LEAST.ground) all.push({ kind: "ground", by, one, other: -1, isLight: even(seen)[0] > light });
       }
+      if (recipe?.kind !== "half" || !recipe.other) return;
+      const flesh = jelly(recipe.other, stuff, mood, finish(recipe)), by = apart(flesh, ground);
+      if (by < LEAST.flesh) all.push({ kind: "flesh", by, one, other: -1, isLight: even(flesh)[0] > light });
     });
   });
   // The jelly keeps its colours in every mood, so the first one stands for all.
@@ -43,11 +46,11 @@ export function faults({ colours, fruits, jelly: stuff, moods }: Pick<Look, "col
 
 const ROUNDS = 60;
 
-/** Moves the juices apart, a little at a time, until everything in this world can be told from everything else. */
+/** Moves the juices apart, a little at a time, until each can be told from the ground and from the others. */
 export function mended(wanted: readonly Tone[], rest: Pick<Look, "fruits" | "jelly" | "moods">): Colour[] {
   const now = wanted.map((tone) => [...tone] as [string, number, number, number]);
   for (let round = 0; round < ROUNDS; round++) {
-    const colours = now.map(tones), wrong = faults({ ...rest, colours });
+    const colours = now.map(tones), wrong = faults({ ...rest, colours }).filter(({ kind }) => kind !== "flesh");
     if (!wrong.length) return colours;
     for (const { kind, one, other, isLight } of wrong) {
       const a = now[one]!;

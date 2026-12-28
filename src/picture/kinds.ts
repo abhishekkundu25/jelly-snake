@@ -39,7 +39,7 @@ const KINDS = {
     plant: new Shape().stalk([[-1.22, -0.14, 0], [-1.36, -0.10, -0.02], [-1.46, -0.02, -0.06]], stalk, 0.06).leaf([-1.24, -0.06, 0], -0.75, 1.0, leaf),
   }),
   /** Half a fruit with the cut upwards: a whole lime is only a green ball from above. */
-  half: ({ own, other, random }) => {
+  half: ({ own, other, milk = 0, random }) => {
     const parts = 8 + Math.floor(3 * random()), flesh = other?.dye ?? ([205, 246, 96] as const), pith = [250, 253, 226] as const, CUT = 0.12, FACE = 14, line: [number, number][] = [];
     for (let i = 0; i <= FACE; i++) line.push([(0.97 * i) / FACE, CUT]);
     line.push([1.0, CUT - 0.04]);
@@ -51,7 +51,7 @@ const KINDS = {
       jelly: new Shape().turned(line, (x, y, z) => {
         const out = Math.hypot(x, z), part = (Math.atan2(z, x) / TURN) * parts, wall = Math.abs(part - Math.round(part)) * (TURN / parts) * out;
         if (y < CUT - 0.02 || out > 0.95) return { dye: own };
-        return { dye: out > 0.84 || out < 0.10 || wall < 0.045 ? pith : flesh };
+        return out > 0.84 || out < 0.10 || wall < 0.045 ? { dye: pith, milk: 1.4 * milk } : { dye: flesh, milk };
       }),
       plant: new Shape(),
     };
@@ -135,7 +135,7 @@ const KINDS = {
     return {
       jelly: new Shape().ball([0, -0.52, 0], (x, y, z) => {
         const angle = Math.atan2(z, x), far = Math.min(reach(angle), 0.95 * R);
-        return [x * far, y * (0.34 + 0.12 * arm(angle)), z * far];
+        return [x * far, y * (0.34 + 0.12 * arm(angle) * Math.min(1, 2 * Math.hypot(x, z))), z * far];
       }, {
         rows: 26, round: 80, paint: (x, y, z) => {
           const out = Math.hypot(x, z), one = arm(Math.atan2(z, x));
@@ -156,7 +156,7 @@ const KINDS = {
   },
   /** A banana that is a moon. */
   crescent: ({ stalk = STALK, glow = 1 }) => ({
-    jelly: new Shape().roll([[0.62, -0.42, -1.12], [-0.28, -0.42, -0.92], [-0.86, -0.42, -0.10], [-0.44, -0.42, 0.80], [0.48, -0.42, 1.12]], (t) => 0.03 + 0.55 * Math.sin(Math.PI * Math.min(1, Math.max(0, t))) ** 1.15, {
+    jelly: new Shape().roll([[0.62, -0.42, -1.12], [-0.28, -0.42, -0.92], [-0.86, -0.42, -0.10], [-0.44, -0.42, 0.80], [0.48, -0.42, 1.12]], (t) => 0.58 * Math.abs(Math.sin(Math.PI * t)) ** 0.95, {
       rows: 48, round: 26, paint: (t, up) => ({ glow: glow * smooth(0.1, 1, up) * Math.sin(Math.PI * t) }),
     }),
     plant: new Shape().stalk([[0.56, -0.42, -1.13], [0.74, -0.38, -1.15], [0.90, -0.30, -1.20]], stalk, 0.05),
