@@ -128,7 +128,8 @@ pub fn wrap() {
         (to.vertices, to.indices) = (first + skin.lists.vertices, begin + skin.lists.indices);
         for v in 0..skin.lists.vertices {
             let [x, y, z, _] = *skin.lists.normal.add(v);
-            to.normal[first + v] = [x, y, z].map(|a| a as f32 * (1.0 / 32767.0));
+            // Where a sheet is folded it has no side.
+            to.normal[first + v] = if x == 0 && y == 0 && z == 0 { [0.0, 1.0, 0.0] } else { [x, y, z].map(|a| a as f32 * (1.0 / 32767.0)) };
         }
         for index in &mut to.index[begin..to.indices] {
             *index += first as u32;

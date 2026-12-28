@@ -8,7 +8,7 @@ const query = new URLSearchParams(location.search), length = Number(query.get("l
 const palette = COLOURS.map(({ dye }) => dye.map((byte) => byte / 255) as [number, number, number]);
 const began = performance.now(), juice = createJuice(palette), ready = performance.now() - began;
 const picture = createPicture(document.querySelector("canvas")!), body = createBody();
-let actor = new Actor(length), last = actor.events;
+let actor = new Actor(length, innerWidth / innerHeight), last = actor.events;
 picture.setDetail(0);
 picture.resize(innerWidth, innerHeight, devicePixelRatio);
 addEventListener("resize", () => picture.resize(innerWidth, innerHeight, devicePixelRatio));
@@ -24,7 +24,7 @@ function step(dt = 1 / 60): number {
   return performance.now() - start;
 }
 const draw = (dt = 1 / 60) => picture.draw(dt, actor.truth, actor.lumps, body, juice, last);
-const again = () => void (actor = new Actor(length));
+const again = () => void (actor = new Actor(length, innerWidth / innerHeight));
 /** What a script or a key can ask for: `lime`, `big`, `rare`, `best`, `fall`, `again`, or a number for a colour. */
 function act(what: string): void {
   if (what === "fall") actor.fall();

@@ -72,12 +72,12 @@ describe("juice outside", () => {
     play(20, 100, () => {}, ({ skin }) => expect(skin.indices).toBe(0));
   });
 
-  it("stays in the dish, whole and finite, and dries", () => {
+  it("stays in the field, whole and finite, and dries", () => {
     let most = 0;
     const { juice } = play(30, 1500, (actor, frame) => frame === 30 && actor.serve(1, true), ({ skin }, { truth: { dish } }) => {
       most = Math.max(most, skin.indices);
       for (let i = 0; i < 3 * skin.vertices; i++) {
-        const at = skin.position[i]!, far = [dish.halfWidth + 0.2, 20, dish.halfDepth + 0.2][i % 3]!;
+        const at = skin.position[i]!, far = [dish.halfWidth + 0.7, 20, dish.halfDepth + 0.7][i % 3]!;
         if (!(Math.abs(at) < far) || !Number.isFinite(skin.normal[i]!)) throw new Error(`vertex ${i}: ${at}`);
       }
       for (let i = 0; i < skin.indices; i++) if (skin.index[i]! >= skin.vertices) throw new Error("index beyond the end");

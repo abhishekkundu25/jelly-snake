@@ -4,6 +4,8 @@ import type { Dish, GameEvent, Juice, SnakeBody, Truth } from "../contract";
 const MOST_BALLS = 1024, MOST_VERTICES = 80000, BALL = 8;
 /** Numbers of the spine in one place. */
 const SPINE = 4;
+/** Juice runs so far out of the field, or one would see it end just before the edge of the screen. */
+const BEYOND = 0.35;
 const MOST_PIECES = 160;
 /** Depth that dries in a second: while one plays, and with a new round, which wants a clean table. */
 const DRIES = 0.007, DRIES_FAST = 0.09, CLEANED = 2;
@@ -97,7 +99,7 @@ export class Outside {
     if (this.dish?.halfWidth !== dish.halfWidth || this.dish.halfDepth !== dish.halfDepth || this.dish.corner !== dish.corner) {
       this.dish = { ...dish };
       kernel.clear();
-      kernel.lay(dish.halfWidth, dish.halfDepth, dish.corner);
+      kernel.lay(dish.halfWidth + BEYOND, dish.halfDepth + BEYOND, dish.corner);
     }
     if (this.rehearsals > 0) {
       if (truth.phase === "waiting") return this.rehearse();

@@ -1,11 +1,12 @@
 import type { Fruit, GameEvent, Lump, Truth } from "../../contract";
 import { COLOURS, HEAD } from "../../picture/colours";
+import { createDish } from "../../rules/dish";
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 const SPACING = 0.05, FULL = 6000, ENDS = 1.4;
 
-/** Plays by itself and never bites itself: a snake that swims around the dish, eats what it is served, and falls apart when told to. */
+/** Plays by itself and never bites itself: a snake that swims around the field, eats what it is served, and falls apart when told to. */
 export class Actor {
   events: GameEvent[] = [];
   readonly lumps: Mutable<Lump>[] = [];
@@ -16,21 +17,27 @@ export class Actor {
   private served = 0;
   private falls = 0;
 
-  constructor(length: number) {
+  /** Half the length and the width of its way around the field. */
+  private readonly wide: number;
+  private readonly deep: number;
+
+  constructor(length: number, aspect = 1.6) {
+    const dish = createDish(aspect);
+    (this.wide = 0.75 * dish.halfWidth), (this.deep = 0.68 * dish.halfDepth);
     this.truth = {
-      phase: "running", dish: { halfWidth: 12, halfDepth: 7.5, corner: 2.4 }, way: this.way, count: Math.min(FULL, Math.ceil((length + 30) / SPACING)), spacing: SPACING,
-      head: { x: -2, z: 5, heading: 0, speed: 8.5 }, length, score: Math.round(length), best: 0, heat: 0,
+      phase: "running", dish, way: this.way, count: Math.min(FULL, Math.ceil((length + 30) / SPACING)), spacing: SPACING,
+      head: { x: -2, z: this.deep, heading: 0, speed: 8.5 }, length, score: Math.round(length), best: 0, heat: 0,
       colours: Array.from({ length: Math.ceil(length) }, (_, k) => (k < 2 ? HEAD : (k * 5 + (k >> 2)) % HEAD)), fruit: null, press: { depth: 0, against: "none", x: 0, z: 0 },
     };
-    for (let i = 0; i < this.truth.count; i++) this.way.set([-2 - i * SPACING, 5], 2 * i);
+    for (let i = 0; i < this.truth.count; i++) this.way.set([-2 - i * SPACING, this.deep], 2 * i);
     for (let i = 0; i < 600; i++) this.swim(1 / 60);
     this.events.push({ kind: "start" });
   }
 
   /** Puts a fruit a little ahead, which it then swims to. */
   serve(colour: number, big = false, rare = false): void {
-    const angle = Math.atan2(this.truth.head.z / 5.2, this.truth.head.x / 9) - 0.62;
-    const fruit: Fruit = { id: ++this.served, x: 8.6 * Math.cos(angle), z: 4.9 * Math.sin(angle), radius: big ? 0.62 : 0.4, colour, big, rare };
+    const angle = Math.atan2(this.truth.head.z / this.deep, this.truth.head.x / this.wide) - 0.62;
+    const fruit: Fruit = { id: ++this.served, x: 0.95 * this.wide * Math.cos(angle), z: 0.95 * this.deep * Math.sin(angle), radius: big ? 0.62 : 0.4, colour, big, rare };
     this.truth.fruit = fruit;
     this.events.push({ kind: "fruit", fruit });
   }
@@ -72,9 +79,9 @@ export class Actor {
   private swim(dt: number): void {
     const { truth, way, old } = this, { count, fruit } = truth, head = truth.head as Mutable<Truth["head"]>, { x, z } = head;
     this.clock += dt;
-    // Around the dish against the clock, in bends, and to the fruit if there is one.
-    const angle = Math.atan2(z / 5.2, x / 9) - 0.36, out = 1 + 0.2 * Math.sin(3.1 * this.clock);
-    const goalX = fruit ? fruit.x : 9 * out * Math.cos(angle), goalZ = fruit ? fruit.z : 5.2 * out * Math.sin(angle);
+    // Around the field against the clock, in bends, and to the fruit if there is one.
+    const angle = Math.atan2(z / this.deep, x / this.wide) - 0.36, out = 1 + 0.2 * Math.sin(3.1 * this.clock);
+    const goalX = fruit ? fruit.x : this.wide * out * Math.cos(angle), goalZ = fruit ? fruit.z : this.deep * out * Math.sin(angle);
     const most = head.speed / 0.85, turn = 7 * Math.sin(Math.atan2(goalZ - z, goalX - x) - head.heading);
     head.heading += Math.max(-most, Math.min(most, turn)) * dt;
     head.x += Math.cos(head.heading) * head.speed * dt, head.z += Math.sin(head.heading) * head.speed * dt;

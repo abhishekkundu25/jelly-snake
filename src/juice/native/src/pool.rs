@@ -10,7 +10,7 @@ use crate::loose::walls::{Ball, Walls, within};
 use crate::shape::{MOST_VERTICES, Shape};
 use core::ptr::addr_of_mut;
 
-pub const WIDE: usize = 304;
+pub const WIDE: usize = 312;
 pub const CELL: f32 = 0.1;
 const ALL: usize = WIDE * WIDE;
 const TILE: usize = 8;
@@ -494,11 +494,21 @@ impl Pool {
             });
             let colour = |c: usize| {
                 let mut mix = NONE;
-                for (k, m) in AROUND {
-                    let n = c - WIDE - 1 + k;
-                    let much = m * (*me).depth[n];
-                    mix[0] += (*me).share[n][0] * much;
-                    mix[1] += (*me).share[n][1] * much;
+                // The edge can be two cells away from the next juice.
+                for wide in [1, 2] {
+                    for (k, m) in AROUND {
+                        let n = (c + wide * (k % WIDE) + wide * (k / WIDE) * WIDE).wrapping_sub(wide * (WIDE + 1));
+                        if n >= ALL {
+                            continue;
+                        }
+                        let much = m * (*me).depth[n];
+                        mix[0] += (*me).share[n][0] * much;
+                        mix[1] += (*me).share[n][1] * much;
+                    }
+                    let any = mix[0] + mix[1];
+                    if any.x() + any.y() + any.z() + any.w() > 0.0 {
+                        break;
+                    }
                 }
                 mixer.bytes(mix, 255)
             };
