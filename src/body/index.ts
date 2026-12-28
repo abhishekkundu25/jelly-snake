@@ -1,6 +1,6 @@
 import type { Fruit, GameEvent, Lump, SnakeBody, Truth } from "../contract.ts";
 import { FEEL } from "./feel.ts";
-import { AROUND, CHAIN, CHAINS, GUIDE, Kernel, Settings, SLAB, SLICES, TOUCH } from "./kernel.ts";
+import { AROUND, CHAIN, CHAINS, FINEST, GUIDE, Kernel, Settings, SLAB, SLICES, TOUCH } from "./kernel.ts";
 import {
   BALL_RINGS, blend, CELL, CHUNK_RINGS, layRings, mostRings, place, SMALL_POINTS, SMALL_RINGS, weave, writeShapes,
 } from "./shape.ts";
@@ -51,7 +51,7 @@ export function createBody(): SnakeBody {
 
   const rest = new Float32Array(3 * SNAKE_POINTS), index = new Uint32Array(6 * SNAKE_POINTS);
   const smallIndex: number[] = [];
-  weave(smallIndex, SMALL_RINGS);
+  weave(smallIndex, SMALL_RINGS, FINEST);
   const smallTriangles = new Uint32Array(smallIndex);
   const skin = {
     position: kernel.position.subarray(0, 3 * SNAKE_POINTS), normal: kernel.normal.subarray(0, 3 * SNAKE_POINTS),
@@ -203,7 +203,7 @@ export function createBody(): SnakeBody {
   function ringsAnew(): void {
     rings = layRings(kernel, cells, rest);
     skin.vertices = rings * AROUND;
-    skin.indices = weave(index, rings);
+    skin.indices = weave(index, rings, AROUND);
     skin.version++;
   }
 

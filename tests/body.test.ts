@@ -30,5 +30,5 @@ test("never explodes, whatever the way does", { timeout: 60_000 }, () => {
       if (rules.truth.phase === "over") rules.restart((round += 10), true);
     }
   }
-  expect(worst).toBeLessThan(0.15);
+  expect(worst).toBeLessThan(0.02);
 });

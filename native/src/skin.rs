@@ -3,10 +3,11 @@
 use crate::lane::V;
 use crate::{ORDER, X};
 
-const AROUND: usize = 16;
-const TABLES: usize = 40;
+/// Points of the finest ring.
+const AROUND: usize = 24;
+const TABLES: usize = 48;
 const RINGS: usize = 1500;
-const POINTS: usize = 46000;
+const POINTS: usize = 66000;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -16,7 +17,8 @@ struct Ring {
     /// How the weights change along the snake.
     change: [f32; 4],
     table: u32,
-    unused: [u32; 3],
+    points: u32,
+    unused: [u32; 2],
 }
 
 /// One point on a ring: how much it takes from each of the nine nodes, how that changes across and up, and its normal at rest.
@@ -69,7 +71,7 @@ pub extern "C" fn skin(ring: u32, count: u32, slice: u32, point: u32) {
                     change[k] += x * r.change[part];
                 }
             }
-            for spot in &TABLE[r.table as usize] {
+            for spot in &TABLE[r.table as usize][..r.points as usize] {
                 let (mut p, mut fz, mut fy, mut fs) = (V::ZERO, V::ZERO, V::ZERO, V::ZERO);
                 for k in 0..9 {
                     let [w, z, y] = spot.node[k];

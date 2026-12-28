@@ -3,10 +3,12 @@ import { MODULE } from "./module.ts";
 /** Sizes of the lists in native/src. */
 export const SLICES = 760;
 export const CHAINS = 144;
+/** Points on a ring of the snake, and on the finest ring there is. */
 export const AROUND = 16;
+export const FINEST = 24;
 const RINGS = 1500;
-const TABLES = 40;
-const POINTS = 46000;
+const TABLES = 48;
+const POINTS = 66000;
 const TOUCHES = 48;
 
 /** Floats of one entry in each list. */
@@ -71,7 +73,7 @@ export class Kernel {
     this.order = words(9, 2 * SLICES);
     this.rings = floats(10, RING * RINGS);
     this.ringPlace = words(10, RING * RINGS);
-    this.tables = floats(11, SPOT * AROUND * TABLES);
+    this.tables = floats(11, SPOT * FINEST * TABLES);
     this.position = floats(12, 3 * POINTS);
     this.normal = floats(13, 3 * POINTS);
   }

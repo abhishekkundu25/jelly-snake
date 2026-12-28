@@ -1,4 +1,4 @@
-import { AROUND, RING, SPOT, type Kernel } from "./kernel.ts";
+import { AROUND, FINEST, RING, SPOT, type Kernel } from "./kernel.ts";
 
 /** Edge of a cell at rest. The snake is two cells wide and high. */
 export const CELL = 0.5;
@@ -7,8 +7,8 @@ const CAP = 6;
 /** Rings on one cell of the body. */
 const DENSE = 3;
 /** Rings of a small jelly from pole to pole. */
-const SMALL = 11;
-export const SMALL_POINTS = SMALL * AROUND;
+const SMALL = 15;
+export const SMALL_POINTS = SMALL * FINEST;
 
 const HEAD_TABLES = 0, TAIL_TABLES = CAP + 1, BALL_TABLES = TAIL_TABLES + CAP + 1, CHUNK_TABLES = BALL_TABLES + SMALL;
 /** Rings that never change stand at the end of the list. */
@@ -58,10 +58,10 @@ function fold(list: number[], beyond: number, end: number, before: number): void
   list[beyond] = 0;
 }
 
-function writeTable(kernel: Kernel, table: number, radius: number, along: number, outward: number): void {
+function writeTable(kernel: Kernel, table: number, radius: number, along: number, outward: number, points: number): void {
   const size = Math.hypot(along, outward);
-  for (let p = 0; p < AROUND; p++) {
-    const angle = (2 * Math.PI * p) / AROUND, z = Math.cos(angle), y = Math.sin(angle), at = SPOT * (table * AROUND + p);
+  for (let p = 0; p < points; p++) {
+    const angle = (2 * Math.PI * p) / points, z = Math.cos(angle), y = Math.sin(angle), at = SPOT * (table * FINEST + p);
     const [bz, by, sz, sy] = [through(radius * z), through(radius * y), slope(radius * z), slope(radius * y)];
     for (let k = 0; k < 9; k++) {
       const i = k % 3, j = Math.floor(k / 3);
@@ -72,36 +72,37 @@ function writeTable(kernel: Kernel, table: number, radius: number, along: number
   }
 }
 
-function writeRing(kernel: Kernel, ring: number, slices: readonly number[], weight: readonly number[], change: readonly number[], table: number): void {
+function writeRing(kernel: Kernel, ring: number, slices: readonly number[], weight: readonly number[], change: readonly number[], table: number, points: number): void {
   kernel.ringPlace.set(slices, RING * ring);
   kernel.rings.set(weight, RING * ring + 4);
   kernel.rings.set(change, RING * ring + 8);
   kernel.ringPlace[RING * ring + 12] = table;
+  kernel.ringPlace[RING * ring + 13] = points;
 }
 
 export function writeShapes(kernel: Kernel): void {
   for (let i = 0; i <= CAP; i++) {
     const angle = (i / CAP) * (Math.PI / 2);
-    writeTable(kernel, HEAD_TABLES + i, Math.sin(angle), -Math.cos(angle), Math.sin(angle));
-    writeTable(kernel, TAIL_TABLES + i, Math.sin(angle), Math.cos(angle), Math.sin(angle));
+    writeTable(kernel, HEAD_TABLES + i, Math.sin(angle), -Math.cos(angle), Math.sin(angle), AROUND);
+    writeTable(kernel, TAIL_TABLES + i, Math.sin(angle), Math.cos(angle), Math.sin(angle), AROUND);
   }
   // A ball for the fruit, and a rounded piece of the snake: the same with flatter ends.
   for (const [tables, rings, round] of [[BALL_TABLES, BALL_RINGS, 1], [CHUNK_TABLES, CHUNK_RINGS, 0.62]] as const) {
     for (let i = 0; i < SMALL; i++) {
       const angle = (i / (SMALL - 1)) * Math.PI, sin = Math.max(0, Math.sin(angle)), cos = Math.cos(angle);
       const radius = sin ** round, along = -Math.sign(cos) * Math.abs(cos) ** round, power = 2 / round - 1;
-      writeTable(kernel, tables + i, radius, Math.sign(along) * Math.abs(along) ** power, radius ** power);
-      writeRing(kernel, rings + i, [0, 1, 2, 2], [...through(along), 0], [...slope(along), 0], tables + i);
+      writeTable(kernel, tables + i, radius, Math.sign(along) * Math.abs(along) ** power, radius ** power, FINEST);
+      writeRing(kernel, rings + i, [0, 1, 2, 2], [...through(along), 0], [...slope(along), 0], tables + i, FINEST);
     }
   }
 }
 
 /** Triangles between rings that follow each other. */
-export function weave(out: Uint32Array | number[], rings: number): number {
+export function weave(out: Uint32Array | number[], rings: number, points: number): number {
   let n = 0;
   for (let r = 0; r + 1 < rings; r++)
-    for (let p = 0; p < AROUND; p++) {
-      const a = r * AROUND + p, b = r * AROUND + ((p + 1) % AROUND), c = a + AROUND, d = b + AROUND;
+    for (let p = 0; p < points; p++) {
+      const a = r * points + p, b = r * points + ((p + 1) % points), c = a + points, d = b + points;
       // At the poles one of the two has no size.
       if (r > 0) out[n++] = a, out[n++] = b, out[n++] = c;
       if (r + 2 < rings) out[n++] = b, out[n++] = d, out[n++] = c;
@@ -116,7 +117,7 @@ export function layRings(kernel: Kernel, cells: number, rest: Float32Array): num
   let ring = 0;
   const add = (u: number, table: number, radius: number) => {
     place(u, cells, slices, weight, change);
-    writeRing(kernel, ring, slices, weight, change, table);
+    writeRing(kernel, ring, slices, weight, change, table, AROUND);
     for (let p = 0; p < AROUND; p++) {
       const angle = (2 * Math.PI * p) / AROUND, at = 3 * (ring * AROUND + p);
       rest[at] = u * CELL - 0.5;

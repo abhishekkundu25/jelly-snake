@@ -462,7 +462,9 @@ unsafe fn hold_head(part: f32) {
         let s = &SETTINGS;
         let [cx, cz, ax, az]: [f32; 4] = core::array::from_fn(|k| s.head_from[k] + (s.head_to[k] - s.head_from[k]) * part);
         let first = LIST[0].first as usize;
-        let mean = |slice: usize| (0..9).fold(V::ZERO, |sum, k| sum + X[9 * slice + k]) * (1.0 / 9.0);
+        // The middle of the points on the skin, which is what one sees: corners, edges and middle of the nine nodes.
+        const SKIN: [f32; 3] = [0.03125, 0.1875, 0.125];
+        let mean = |slice: usize| (0..9).fold(V::ZERO, |sum, k| sum + X[9 * slice + k] * SKIN[if k == 4 { 2 } else { k % 2 }]);
         for (slice, turn, slide) in [(0, 0.10, 0.03), (1, 0.16, 0.16), (2, 0.05, 0.02)] {
             let n = 9 * (first + slice);
             let half = SLABS[first + slice.max(1) - 1].size[1];
@@ -475,7 +477,7 @@ unsafe fn hold_head(part: f32) {
                 X[n + k] += V::new(ahead * ax - aside * az, 0.0, ahead * az + aside * ax, 0.0);
             }
         }
-        // What one sees of the middle of the head is this blend, see `smooth` in src/body/shape.ts.
+        // And this blend, see `smooth` in src/body/shape.ts.
         let c = (mean(first) + mean(first + 1) * 4.0 + mean(first + 2)) * (1.0 / 6.0);
         for slice in 0..3 {
             shift(first + slice, cx - c.x(), cz - c.z());
