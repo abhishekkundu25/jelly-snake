@@ -28,7 +28,7 @@ function record(seed) {
     const spine = [];
     for (let j = 0; j <= 4 * length; j++) spine.push(way[2 * Math.round(j / (4 * spacing))], 0, 0, .5);
     frames.push({
-      truth: { phase, heat, length, dish, press: { ...press }, head: { ...head } },
+      truth: { phase, heat, length, dish, score: truth.score, press: { ...press }, head: { ...head } },
       lumps: game.lumps.map(l => ({ ...l })), events: [...events],
       body: { spine, spineCount: spine.length / 4, touches: [] },
     });
@@ -73,6 +73,7 @@ async function render({ rate, frames }) {
     music.hear(i / 60 + .004, 1 / 60, truth, lumps, body, i < frames.length ? events : []);
     times.push(performance.now() - start);
   }
+  const slowest = times.indexOf(Math.max(...times));
   times.sort((a, b) => a - b);
   const buffer = await ctx.startRendering();
   const pcm = new Float32Array(buffer.length * 2);
@@ -83,7 +84,7 @@ async function render({ rate, frames }) {
   const bytes = new Uint8Array(pcm.buffer);
   let data = "";
   for (let i = 0; i < bytes.length; i += 24576) data += btoa(String.fromCharCode(...bytes.subarray(i, i + 24576)));
-  return { data, p99: times[Math.floor(times.length * .99)], worst: times.at(-1), mean: times.reduce((a, b) => a + b) / times.length };
+  return { data, slowest, p99: times[Math.floor(times.length * .99)], worst: times.at(-1), mean: times.reduce((a, b) => a + b) / times.length };
 }
 
 function ffmpeg(pcm, args) {

@@ -20,11 +20,11 @@ export function score(ctx: BaseAudioContext) {
   const band = voices(ctx);
   let place = -1, time = 0, nextRub = 0, nextBubble = 0, deepest = 0;
   let release: ((at: number) => void) | undefined;
-  let ending: { elapsed: number; next: number; count: number } | undefined;
+  let ending: { elapsed: number; duration: number; next: number; count: number } | undefined;
   const tune: { time: number; x: number; f: number; gain: number; attack: number; decay: number }[] = [];
 
-  function clear(at: number) {
-    band.stop(at);
+  function clear(at: number, immediate = false) {
+    band.stop(at, immediate);
     release = ending = undefined;
     place = -1;
     nextBubble = nextRub = deepest = tune.length = 0;
@@ -60,9 +60,12 @@ export function score(ctx: BaseAudioContext) {
           nextBubble = time + .087;
           break;
         }
-        case "grown":
-          band.tail(at, along(truth.length), pitch(place, 0), event.big);
+        case "grown": {
+          // When the head reaches the top note, let the colour answer at the tail.
+          const answer = truth.heat < .95 ? 0 : [0, 3, -2, 2, 0, 3][event.colour] ?? 0;
+          band.tail(at, along(truth.length), pitch(place, answer), event.big);
           break;
+        }
         case "best":
           chord([2, 3, 5, 7], .085, .068, .108, .043, .19);
           break;
@@ -81,11 +84,10 @@ export function score(ctx: BaseAudioContext) {
           band.slip(at, head, deepest);
           break;
         case "bitten":
-        case "full":
           release?.(at);
           release = undefined;
           tune.length = 0;
-          ending = { elapsed: 0, next: 0, count: Math.max(1, Math.round(truth.length)) };
+          ending = { elapsed: 0, duration: event.time, next: 0, count: Math.max(4, truth.score + 1) };
           break;
         case "over":
           ending = undefined;
@@ -116,21 +118,24 @@ export function score(ctx: BaseAudioContext) {
         for (const lump of lumps) if (lump.at > front.at) front = lump;
         const p = front.at / truth.length;
         if (p > .12 && p < .91) {
-          band.travel(at, along(front.at), (front.big ? 112 : 151) + 44 * p + Math.random() * 31, front.big ? .098 : .068);
-          nextBubble = time + .086 + .051 * Math.random();
+          const size = .72 + Math.random() * .61;
+          const f = ((front.big ? 114 : 152) + 55 * p) / size;
+          band.travel(at, along(front.at), f, (front.big ? .085 : .058) * size);
+          nextBubble = time + .067 + .134 * Math.random() ** 2;
         }
       }
     }
 
     if (ending) {
       const { count, next } = ending;
-      const progress = Math.min(1, ending.elapsed / (Math.min(1.4, .7 + .02 * count) - .09));
-      const i = Math.floor(progress * (count - 1));
+      ending.elapsed += dt;
+      const i = Math.min(count - 1, Math.floor(count * (ending.elapsed / ending.duration)));
       if (i >= next) {
-        band.pop(at, along(count - 1 - i), pitch(place, 8 - Math.round(progress * 10)), .17 * Math.min(1, Math.sqrt(18 / count)));
+        const progress = i / (count - 1);
+        const x = along(truth.length * (1 - progress));
+        band.pop(at, x, pitch(place, 8 - Math.round(progress * 10)), .17 * Math.min(1, Math.sqrt(18 / count)));
         ending.next = i + 1;
       }
-      ending.elapsed += dt;
     }
 
     for (let i = tune.length - 1; i >= 0; i--) {

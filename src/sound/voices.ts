@@ -69,8 +69,9 @@ export function voices(ctx: BaseAudioContext) {
 
   return {
     get until() { return until; },
-    stop(at: number) {
-      bus?.gain.setTargetAtTime(0, at, .004);
+    stop(at: number, immediate: boolean) {
+      if (immediate) bus?.disconnect();
+      else bus?.gain.setTargetAtTime(0, at, .004);
       bus = undefined;
       until = 0;
     },

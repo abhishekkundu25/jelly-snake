@@ -37,7 +37,7 @@ export function createSound() {
 
   function rest() {
     if (!ctx) return;
-    music?.clear(ctx.currentTime);
+    music?.clear(ctx.currentTime, true);
     lastEnd = 0;
     near = false;
     sleep();
@@ -67,7 +67,7 @@ export function createSound() {
       else unlock();
     },
     hear(dt: number, truth: Truth, lumps: readonly Lump[], body: SnakeBody, events: readonly GameEvent[]) {
-      if (muted || !unlocked || !ctx || !music || document.hidden) return;
+      if (muted || !unlocked || !ctx || !music || document.hidden || dt === 0) return;
       const end = music.hear(ctx.currentTime + .004, dt, truth, lumps, body, events);
       if (end > lastEnd) wake(end);
       // Give a sleeping device the last half second of the approach to start up.
