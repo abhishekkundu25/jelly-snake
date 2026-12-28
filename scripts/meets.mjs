@@ -178,7 +178,7 @@ const report = (what, faults, all) => {
         const before = window.starts;
         let since = -1;
         for (let k = 0; k < wait; k++) window.advance(), opened() && since++, k % 12 === 0 && (await rest());
-        const late = since > 26;
+        const late = since > 24, isBetween = since > 20 && since < 29;
         window.click();
         if (isDouble) window.advance(6), window.click();
         let took = 0;
@@ -189,9 +189,10 @@ const report = (what, faults, all) => {
         if (first !== "running") window.advance(30), window.click(), window.advance(2);
         const second = window.phase();
         window.advance(60);
-        return { late, took, first, isOn, starts, second, world: window.world(), all: window.starts - before };
+        return { late, isBetween, took, first, isOn, starts, second, world: window.world(), all: window.starts - before };
       }, [wait, isDouble]);
-      const isRight = told.late ? told.first === "running" && told.took < 5 : told.first === "over" && told.isOn && told.starts === 0 && told.took < 130;
+      // Just at the end of its first moment both are right.
+      const isRight = told.isBetween || told.late ? told.first === "running" && told.took < 5 : told.first === "over" && told.isOn && told.starts === 0 && told.took < 130;
       if (!isRight || told.second !== "running" || told.world !== "galaxy" || told.all !== 1) faults.push({ wait, isDouble, ...told });
       await close();
     }

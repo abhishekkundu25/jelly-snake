@@ -39,6 +39,8 @@ export function createSigns(field: HTMLElement) {
     if (!world) return;
     const { letters, halo, bar: ground } = world.look.ink[place]!, { style } = document.body;
     style.setProperty("--ink", letters), style.setProperty("--halo", halo);
+    // Pale mist on dark ground is seen sooner than shade on pale ground.
+    style.setProperty("--mist", parseInt(letters.slice(1, 3), 16) > 127 ? "27%" : "38%");
     bar.content = ground;
   };
   /** The number is jelly too: pushed flat by what falls on it, it jumps up and comes to rest. */
