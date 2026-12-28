@@ -1,6 +1,6 @@
 import type { Kept } from "../worlds/journey";
 
-const BEST = "jelly-snake.best", FRUITS = "jelly-snake.fruits", OPENED = "jelly-snake.opened", WORLDS = "jelly-snake.worlds";
+const BEST = "jelly-snake.best", EDGE = "jelly-snake.edge", FRUITS = "jelly-snake.fruits", OPENED = "jelly-snake.opened", WORLDS = "jelly-snake.worlds";
 
 /** A whole number from 0 on, whatever is written there. */
 function read(key: string): number {
@@ -46,4 +46,21 @@ export function addFruits(more: number, known: number): number {
   const all = Math.max(known, read(FRUITS)) + more;
   raise(FRUITS, all);
   return all;
+}
+
+/** Whether this visitor has never yet driven into the edge. Without a memory nobody is spared, or it would never end there. */
+export function isNewAtEdge(): boolean {
+  try {
+    return localStorage.getItem(EDGE) === null;
+  } catch {
+    return false;
+  }
+}
+
+export function knowsEdge(): void {
+  try {
+    localStorage.setItem(EDGE, "1");
+  } catch {
+    // Then it was the last time until the page is opened again.
+  }
 }

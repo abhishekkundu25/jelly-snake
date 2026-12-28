@@ -1,6 +1,6 @@
 const ARROW = "M10 3v9m-3.6-3.4L10 12.2l3.6-3.6M3.5 13v3.5h13V13", DONE = "m4.5 10.5 3.6 3.6 7.4-8";
-/** The number in the picture, as a part of its shorter side. */
-const NUMBER = 0.15;
+/** The number in the picture, as a part of its shorter side, and the name beside it, as a part of the number. */
+const NUMBER = 0.15, NAME = 0.27;
 
 /** The small button that keeps what is left of a snake: its colours and the number. */
 export function createSouvenir(button: HTMLElement) {
@@ -52,7 +52,14 @@ export function createSouvenir(button: HTMLElement) {
       pen.font = `700 ${size}px ${fontFamily}`;
       pen.fillStyle = color;
       pen.shadowColor = getComputedStyle(document.body).getPropertyValue("--halo");
-      for (const blur of [0.3, 0.08]) pen.shadowBlur = blur * size, pen.fillText(number, 0.4 * size, height - 0.45 * size);
+      const wide = pen.measureText(number).width;
+      for (const blur of [0.3, 0.08]) {
+        pen.shadowBlur = blur * size;
+        pen.font = `700 ${size}px ${fontFamily}`;
+        pen.fillText(number, 0.4 * size, height - 0.45 * size);
+        pen.font = `650 ${NAME * size}px ${fontFamily}`;
+        pen.fillText("Jelly Snake", 0.4 * size + wide + 0.2 * size, height - 0.45 * size);
+      }
       void give(copy, number);
     },
   };

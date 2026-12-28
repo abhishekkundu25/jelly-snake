@@ -1,9 +1,10 @@
 import { createBody } from "./body";
 import type { GameEvent } from "./contract";
-import { createHand } from "./hand";
+import { createHand, type Ask } from "./hand";
 import { createJuice } from "./juice";
 import { forJuice, forPicture } from "./page/calm";
-import { addFruits, readBest, readJourney, writeBest, writeWorlds } from "./page/keep";
+import { addFruits, isNewAtEdge, knowsEdge, readBest, readJourney, writeBest, writeWorlds } from "./page/keep";
+import { createPane } from "./page/pane";
 import { createRow } from "./page/row";
 import { createSigns, toWorld, type Ending } from "./page/signs";
 import { nextPicture, warmUp } from "./page/warm";
@@ -19,6 +20,8 @@ import { createMeans } from "./worlds/means";
 const PAGE = {
   /** After a bite nobody starts a new round for so many milliseconds: whoever still steers does not mean that. */
   guard: 400,
+  /** Once the end has been seen for so long, a finger that begins to slide starts the next round too. */
+  seen: 1500,
   /** So many milliseconds after the end, or after the loading snake has handed over, the worlds to come are made ready. */
   prepares: 350,
   /** Longest time one picture may stand for, in seconds. */
@@ -49,7 +52,7 @@ const canvas = document.getElementById("scene") as HTMLCanvasElement;
 const field = document.getElementById("field")!;
 const newSeed = () => (query.has("seed") ? Number(query.get("seed")) : Math.floor(Math.random() * 2 ** 32));
 const aspectNow = () => field.clientWidth / Math.max(1, field.clientHeight);
-const newRules = () => createRules({ seed: roundSeed(), aspect: (aspect = aspectNow()), taken: signs.places(), best: Math.max(best, readBest(), Number(query.get("best")) || 0), length: Number(query.get("length")) || undefined });
+const newRules = () => createRules({ seed: roundSeed(), spares: isNewAtEdge() && !isLook, aspect: (aspect = aspectNow()), taken: signs.places(), best: Math.max(best, readBest(), Number(query.get("best")) || 0), length: Number(query.get("length")) || undefined });
 
 const wanted = WAY.find(({ family }) => family === query.get("world"))?.family;
 /** Where the visit begins. Its look may be a file of its own, for which the loading snake waits. */
@@ -65,19 +68,21 @@ let eaten = 0, coming: FamilyId = world.family, picked: FamilyId | null = null;
 const ready = new Map<FamilyId, World>();
 /** When a new world opens, or 0, and whether the next round is to be played in the one that lies there. */
 let opensAt = 0, isEntered = false;
+/** When the last world began to open. */
+let lastAt = -Infinity;
 /** The letters wait until the new picture has come to them. */
 let areLettersOld = false;
 
 /** `a`: the snake swims to the pointer. `b`: it swims the way the mouse is pushed. */
 const kind = query.get("hand") === "b" ? "b" : "a";
 document.documentElement.dataset.hand = kind;
-const hand = createHand(kind), signs = createSigns(field), sound = createSound();
+const hand = createHand(kind), signs = createSigns(field), pane = createPane(field), sound = createSound();
 const row = createRow(document.getElementById("row")!, journey, {
   near: prepare,
   pick(family, at) {
     coming = picked = family;
     comeBack(), sound.unlock();
-    hand.click(at);
+    hand.press(at);
   },
   closed: (missing) => signs.say(toWorld(missing)),
 });
@@ -89,9 +94,11 @@ await nextPicture();
 const dyes = ({ look }: World) => look.colours.map(({ dye: [red, green, blue] }) => [red / 255, green / 255, blue / 255] as const);
 const juice = createJuice(dyes(world));
 
-let drawn = performance.now(), quietSince = drawn, bittenAt = 0, idleAt = 0, fetchAt = 0, backAt = -Infinity, isAway = false, isFirst = true;
-/** Whether the last hand was a finger. */
-let isTouch = false;
+let drawn = performance.now(), quietSince = drawn, bittenAt = 0, overAt = 0, idleAt = 0, fetchAt = 0, backAt = -Infinity, isAway = false, isFirst = true;
+/** The shape of the screen, and whether it was turned in the middle of a round, which waits for a touch then. */
+let isWide = innerWidth > innerHeight, isTurned = false;
+/** A press that came too early after a bite, and counts a little later. */
+let waiting: Ask | null = null;
 const nothing: readonly GameEvent[] = [];
 const times = { script: new Float32Array(600), count: 0 };
 
@@ -101,6 +108,9 @@ function resize(): void {
   picture.resize(innerWidth, innerHeight, Math.min(2, devicePixelRatio), { left, top, width, height });
   if (rules.truth.phase === "waiting" && aspectNow() !== aspect) rules = newRules();
   isFirst = true;
+  if (isWide === innerWidth > innerHeight) return;
+  isWide = !isWide;
+  if (hand.used === "finger" && rules.truth.phase === "running") signs.turned((isTurned = true));
 }
 
 /** Everything becomes another world, in one picture. What lies on the ground stays there, in the new colours, or is gone. */
@@ -141,23 +151,27 @@ function springAt(x: number, z: number, widths: number): Spring {
 function open(): void {
   const isLast = coming === LAST;
   opensAt = 0, isEntered = true;
+  if (isLast) lastAt = drawn;
   washOver(take(coming), false);
   wash.start(isLast ? wash.arms() : remains(), dyes(world).slice(0, -1), world.look.lamp.from, isLast ? "last" : "opening");
   signs.open(world);
   row.show({ fresh: coming });
 }
 
+/** Whether the last world opens at the end of this round. */
+const isLastNear = () => journey.following === LAST && isFetched(LAST) && journey.toNext <= eaten;
 /** Starts a round if that was asked for. Tells whether it did. */
-function begin(): boolean {
-  const ask = hand.take(), { phase } = rules.truth;
+function begin(now: number): boolean {
+  const taken = hand.take(), ask = waiting && taken?.kind !== "press" ? waiting : taken, { phase } = rules.truth;
+  waiting = null;
   if (!ask || phase === "running") return false;
-  // Only a click may lock the mouse, and a push needs a mouse without an end.
-  if (ask.kind === "move" && kind === "b" && !isTouch) return false;
   if (phase !== "waiting") {
-    // The last world opens only once: whoever is in a hurry gets there sooner, but not past it.
-    if (opensAt && coming === LAST) return !(opensAt = 1);
-    // A click or a tap is never steering. An arrow is, until the round is over and was to be seen.
-    if (ask.kind === "move" || ask.since < bittenAt + PAGE.guard || (ask.kind === "arrow" && phase !== "over")) return false;
+    // A press is never steering, but it waits until the bite was seen. An arrow is, until the round is over, and so is a slide until it is clear that all has been seen.
+    if (ask.kind === "press" ? ask.since < bittenAt : phase !== "over" || ask.since < (ask.kind === "slide" ? overAt + PAGE.seen : bittenAt + PAGE.guard)) return false;
+    // The last world opens only once: whoever is in a hurry gets there sooner, but not past it, and not with the second half of a double click either.
+    if (now < bittenAt + PAGE.guard || (phase === "bitten" && isLastNear())) return void (waiting = ask), false;
+    if (opensAt && coming === LAST) return void (opensAt = 1), false;
+    if (isEntered && ask.since < lastAt + PAGE.guard) return false;
     begun(ask.since);
     return true;
   }
@@ -203,7 +217,8 @@ function arrive(): Ending {
     if (!isLook) writeWorlds(journey.worlds);
   }
   coming = opens ?? picked ?? (wanted && isFetched(wanted) ? wanted : journey.next(world.family, Math.random, isFetched));
-  row.show({ hidden: opens, picked });
+  // Nobody goes elsewhere just before the last one opens.
+  row.show({ hidden: opens, picked, isHeld: opens === LAST });
   return { name: isAlone && !wanted ? "" : world.name, toNext: journey.toNext };
 }
 function count(): void {
@@ -214,7 +229,8 @@ function count(): void {
 function frame(now: number): void {
   requestAnimationFrame(frame);
   if (isAway) return;
-  const hasBegun = begin(), { phase } = rules.truth;
+  if (isTurned && !isFirst) return;
+  const hasBegun = begin(now), { phase } = rules.truth;
   const isIdle = (phase === "waiting" || phase === "over") && now > idleAt;
   if (isIdle || now > fetchAt) {
     const soon = [coming, wanted, journey.following, ...journey.open];
@@ -234,7 +250,8 @@ function frame(now: number): void {
   let dt = Math.min(hasBegun ? 1 / 60 : PAGE.longest, Math.max(0, (now - drawn) / 1000));
   drawn = now;
   const back = (now - backAt) / 1000;
-  if (phase === "running" && back < PAGE.going) dt *= Math.max(0, (back - PAGE.still) / (PAGE.going - PAGE.still));
+  if (isTurned) dt = 0;
+  else if (phase === "running" && back < PAGE.going) dt *= Math.max(0, (back - PAGE.still) / (PAGE.going - PAGE.still));
 
   const wish = hand.wish(now, rules.truth, picture.toTable);
   const events = dt > 0 ? rules.step(dt, wish) : nothing, { truth, lumps } = rules;
@@ -242,7 +259,9 @@ function frame(now: number): void {
   juice.step(dt, truth, lumps, body, forJuice(events));
   sound.hear(dt, truth, lumps, body, events);
   wash.step(dt);
+  picture.lookAt(truth.phase === "waiting" && hand.used !== "finger" && isSeen ? picture.toTable(mouse.x, mouse.y) : null);
   picture.draw(dt, truth, lumps, body, juice, forPicture(events));
+  pane.show(dt, truth, picture.toTable);
   if (areLettersOld) {
     const { x, y } = signs.middle();
     // While the last world turns in there are none.
@@ -252,12 +271,15 @@ function frame(now: number): void {
   for (const event of events) {
     if (event.kind === "gulp") eaten++;
     if (event.kind === "bitten") bittenAt = now;
+    if (event.kind === "thrown") knowsEdge(), hand.yield(picture.toTable);
     if (event.kind !== "over") continue;
+    overAt = now;
     idleAt = now + PAGE.prepares;
     keepBest(truth.best);
     ending = arrive();
     document.exitPointerLock?.();
   }
+  signs.uses(hand.used);
   signs.show(dt, truth, events, ending);
   document.body.classList.toggle("last", isEntered && wash.isOn && world.family === LAST);
   times.script[times.count++ % times.script.length] = performance.now() - before;
@@ -266,6 +288,7 @@ function frame(now: number): void {
 function leave(): void {
   isAway = true;
   hand.drop();
+  fingers.clear();
   sound.rest();
   if (!isLook) writeBest(rules.truth.score);
   count();
@@ -274,12 +297,16 @@ function comeBack(): void {
   if (!isAway || document.hidden) return;
   isAway = false;
   isFirst = true;
-  drawn = backAt = performance.now();
+  if (!isTurned) backAt = performance.now();
+  drawn = performance.now();
 }
 
+/** Whether the mouse was seen on the page. */
+let isSeen = false;
 /** Where the mouse is, or would be if the screen had no end: while it is locked only its motion is told. */
 const mouse = { x: 0, y: 0, clientX: NaN, clientY: NaN };
 function pushMouse({ clientX, clientY, movementX, movementY }: PointerEvent): void {
+  isSeen = true;
   if (kind === "a") return void Object.assign(mouse, { x: clientX, y: clientY });
   const isLocked = !!document.pointerLockElement, isFirst = Number.isNaN(mouse.clientX);
   mouse.x += isLocked ? movementX : isFirst ? 0 : clientX - mouse.clientX;
@@ -297,30 +324,51 @@ async function lockMouse(): Promise<void> {
   }
 }
 
+/** Fingers on the screen, in the order in which they came. The newest steers. */
+const fingers = new Map<number, { x: number; y: number; since: number }>();
+const isNewest = (id: number) => [...fingers.keys()].at(-1) === id;
+function followMouse(event: PointerEvent): void {
+  pushMouse(event);
+  hand.mouse(mouse.x, mouse.y, event.timeStamp);
+}
+
 addEventListener("pointermove", (event) => {
-  if (event.pointerType === "mouse") {
-    pushMouse(event);
-    hand.mouse(mouse.x, mouse.y, event.timeStamp);
-  } else if (event.isPrimary) hand.touch("move", event.clientX, event.clientY, event.timeStamp);
+  const { pointerId, clientX: x, clientY: y } = event, finger = fingers.get(pointerId);
+  if (event.pointerType === "mouse") return followMouse(event);
+  if (!finger) return;
+  Object.assign(finger, { x, y });
+  if (isNewest(pointerId)) hand.touch("move", x, y, event.timeStamp);
 });
 addEventListener("pointerdown", (event) => {
   comeBack();
-  isTouch = event.pointerType !== "mouse";
-  signs.isTouched(isTouch);
-  if (!event.isPrimary || signs.button.contains(event.target as Node)) return;
+  if (signs.button.contains(event.target as Node)) return;
   sound.unlock();
+  if (isTurned) {
+    signs.turned((isTurned = false));
+    // It goes on with the finger that is there now, without standing still first.
+    backAt = event.timeStamp - 1000 * PAGE.still;
+  }
   if (event.pointerType === "mouse") {
+    followMouse(event);
     void lockMouse();
     hand.click(event.timeStamp);
+    return;
   }
-  else hand.touch("down", event.clientX, event.clientY, event.timeStamp);
+  fingers.set(event.pointerId, { x: event.clientX, y: event.clientY, since: event.timeStamp });
+  hand.touch("down", event.clientX, event.clientY, event.timeStamp);
 });
 for (const name of ["pointerup", "pointercancel"] as const)
   addEventListener(name, (event) => {
-    if (event.pointerType === "mouse" || !event.isPrimary) return;
+    if (!fingers.has(event.pointerId)) return;
     sound.unlock();
+    const wasNewest = isNewest(event.pointerId);
+    fingers.delete(event.pointerId);
+    if (!wasNewest) return;
     if (name === "pointercancel") hand.drop();
     else hand.touch("up", event.clientX, event.clientY, event.timeStamp);
+    // The one that was there before goes on.
+    const before = [...fingers.values()].at(-1);
+    if (before) hand.touch("down", before.x, before.y, before.since);
   });
 addEventListener("keydown", (event) => {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -361,6 +409,7 @@ wash.end();
 hand.take();
 idleAt = fetchAt = performance.now() + 2 * PAGE.prepares;
 requestAnimationFrame(frame);
+document.documentElement.dataset.ready = "";
 window.loading?.done();
 
 Object.defineProperty(window, "jellysnake", { value: { way: WAY, get world() { return world; }, get truth() { return rules.truth; }, get lumps() { return rules.lumps; }, body, juice, picture, wash, times } });

@@ -1,6 +1,6 @@
 # Jelly Snake
 
-Eat. Grow. Don't bite yourself.
+Eat. Grow. Don't bite yourself or the edge.
 
 **[Play it in your browser](https://abhishekkundu25.github.io/jelly-snake/)**, on a computer or a phone.
 

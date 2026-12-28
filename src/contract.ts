@@ -61,6 +61,8 @@ export type GameEvent =
   /** The head has begun to press, or has got out of it again. */
   | { readonly kind: "press"; readonly against: "rim" | "self" }
   | { readonly kind: "escaped" }
+  /** The first time in a life at the edge is no bite: it throws the head back. `escaped` comes after it. */
+  | { readonly kind: "thrown" }
   /** From tail to head everything lets go within `time` seconds. Then comes `over`. */
   | { readonly kind: "bitten"; readonly against: "rim" | "self"; readonly time: number }
   | { readonly kind: "over"; readonly score: number; readonly isBest: boolean; readonly missing: number }

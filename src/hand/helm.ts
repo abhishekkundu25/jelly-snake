@@ -9,6 +9,8 @@ const HELM = {
   /** What lies further round than this is behind; the side is kept until it is only `done` away. */
   behind: 1.95,
   done: 0.7,
+  /** Help never leads this far off a course that is held. */
+  thrown: 0.6,
   /** The last of a turn is taken softly, over so many seconds. */
   soft: 0.045,
   /** So far ahead it looks for the body and the edges, and in such steps. */
@@ -74,6 +76,8 @@ export function createHelm(): Helm {
     },
     steer(angle, truth, dt) {
       const { heading, speed } = truth.head;
+      // An edge has thrown it off the course that was held: that one is over.
+      if (course !== null && Math.abs(wrap(course - heading)) > HELM.thrown) course = null;
       const isHeld = angle === null, goal = angle ?? (course ??= heading);
       if (!isHeld) course = null;
       let off = wrap(goal - heading), radius: number = HELM.turn;

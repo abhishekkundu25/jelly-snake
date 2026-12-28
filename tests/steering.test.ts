@@ -131,7 +131,7 @@ test("only a tap, a click or a key asks for a new round", () => {
   hand.touch("down", 10, 10, 1000);
   hand.touch("move", 60, 10, 1050);
   hand.touch("up", 60, 10, 1100);
-  expect(hand.take()?.kind).toBe("move");
+  expect(hand.take()?.kind).toBe("slide");
   hand.touch("down", 10, 10, 2000);
   hand.touch("up", 12, 10, 2100);
   expect(hand.take()).toEqual({ kind: "press", since: 2000 });
@@ -250,4 +250,59 @@ test("pushed: a quick push back turns it round, a hand that gives a little does 
   left = 15;
   go(0.5, (_, hand, now) => left-- > 0 && hand.mouse((x += 40 / 15), 500, now));
   expect(Math.abs(rules.truth.head.heading)).toBeGreaterThan(2.8);
+});
+
+test("a press is never lost for a hand that goes on moving, or for a second press", () => {
+  const { hand } = table();
+  hand.take();
+  hand.click(1000);
+  for (let i = 1; i < 30; i++) hand.mouse(100 + 20 * i, 80, 1000 + i);
+  hand.key("ArrowUp", true, 1040);
+  expect(hand.take()).toEqual({ kind: "press", since: 1000 });
+  hand.click(2000);
+  hand.click(2090);
+  expect(hand.take()).toEqual({ kind: "press", since: 2090 });
+  expect(hand.take()).toBeNull();
+});
+
+test("a hasty tap may slip, a slide is none", () => {
+  const { hand } = table();
+  hand.take();
+  hand.touch("down", 100, 100, 1000);
+  hand.touch("move", 115, 112, 1060);
+  hand.touch("up", 125, 115, 1120);
+  expect(hand.take()).toEqual({ kind: "press", since: 1000 });
+  hand.touch("down", 100, 100, 2000);
+  hand.touch("move", 180, 100, 2100);
+  hand.touch("up", 180, 100, 2200);
+  expect(hand.take()?.kind).toBe("slide");
+});
+
+test("a tap turns the snake towards the place", () => {
+  const { rules, go, hand, now } = table();
+  go(0.1);
+  hand.touch("down", 0, 5 * POINTS, now + 110);
+  hand.touch("up", 2, 5 * POINTS, now + 170);
+  const { x, z } = rules.truth.head;
+  go(0.6);
+  expect(Math.abs(wrap(rules.truth.head.heading - Math.atan2(5 - z, 0 - x)))).toBeLessThan(0.3);
+});
+
+test("thrown back from the edge it goes on the new way, and not at once into the edge again", () => {
+  for (const how of ["mouse", "key", "finger"]) {
+    const rules = createRules({ seed: 3, spares: true }), hand = createHand();
+    rules.restart(3, true);
+    hand.mouse(0, 0, 0);
+    let now = 0, thrown = 0;
+    if (how === "mouse") hand.mouse(0, -7.2 * POINTS, 5);
+    if (how === "key") hand.key("ArrowUp", true, 5), hand.key("ArrowUp", false, 60);
+    if (how === "finger") hand.touch("down", 100, 400, 5), hand.touch("move", 100, 340, 30);
+    for (let i = 0; i < 400 && rules.truth.phase === "running" && (!thrown || now - thrown < 1300); i++) {
+      now += 1000 * PICTURE;
+      for (const event of rules.step(PICTURE, hand.wish(now, rules.truth, toTable))) if (event.kind === "thrown") hand.yield(toTable), (thrown = now);
+    }
+    expect(thrown, how).toBeGreaterThan(0);
+    expect(rules.truth.phase, how).toBe("running");
+    expect(rules.truth.head.z, how).toBeGreaterThan(-6.5);
+  }
 });

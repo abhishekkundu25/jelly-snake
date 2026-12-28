@@ -145,3 +145,13 @@ test("people have good rounds, lazy ones do not win", () => {
   expect(beginner.filter((r) => r.seconds < 15).length).toBeLessThan(4);
   for (const name of ["mouse never moved", "small circles", "middle circles", "large circles"]) expect(middle([1, 2, 3].map((seed) => play(LAZY[name]!(seed), seed).score))).toBeLessThan(8);
 }, 120000);
+
+test("whoever does not know the edge is thrown back once, and bitten the next time", () => {
+  const rules = createRules({ seed: 1, spares: true });
+  rules.restart(1, true);
+  const kinds = run(rules, 9, () => ({ x: 1, z: 0 })).map(({ kind }) => kind).filter((kind) => kind === "thrown" || kind === "bitten");
+  expect(kinds).toEqual(["thrown", "bitten"]);
+  // Steering into the wall all the time, it still had to swim there again.
+  rules.restart(1, true);
+  expect(run(rules, 5, () => ({ x: 1, z: 0 })).some(({ kind }) => kind === "thrown")).toBe(false);
+});

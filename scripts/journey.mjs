@@ -77,8 +77,7 @@ for (const screen of ["wide", "phone", "lying"]) {
   const [x, y] = [SCREENS[screen].viewport.width * 0.7, SCREENS[screen].viewport.height * 0.75];
   let now = await look(page);
   assert.equal(now.world, "orchard"), assert.equal(now.isRow, false), assert.equal(now.name, "");
-  assert.equal(now.line, "Eat. Grow. Don't bite yourself.");
-  assert.ok(await page.evaluate(() => getComputedStyle(document.getElementById("next")).opacity === "0"), "one line and nothing else");
+  assert.equal(now.line, "Eat. Grow. Don't bite yourself or the edge."), assert.equal(now.next, screen === "wide" ? "Click to play" : "Slide to play");
   now = await round(page, 2);
   assert.equal(now.world, "orchard", "the end is seen first"), assert.equal(now.line, "New best"), assert.equal(now.isRow, false), assert.equal(now.name, "");
   await page.waitForFunction(() => window.jellysnake.world.family === "midnight", undefined, { timeout: 3000, polling: "raf" });
@@ -86,7 +85,13 @@ for (const screen of ["wide", "phone", "lying"]) {
   await page.screenshot({ path: `.shots/${kind}-${screen}-opening.png` });
   await page.waitForTimeout(2600);
   now = await look(page);
-  assert.equal(now.line, "New world: Midnight"), assert.equal(now.isWashing, false), assert.equal(now.open, 2), assert.match(now.next, /to go there$/);
+  assert.equal(now.line, "New world: Midnight"), assert.equal(now.isWashing, false), assert.equal(now.open, 2), assert.match(now.next, /^(Click|Space) to go there$/);
+  if (page.isTouch) {
+    // A finger that only rests there asks for nothing, but it is spoken to in its own words.
+    for (const type of ["pointerdown", "pointerup"]) await page.evaluate((type) => document.getElementById("scene").dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerType: "touch", pointerId: 9, clientX: 100, clientY: 200 })), type), await page.waitForTimeout(500);
+    now = await look(page);
+    assert.equal(now.phase, "over"), assert.equal(now.next, "Tap to go there");
+  }
   await page.screenshot({ path: `.shots/${kind}-${screen}-opened.png` });
   const { seed } = now;
   await press(page, x, y);
@@ -275,11 +280,10 @@ if (all === 12) for (const screen of ["wide", "phone", "lying"]) {
   }
   await done(one, "the last world, and twelve drops: ok");
 }
-for (const how of ["heard", "muted", "without a device", "never unlocked"]) {
+for (const how of ["heard", "muted", "without a device"]) {
   // Four notes as a world opens, water as another one washes in, and nothing breaks where there is no sound.
   const one = await open("wide", "?fruits=39", how === "muted" ? { muted: "1" } : {}, { sound: how }), { page } = one;
   const heard = () => page.evaluate(() => window.heard.splice(0));
-  if (how === "never unlocked") await page.mouse.move(700, 450), await page.mouse.move(800, 480, { steps: 8 });
   await round(page, 1);
   await page.waitForTimeout(1000);
   await heard();
@@ -293,20 +297,18 @@ for (const how of ["heard", "muted", "without a device", "never unlocked"]) {
   if (isHeard) assert.deepEqual(pans(opening), [-0.48, -0.16, 0.16, 0.48], "four notes from left to right"), assert.ok(opening.every(({ late }) => Math.abs(late) < 40), "with the first picture of it");
   else assert.deepEqual(opening, []);
   await page.waitForTimeout(400);
-  if (how !== "never unlocked") {
-    await page.keyboard.press("Space");
-    await phase(page, "running", 500);
-    await page.waitForTimeout(60);
-    const into = await heard();
-    assert.equal(into.length > 0, isHeard), assert.ok(!into.some(({ pan }) => pan === -0.75), "no water where nothing washes in");
-    await round(page, 1);
-    await page.waitForTimeout(450);
-    await heard();
-    await page.keyboard.press("Space");
-    await phase(page, "running", 500);
-    await page.waitForTimeout(60);
-    assert.equal((await heard()).some(({ pan }) => pan === -0.75), isHeard, "water crosses the field with the wash");
-  }
+  await page.keyboard.press("Space");
+  await phase(page, "running", 500);
+  await page.waitForTimeout(60);
+  const into = await heard();
+  assert.equal(into.length > 0, isHeard), assert.ok(!into.some(({ pan }) => pan === -0.75), "no water where nothing washes in");
+  await round(page, 1);
+  await page.waitForTimeout(450);
+  await heard();
+  await page.keyboard.press("Space");
+  await phase(page, "running", 500);
+  await page.waitForTimeout(60);
+  assert.equal((await heard()).some(({ pan }) => pan === -0.75), isHeard, "water crosses the field with the wash");
   await done(one, `sound ${how}: ok`);
 }
 {

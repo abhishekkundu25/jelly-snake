@@ -25,6 +25,12 @@ While the shaders compile, a round that nobody sees is played on the real body, 
 - The number jumps like jelly at each bite, and higher at a big one. The bars of a phone take the colour of the ground.
 - With "reduce motion" the picture does not shake, there is no wave of light, a big fruit does not gush, and the number stands still (`calm.ts`). The jelly itself wobbles as always, since that is the game.
 
+## Start, end and edge
+- A round starts by a click, a key, a tap or a slide, never by a mouse that only moves. The second line says it in the words of what was used last (`hand.used`), and it is there only once a click counts (`data-ready`). The sentence stays for the first 2.5 s of the first round (`data-first`).
+- A press is never lost (`hand.take`), and one within the 0.4 s after a bite counts when they are over. A slide starts the next round only if it began 1.5 s after the end; one that still runs from the last round does not.
+- The newest finger steers, and the one before it goes on when that is lifted. A short tap turns the snake towards it.
+- `pane.ts`: the edge glints where the head is about to hit it, 0.8 s before. If the page has another shape than the field of this round, all outside is dimmed. A phone turned in the middle of a round waits for a touch.
+
 ## Worlds, one after the other (src/worlds/index.ts, src/worlds/journey.ts, src/page/wash.ts, src/page/row.ts)
 `worldOf(family, seed)` joins look and melody. One seed makes the world and its round. World 0 is the first of its family, and its round has a seed of its own: each visit begins in orchard 0, as it was before there were worlds, since the loading snake lies in just that picture, and a family opens with its world 0.
 
@@ -45,7 +51,7 @@ node scripts/change.mjs chromium http://localhost:5222/    # what a change of th
 ```
 
 ## The picture of the end (src/page/souvenir.ts)
-A small arrow in the lower right corner, there 1 s after `over`. It keeps what the canvas shows, with the number in the lower left corner and nothing else, as `jelly-snake-28.jpg`: through the window for sharing on phones, otherwise as a file. A press on it never reaches the game, a press anywhere else starts the next round as before. The copy is made right after a picture was drawn (`signs.show` comes after `picture.draw`), because the browser forgets the canvas then.
+A small arrow in the lower right corner, there 1 s after `over`. It keeps what the canvas shows, with the number and beside it, small, "Jelly Snake" in the lower left corner, as `jelly-snake-28.jpg`: through the window for sharing on phones, otherwise as a file. A press on it never reaches the game, a press anywhere else starts the next round as before. The copy is made right after a picture was drawn (`signs.show` comes after `picture.draw`), because the browser forgets the canvas then.
 
 ## Checks
 ```sh

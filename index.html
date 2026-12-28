@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <title>Jelly Snake</title>
-  <meta name="description" content="Eat. Grow. Don't bite yourself. The snake game everybody knows, made of real jelly.">
+  <meta name="description" content="Eat. Grow. Don't bite yourself or the edge. The snake game everybody knows, made of real jelly.">
   <meta name="theme-color" content="#f8eedf">
   <link rel="icon" href="./icon-48.png" sizes="48x48">
   <link rel="icon" href="./icon-192.png" sizes="192x192">
@@ -15,7 +15,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Jelly Snake">
-  <meta property="og:description" content="Eat. Grow. Don't bite yourself.">
+  <meta property="og:description" content="Eat. Grow. Don't bite yourself or the edge.">
   <meta property="og:url" content="%HOME%">
   <meta property="og:image" content="%HOME%preview.jpg">
   <meta property="og:image:width" content="1200">
@@ -32,8 +32,10 @@
   <div id="field">
     <div id="corner"></div>
     <div id="score" aria-hidden="true"><span id="name"></span><b>0</b><i></i></div>
-    <p id="line" role="status">Eat. Grow. Don't bite yourself.</p>
-    <p id="next"></p>
+    <div id="words">
+      <p id="line" role="status">Eat. Grow. Don't bite yourself or the edge.</p>
+      <p id="next"></p>
+    </div>
     <div id="row" role="group" aria-label="Worlds" hidden></div>
     <p id="trouble" role="alert" hidden><span></span> <a href="">Try again</a></p>
     <noscript><p id="trouble">This game needs JavaScript. Turn it on and load the page again.</p></noscript>

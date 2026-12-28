@@ -4,8 +4,8 @@ import { createHelm } from "./helm.ts";
 
 export type ToTable = (x: number, y: number) => { readonly x: number; readonly z: number };
 
-/** What somebody asked for beside steering. `since` is when the finger or key went down, in milliseconds. */
-export type Ask = { readonly kind: "move" | "arrow" | "press"; readonly since: number };
+/** What somebody asked for beside steering: a click, a key or a short touch, an arrow, or a finger that slides. `since` is when it went down, in milliseconds. */
+export type Ask = { readonly kind: "press" | "arrow" | "slide"; readonly since: number };
 
 const HAND = {
   /** So many seconds the pointer is thought ahead of where it is while it moves: one looks to where it goes. */
@@ -25,7 +25,7 @@ const HAND = {
   /** Faster than this, in widths a second, nobody knows yet where a pointer behind the head will come to rest. */
   flies: 9,
   passing: 4,
-  /** So far it has to go, in points, to take over from the keys or to start the game, within `forget` seconds. */
+  /** So far it has to go, in points, to take over from the keys, within `forget` seconds. */
   clear: 24,
   forget: 0.4,
   /**
@@ -40,9 +40,10 @@ const HAND = {
   /** Nobody can push to an exact place: a fruit that lies this little beside the course is swum to, near by a little more. */
   meant: 0.26,
   meantNear: 0.5,
-  /** A finger that went less than this and was up again so soon has tapped. */
-  tap: 12,
+  /** A finger that was up again so soon has tapped, even if it slipped so far. One that slipped less than `shows` shows a place. */
+  tap: 40,
   tapTime: 350,
+  shows: 12,
   /** Of two keys let go together one is always a bit later: it does not count until then. */
   letGo: 70,
 } as const;
@@ -55,6 +56,8 @@ export interface Hand {
   mouse(x: number, y: number, now: number): void;
   /** The button of the mouse. */
   click(now: number): void;
+  /** Something of the page was pressed that asks for a round, by whatever hand. */
+  press(now: number): void;
   touch(kind: "down" | "move" | "up", x: number, y: number, now: number): void;
   /** Returns whether the key means something here. */
   key(code: string, isDown: boolean, now: number): boolean;
@@ -62,8 +65,12 @@ export interface Hand {
   drop(): void;
   /** Forgets where the last round was going: every key and finger from before `since`. */
   fresh(since: number): void;
-  /** The latest thing that was asked for, once. */
+  /** The snake was thrown off its course: it keeps the new one until the hand moves again. */
+  yield(toTable: ToTable): void;
+  /** What was asked for since the last time. A press is never lost for something that came after it. */
   take(): Ask | null;
+  /** What was used last. */
+  readonly used: "mouse" | "keys" | "finger" | null;
   wish(now: number, truth: Truth, toTable: ToTable): Wish;
 }
 
@@ -106,6 +113,11 @@ function createStick({ still, pull, least, back }: (typeof HAND.stick)["mouse" |
       return Math.hypot(x - middleX, y - middleY) >= least;
     },
     get angle() { return angle; },
+    /** As if it had been pushed there just now. */
+    point(to: number, now: number) {
+      angle = to;
+      movedAt = now;
+    },
     /** Nobody has pushed for a moment. */
     isResting: (now: number) => now - movedAt > HAND.rests,
     fresh() {
@@ -119,7 +131,10 @@ function createStick({ still, pull, least, back }: (typeof HAND.stick)["mouse" |
 
 /** `a`: the snake swims to where the pointer is. `b`: it swims the way the mouse is pushed. */
 export function createHand(kind: "a" | "b" = "a"): Hand {
-  let charge: "mouse" | "keys" | "finger" = "mouse", ask: Ask | null = null, last = 0;
+  let charge: "mouse" | "keys" | "finger" = "mouse", used: Hand["used"] = null, asked: Ask | null = null, last = 0;
+  const ask = (kind: Ask["kind"], since: number) => {
+    if (kind === "press" || asked?.kind !== "press") asked = { kind, since };
+  };
   /** Where somebody wants to go, or null to go on as it goes. */
   let goal: number | null = null;
   /** The last push is done: the snake has gone round to where it went. */
@@ -190,6 +205,8 @@ export function createHand(kind: "a" | "b" = "a"): Hand {
   }
 
   const finger = createStick(HAND.stick.finger), touch = { isDown: false, since: 0, far: 0, x: 0, y: 0 };
+  /** The place that was tapped: the snake turns towards it. */
+  let shown: { x: number; y: number } | null = null;
 
   return {
     mouse(x, y, now) {
@@ -203,16 +220,21 @@ export function createHand(kind: "a" | "b" = "a"): Hand {
       mouse.y = y;
       push.move(x, y, now);
       if (Math.hypot(x - mouse.restX, y - mouse.restY) < HAND.clear) return;
-      ask = { kind: "move", since: now };
-      charge = "mouse";
+      charge = used = "mouse";
     },
     click(now) {
-      ask = { kind: "press", since: now };
+      used = "mouse";
+      ask("press", now);
+    },
+    press(now) {
+      ask("press", now);
     },
     touch(kind, x, y, now) {
       if (kind === "down") {
         finger.put(x, y);
         Object.assign(touch, { isDown: true, since: now, far: 0, x, y });
+        used = "finger";
+        shown = null;
       }
       if (!touch.isDown) return;
       touch.far += Math.hypot(x - touch.x, y - touch.y);
@@ -220,26 +242,29 @@ export function createHand(kind: "a" | "b" = "a"): Hand {
       touch.y = y;
       if (finger.move(x, y, now)) {
         charge = "finger";
-        ask = { kind: "move", since: touch.since };
+        ask("slide", touch.since);
       }
       if (kind !== "up") return;
-      if (touch.far < HAND.tap && now - touch.since < HAND.tapTime) ask = { kind: "press", since: touch.since };
       touch.isDown = false;
+      if (touch.far > HAND.tap || now - touch.since > HAND.tapTime) return;
+      ask("press", touch.since);
+      if (touch.far < HAND.shows) shown = { x, y };
     },
     key(code, isDown, now) {
       if (!KEYS[code]) {
-        if (isDown && (code === "Space" || code === "Enter")) ask = { kind: "press", since: now };
-        return code === "Space" || code === "Enter";
+        if (code !== "Space" && code !== "Enter") return false;
+        if (isDown) (used = "keys"), ask("press", now);
+        return true;
       }
       if (isDown) {
         down.delete(code);
         down.set(code, now);
         released = -Infinity;
         pressed = now;
-        charge = "keys";
+        charge = used = "keys";
         // At once: it may be up again before the next picture.
         followKeys(now);
-        ask = { kind: "arrow", since: now };
+        ask("arrow", now);
       } else {
         down.delete(code);
         released = now;
@@ -253,18 +278,32 @@ export function createHand(kind: "a" | "b" = "a"): Hand {
     fresh(since) {
       if (charge !== "keys" || pressed < since) goal = null;
       place.isSet = place.isPassed = false;
+      shown = null;
       finger.fresh();
       push.fresh();
       helm.fresh();
     },
+    yield(toTable) {
+      goal = null;
+      isDone = true;
+      helm.fresh();
+      Object.assign(place, toTable(mouse.x, mouse.y), { isSet: true, isPassed: true });
+    },
+    get used() { return used; },
     take() {
-      const taken = ask;
-      ask = null;
+      const taken = asked;
+      asked = null;
       return taken;
     },
     wish(now, truth, toTable) {
       const dt = Math.max(1 / 240, Math.min(1 / 20, (now - last) / 1000));
       last = now;
+      if (shown) {
+        const to = toTable(shown.x, shown.y);
+        finger.point(Math.atan2(to.z - truth.head.z, to.x - truth.head.x), now);
+        charge = "finger";
+        shown = null;
+      }
       if (charge === "mouse" && mouse.isKnown) {
         moveMouse(now);
         if (kind === "a") followMouse(truth, toTable);

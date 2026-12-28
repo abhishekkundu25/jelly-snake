@@ -117,6 +117,8 @@ export interface FullPicture extends Picture {
   prepare(look: Look): void;
   /** Whether `enter` can be called without a picture coming late. */
   isPrepared(look: Look): boolean;
+  /** Before the start the eyes follow the hand, or null. */
+  lookAt(place: { readonly x: number; readonly z: number } | null): void;
   /** Goes to a step of detail, 0 the best, or lets the speed decide. */
   setDetail(step: number | null): void;
   /** Keeps what was drawn just now, to be washed away from over the pictures that come. */
@@ -466,6 +468,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   // A phone takes the picture away from a page that was in the background. What was drawn only once has to be drawn again.
   canvas.addEventListener("webglcontextrestored", () => (isBaked = isFloored = isReady = isPlain = false, askedAt = litFor = -1));
 
+  let pointer: { readonly x: number; readonly z: number } | null = null;
   function draw(dt: number, truth: Truth, lumps: readonly Lump[], body: SnakeBody, juice: Juice | null, events: readonly GameEvent[]): void {
     if (known?.halfWidth !== truth.dish.halfWidth || known.halfDepth !== truth.dish.halfDepth) frame(truth.dish);
     if (fixed === null && truth.phase === "running" && speed.took(dt, shake < 0.1, size[2])) resize(...size);
@@ -501,7 +504,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     if (juice && drops.version !== before) showStain(juice.stain);
     if (isWhole) showSpine(body), showInner(juice?.inner, truth.length), showLumps(lumps, truth.length, dt);
     showSkin(dt, truth.colours);
-    face.step(dt, body, truth);
+    face.step(dt, body, truth, pointer);
 
     if (!compile(truth.phase !== "running")) return;
     // Juice that only lies there throws the same light as in the last picture.
@@ -563,6 +566,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   return {
     resize, draw, enter, isPrepared,
     prepare: (look) => void groundOf(look),
+    lookAt(place) { pointer = place; },
     get isReady() { return isReady; },
     get compiled() {
       const all = [...quick, ground.draws, ...full];

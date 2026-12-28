@@ -116,7 +116,7 @@ export async function setUp(hand: "a" | "b" = "a", tree = new URL("..", import.m
   const load = (file: string) => import(pathToFileURL(`${tree}/${file}`).href);
   const { createRules } = await load("src/rules/index.ts"), { createHand } = await load("src/hand/index.ts"), { createRandom } = await load("src/rules/random.ts");
   return (person: Person, seed: number, aspect = 1.6): Outcome => {
-    const rules: Rules = createRules({ seed, aspect }), own = createHand(hand), random = createRandom(seed * 31 + 7), mouse = arm(person, random), stay = createStay();
+    const rules: Rules = createRules({ seed, aspect, spares: !!process.env.FIRST }), own = createHand(hand), random = createRandom(seed * 31 + 7), mouse = arm(person, random), stay = createStay();
     const { truth } = rules, turns: number[] = [], bites: number[] = [];
     let warnedAt = 0, time = 0, next = 0, seen = -1, last = 0, wrong = 0, lastWrong = -9, sinceWrong = 0, feast = Infinity, detour = 0, against = "nothing", held = 0, safe = 0;
     const feasts: number[] = [];
@@ -162,6 +162,7 @@ export async function setUp(hand: "a" | "b" = "a", tree = new URL("..", import.m
       const now = 1000 * (time + PICTURE), [x, y] = mouse.at(time);
       own.mouse(x, y, now);
       const events = rules.step(PICTURE, own.wish(now, truth, toTable)) as readonly GameEvent[];
+      if (events.some(({ kind }) => kind === "thrown")) own.yield(toTable);
       stay.see(rules, time);
       // A moment of safety in between is none.
       if (!isThreatened(truth, wrap(head.heading - last) / PICTURE, 1.3)) safe += PICTURE;
