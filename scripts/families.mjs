@@ -23,9 +23,9 @@ const server = createServer(({ url, socket }, answer) => {
   if (line.slow?.test(name)) return line.waiting.push(send);
   send();
 });
-await new Promise((done) => server.listen(5223, "127.0.0.1", done));
+await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const release = () => ((line.slow = null), line.waiting.splice(0).forEach((send) => send()));
-const PAGE = "http://localhost:5223/";
+const PAGE = `http://localhost:${server.address().port}/`;
 const fileOf = (family) => new RegExp(`/assets/${family}-`);
 
 for (const kind of which === "both" ? ["chromium", "webkit"] : [which]) {
