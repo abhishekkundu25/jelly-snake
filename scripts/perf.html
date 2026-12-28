@@ -74,6 +74,10 @@
       go(30, [], true);
     };
 
+  // For looking at single pictures of an end: up to `from` pictures after the bite, and then so many more, each with its milliseconds.
+  window.finale = (length, from) => { begin(length), until(({ kind }) => kind === "bitten", true), go(from, [], true); };
+  window.more = (count) => Array.from({ length: count }, () => { const start = clock(); step([], true); return clock() - start; });
+
   /** One long game, looked at every few pictures. */
   let walked = 0;
   function walk() {

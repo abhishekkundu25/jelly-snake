@@ -97,10 +97,10 @@ export function writeShapes(kernel: Kernel): void {
   }
 }
 
-/** Triangles between rings that follow each other. */
-export function weave(out: Uint32Array | number[], rings: number, points: number): number {
-  let n = 0;
-  for (let r = 0; r + 1 < rings; r++)
+/** Triangles between rings that follow each other. All before `from` are there already. */
+export function weave(out: Uint32Array | number[], rings: number, points: number, from = 0): number {
+  let n = from > 0 ? 3 * points * (2 * from - 1) : 0;
+  for (let r = from; r + 1 < rings; r++)
     for (let p = 0; p < points; p++) {
       const a = r * points + p, b = r * points + ((p + 1) % points), c = a + points, d = b + points;
       // At the poles one of the two has no size.
@@ -112,10 +112,15 @@ export function weave(out: Uint32Array | number[], rings: number, points: number
 
 const weight = [0, 0, 0, 0], change = [0, 0, 0, 0], slices = [0, 0, 0, 0];
 
-/** Rings of a snake with so many cells along it, and the places of their points at rest. Returns how many rings. */
-export function layRings(kernel: Kernel, cells: number, rest: Float32Array): number {
+/**
+ * Rings of a snake with so many cells along it, and the places of their points at rest. Returns how many rings. `before` is
+ * for how many cells that was done last: all but the rings near the end are the same then.
+ */
+export function layRings(kernel: Kernel, cells: number, rest: Float32Array, before = 0): number {
+  const known = before > 0 ? CAP + DENSE * Math.max(0, Math.min(before, cells) - 3) : 0;
   let ring = 0;
   const add = (u: number, table: number, radius: number) => {
+    if (ring < known) return void ring++;
     place(u, cells, slices, weight, change);
     writeRing(kernel, ring, slices, weight, change, table, AROUND);
     for (let p = 0; p < AROUND; p++) {

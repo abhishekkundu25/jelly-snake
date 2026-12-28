@@ -68,7 +68,7 @@ export class Pass {
 const NAMES = ["position", "normal", "rest", "colour", "which", "green", "tile", "finish", "place"] as const;
 type Name = (typeof NAMES)[number];
 
-interface Part { array: Float32Array | Uint8Array | Uint32Array; size: number; count: number; isNew: boolean; buffer: WebGLBuffer | null }
+interface Part { array: Float32Array | Uint8Array | Uint32Array; size: number; count: number; isNew: boolean; buffer: WebGLBuffer | null; /** So many numbers fit into it. */ room: number }
 
 export class Mesh {
   points: WebGLVertexArrayObject | null = null;
@@ -78,7 +78,7 @@ export class Mesh {
   send(name: Name | "index", array: Part["array"], size: number, count = array.length): this {
     const part = this.parts.get(name);
     if (part) part.array = array, part.count = count, part.isNew = true;
-    else this.parts.set(name, { array, size, count, isNew: true, buffer: null });
+    else this.parts.set(name, { array, size, count, isNew: true, buffer: null, room: 0 });
     return this;
   }
 }
@@ -110,11 +110,13 @@ export function createGpu(canvas: HTMLCanvasElement) {
     else if (data) refill(texture);
   }
 
-  /** Sends what its data are now. */
-  function refill(texture: Texture): void {
+  /** Sends what its data are now, or only so much of each row. */
+  function refill(texture: Texture, wide = texture.width): void {
     const { width, height, options: { format: [, type], data } } = texture;
     gl.activeTexture(gl.TEXTURE0 + texture.unit);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, height, gl.RGBA, type, data!);
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, width);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, Math.min(width, Math.ceil(wide)), height, gl.RGBA, type, data!);
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
     shrink(texture);
   }
 
@@ -203,8 +205,9 @@ export function createGpu(canvas: HTMLCanvasElement) {
       if (!part.isNew) continue;
       const { array, size, count } = part, kind = name === "index" ? gl.ELEMENT_ARRAY_BUFFER : gl.ARRAY_BUFFER, isFirst = !part.buffer;
       gl.bindBuffer(kind, (part.buffer ??= gl.createBuffer()));
-      // As a new one of just this size, so that nobody has to wait until the chip has drawn what was in it.
-      gl.bufferData(kind, array, gl.DYNAMIC_DRAW, 0, count);
+      // With room to spare, since a new one costs much more than to write into one that is there.
+      if (part.room < count) gl.bufferData(kind, (part.room = Math.ceil(1.5 * count)) * array.BYTES_PER_ELEMENT, gl.DYNAMIC_DRAW);
+      gl.bufferSubData(kind, 0, array, 0, count);
       if (isFirst && name !== "index") {
         const place = NAMES.indexOf(name), isBytes = array instanceof Uint8Array;
         gl.enableVertexAttribArray(place);
@@ -261,7 +264,7 @@ export function createGpu(canvas: HTMLCanvasElement) {
     targets.forEach(makeTarget);
     for (const mesh of meshes) {
       mesh.points = null;
-      for (const part of mesh.parts.values()) part.buffer = null, part.isNew = true;
+      for (const part of mesh.parts.values()) part.buffer = null, part.room = 0, part.isNew = true;
     }
     passes.forEach(makePass);
   }

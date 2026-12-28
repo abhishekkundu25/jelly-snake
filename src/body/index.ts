@@ -71,7 +71,7 @@ export function createBody(): SnakeBody {
   const pieces: Piece[] = [];
 
   /** Cells along the snake now, and how large and how far grown each is. */
-  let cells = 0, rings = 0;
+  let cells = 0, rings = 0, /** For how many cells the rings were made. */ laid = 0;
   const width = new Float32Array(LONGEST), grown = new Float32Array(LONGEST), behind = new Float32Array(LONGEST + 2);
   /** Speed of the middle of each slice in the last picture. */
   const lastSpeed = new Float32Array(2 * (LONGEST + 1)), sway = new Float32Array(LONGEST + 1);
@@ -216,9 +216,12 @@ export function createBody(): SnakeBody {
   }
 
   function ringsAnew(): void {
-    rings = layRings(kernel, cells, rest);
+    // Only the last two rows of triangles know where the end is.
+    const before = rings;
+    rings = layRings(kernel, cells, rest, laid);
+    laid = cells;
     skin.vertices = rings * AROUND;
-    skin.indices = weave(index, rings, AROUND);
+    skin.indices = weave(index, rings, AROUND, Math.max(0, Math.min(before, rings) - 2));
     skin.version++;
   }
 

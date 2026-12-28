@@ -13,8 +13,11 @@ const SCENES = {
   middle: { share: 20, query: "&length=18", from: 1, long: 8 },
   long: { share: 12, query: "&length=45", from: 1, long: 6 },
   end: { share: 8, query: "&length=30", from: 0, long: 8 },
+  // Only when they are asked for: nine fruits up to a feast, and the dearest end that there is.
+  feast: { share: 0, query: "", from: 0, long: 25 },
+  finale: { share: 0, query: "&length=84", from: 0, long: 5 },
 };
-const only = option("only")?.split(",") ?? Object.keys(SCENES);
+const only = option("only")?.split(",") ?? Object.keys(SCENES).filter((name) => SCENES[name].share);
 const { output: [{ code }] } = await (await rolldown({ input: "tests/players.ts", platform: "browser", logLevel: "silent" })).generate({ format: "iife", name: "players" });
 
 /** A clock that goes on by just a 60th of a second with each picture of the screen, and a stopwatch for the graphics chip. */
@@ -78,6 +81,7 @@ async function scene(build, name) {
   await page.evaluate((name) => {
     const { jellysnake: game, players } = window, aim = players.person(players.SKILLS.careful, 5);
     window.begun();
+    const isEnd = name === "end" || name === "finale";
     const start = performance.now(), send = (type, init) => {
       const event = type === "keydown" ? new KeyboardEvent(type, init) : new PointerEvent(type, { bubbles: true, isPrimary: true, pointerType: "mouse", ...init });
       Object.defineProperty(event, "timeStamp", { value: performance.now() });
@@ -87,8 +91,8 @@ async function scene(build, name) {
     let begun = 0;
     window.play = (now) => {
       if (!begun && now > start + 100) begun = now, send("keydown", { code: "Space" });
-      if (name === "end" ? game.truth.phase === "bitten" : game.truth.phase === "running") window.isOn = true;
-      if (name === "end" || game.truth.phase !== "running") return;
+      if (isEnd ? game.truth.phase === "bitten" : game.truth.phase === "running") window.isOn = true;
+      if (isEnd || game.truth.phase !== "running") return;
       const at = aim(game, (now - begun) / 1000);
       if (!at) return;
       const o = game.picture.toTable(0, 0), r = game.picture.toTable(1, 1);
@@ -106,7 +110,7 @@ async function scene(build, name) {
   await wait(long * 1000);
   const after = await read(), span = (after.at - before.at) / 1000, rest = await page.evaluate(() => ({ longest, dear, phase: jellysnake.truth.phase, length: jellysnake.truth.length }));
   await context.close();
-  if (name !== "end" && name !== "waiting" && rest.phase !== "running") console.log("  the round was over too soon:", build, name);
+  if (!["end", "finale"].includes(name) && name !== "waiting" && rest.phase !== "running") console.log("  the round was over too soon:", build, name);
   return { ...Object.fromEntries(["drawn", "graphics", "script", "page", "processor", "late"].map((key) => [key, (after[key] - before[key]) / span])), longest: rest.longest, dearest: rest.dear };
 }
 
@@ -115,7 +119,7 @@ try {
   for (let round = 0; round < rounds; round++) for (const name of only) for (const build of round % 2 ? [now, old] : [old, now]) ((all[name] ??= {})[build] ??= []).push(await scene(build, name));
   console.log(`${shape.viewport.width} x ${shape.viewport.height} at ${shape.deviceScaleFactor}, processor ${slow} times slower, middle of ${rounds}; milliseconds in a second, late pictures in a second, and the longest script and picture`);
   for (const name of only) for (const build of [old, now]) {
-    return { ...Object.fromEntries(Object.keys(all[name][build][0]).map((key) => [key, middle(all[name][build].map((one) => one[key]))]));
+    const row = Object.fromEntries(Object.keys(all[name][build][0]).map((key) => [key, middle(all[name][build].map((one) => one[key]))]));
     for (const key of ["drawn", "graphics", "script", "page", "processor"]) total[build][key] = (total[build][key] ?? 0) + row[key] * SCENES[name].share;
     console.log(name.padEnd(8), build.padEnd(8), Object.entries(row).map(([key, value]) => `${key} ${value.toFixed(1).padStart(6)}`).join("  "));
   }
