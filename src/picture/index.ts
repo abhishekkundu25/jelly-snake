@@ -388,8 +388,9 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     if (!prepare(truth.phase !== "running")) return;
     // Juice that only lies there throws the same light as in the last picture.
     const isAlone = !jelly[0]!.isThere && !jelly[1]!.isThere && shake === 0 && shared.uWet.value === 1 && light.isSteady;
-    if (!isAlone || litFor !== drops.version) showTiles(body, juice), paintLight();
-    litFor = isAlone ? drops.version : -1;
+    const litNow = jelly[2]!.isThere ? drops.version : 0;
+    if (!isAlone || litFor !== litNow) showTiles(body, juice), paintLight();
+    litFor = isAlone ? litNow : -1;
     paint();
   }
 
