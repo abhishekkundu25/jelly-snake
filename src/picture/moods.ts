@@ -40,6 +40,8 @@ export class Light {
   private done = 1;
   private time = TURNING;
 
+  get isSteady(): boolean { return this.done === 1; }
+
   /** Changes to a mood from whatever the light is now. */
   turn(to: number): void {
     if (to === this.to) return;

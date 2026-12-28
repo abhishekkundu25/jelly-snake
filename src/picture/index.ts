@@ -148,11 +148,14 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   let plain: readonly Pass[] = [];
 
   let size: [number, number, number, Free] = [1, 1, 1, { left: 0, top: 0, width: 1, height: 1 }], known: Dish | null = null, detail = DETAILS[0]!, fixed: number | null = null, isBaked = false;
+  /** Which juice the light on the ground was worked out for, when there was nothing else. */
+  let litFor = -1;
   /** Seconds since a bite for each lump that is on its way, by how far it is. */
   let sinceGush = Infinity, shake = 0, clock = 0, isWaving = false, isDressed = false;
   const bites: { at: number; shine: number; rare: boolean }[] = [];
 
   function resize(width: number, height: number, ratio: number, free: Free = { left: 0, top: 0, width, height }): void {
+    litFor = -1;
     size = [width, height, ratio, free];
     const share = fixed === null ? speed.share : 0.75 ** fixed, full = Math.min(Math.max(ratio, 1), MOST_RATIO, Math.sqrt(MOST_PIXELS / (width * height)));
     detail = DETAILS[Math.min(DETAILS.length - 1, Math.round(Math.log(share) / Math.log(0.75)))]!;
@@ -173,7 +176,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
 
   /** Puts the field into the picture, and the maps of light over all that one sees. */
   function frame(to: Dish): void {
-    known = to;
+    known = to, litFor = -1;
     eye.fit(to, size[0], size[1], size[3]);
     field[0] = to.halfWidth, field[1] = to.halfDepth;
     mapHalf[0] = eye.half[0] + AROUND, mapHalf[1] = eye.half[1] + AROUND;
@@ -341,7 +344,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   }
 
   // A phone takes the picture away from a page that was in the background. What was drawn only once has to be drawn again.
-  canvas.addEventListener("webglcontextrestored", () => (isBaked = isReady = isPlain = false, askedAt = -1));
+  canvas.addEventListener("webglcontextrestored", () => (isBaked = isReady = isPlain = false, askedAt = litFor = -1));
 
   function draw(dt: number, truth: Truth, lumps: readonly Lump[], body: SnakeBody, juice: Juice | null, events: readonly GameEvent[]): void {
     if (known?.halfWidth !== truth.dish.halfWidth || known.halfDepth !== truth.dish.halfDepth) frame(truth.dish);
@@ -350,7 +353,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     clock += dt;
     shared.uClock.value = clock % 1000;
     light.step(dt);
-    shake *= Math.exp(-dt * 6);
+    shake = shake < 1e-3 ? 0 : shake * Math.exp(-dt * 6);
     for (let k = 0; k < 3; k++) flood[k]! *= Math.exp(-dt * 3.6);
     if (isWaving) {
       gush[0]! += 34 * dt;
@@ -371,18 +374,22 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     if (isWhole) snake.update(body.skin);
     showPieces(truth.fruit, body.pieces);
     jelly[2]!.isThere = drops.update(juice?.skin);
-    showTiles(body, juice);
     showSpine(body);
     showSkin(dt, truth.colours);
     showInner(juice?.inner);
     showLumps(lumps, truth.length, dt);
     face.step(dt, body, truth);
 
-    if (prepare(truth.phase !== "running")) paint();
+    if (!prepare(truth.phase !== "running")) return;
+    // Juice that only lies there throws the same light as in the last picture.
+    const isAlone = !jelly[0]!.isThere && !jelly[1]!.isThere && shake === 0 && shared.uWet.value === 1 && light.isSteady;
+    if (!isAlone || litFor !== drops.version) showTiles(body, juice), paintLight();
+    litFor = isAlone ? drops.version : -1;
+    paint();
   }
 
-  function paint(): void {
-    if (!isBaked) bake();
+  /** What the jelly does to the light, and how it looks from below and in the glaze of the ground. */
+  function paintLight(): void {
     gpu.into(near), drawJelly(nears);
     gpu.into(depth), drawJelly(depths);
     gpu.into(photons), gpu.tiles(photonPass, tilesMesh, PER_TILE ** 2, true);
@@ -397,7 +404,10 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     gpu.into(back), drawJelly(backs);
     gpu.into(mirror), drawJelly(mirrors);
     drawOver(mirrorSoft, copyPass, mirror);
+  }
 
+  function paint(): void {
+    if (!isBaked) bake();
     gpu.into(picture);
     drawJelly(isPlain ? plain : full);
     if (jelly[0]!.isThere) gpu.draw(eyePass, eyes);
