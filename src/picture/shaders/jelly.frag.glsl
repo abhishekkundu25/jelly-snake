@@ -125,7 +125,11 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   // All that the light loses, and all that the cloud catches, along the way.
   vec3 left = exp(-skin * min(enter, reach)), caught = CLOUD * 0.2 * (1.0 - exp(-2.0 * enter)) * lightIn(skin, 0.3, 0.6, lampNow, under), mean = vec3(0.0), through = vec3(0.0);
   float fresh = 0.0;
+#ifdef PLAIN
+  const int STEPS = 2;
+#else
   const int STEPS = 4;
+#endif
   float slice = thick / float(STEPS);
   vec3 lumpSeen = vec3(0.0);
   float hasLump = 0.0, lumpAt = 1e3;
@@ -133,7 +137,7 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
     vec4 lump = uLumps[i];
     if (abs(lump.x - s) > 2.0) continue;
     vec3 size = lump.y * vec3(1.02, 0.90, 0.84), o = (q - vec3(lump.x, 0.0, 0.0)) / size, w = d / size;
-    float aa = dot(w, w), bb = dot(o, w), off = sqrt(max(dot(o, o) - bb * bb / aa, 0.0)), blur = max(fwidth(off), 0.01), seen = 1.0 - smoothstep(1.0 - blur, 1.0 + blur, off);
+    float aa = dot(w, w), bb = dot(o, w), off = sqrt(max(dot(o, o) - bb * bb / aa, 0.0)), blur = clamp(1.2 * pixel / lump.y, 0.01, 0.5), seen = 1.0 - smoothstep(1.0 - blur, 1.0 + blur, off);
     if (seen <= 0.0) continue;
     float half3 = sqrt(max(1.0 - off * off, 0.0) / aa), meet = -bb / aa - half3;
     vec3 n = normalize((o + w * meet) / size), n1 = normalize((o + w * (meet + 2.0 * half3)) / size), takes = lump.w > 0.5 ? -2.0 * log(rainbow(0.35 * (n.x + n.y) + 0.15 * uClock)) : absorbOf(uLumpDye[i]);
@@ -150,8 +154,8 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
     float far2 = enter + slice * (float(i) + 0.5);
     vec3 at = q + d * far2;
     // It is not the same all the way down.
-    vec3 stir = texture(uNoise, vec3(0.13 * at.xy, 0.25 * at.z + 0.04 * uClock)).rgb - 0.5;
-    vec4 dye = juiceAt(at + vec3(0.45, 0.16, 0.0) * stir + vec3(0.13 * (float(i) - 1.5), 0.0, 0.0), wide);
+    vec3 stir = textureLod(uNoise, vec3(0.13 * at.xy, 0.25 * at.z + 0.04 * uClock), 0.0).rgb - 0.5;
+    vec4 dye = juiceAt(at + vec3(0.45, 0.16, 0.0) * stir + vec3(0.52 / float(STEPS) * (float(i) + 0.5 - 0.5 * float(STEPS)), 0.0, 0.0), wide);
     vec3 takes = absorbOf(dye.rgb) * (DEEP + 0.5 * stir.z) + MURK;
     float isBefore = mix(1.0, smoothstep(0.0, 0.05, lumpAt - far2), hasLump);
     fresh += dye.a / float(STEPS), mean += takes / float(STEPS);
@@ -197,7 +201,7 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   // The part of the eyes that is sunk in.
   if (s < 1.4) for (int i = 0; i < 2; i++) {
     vec3 o = vWorld - uEyes[i].xyz;
-    float along = -dot(o, inward), off = length(o + inward * along) / uEyes[i].w, blur = max(fwidth(off), 0.01), meet = along - sqrt(max(1.0 - off * off, 0.0)) * uEyes[i].w;
+    float along = -dot(o, inward), off = length(o + inward * along) / uEyes[i].w, blur = clamp(pixel / uEyes[i].w, 0.01, 0.5), meet = along - sqrt(max(1.0 - off * off, 0.0)) * uEyes[i].w;
     if (off > 1.0 + blur || along < 0.0) continue;
     vec3 n = normalize(o + inward * meet);
     light = mix(light, eyeSeen(i, n, inward, vWorld) * exp(-1.6 * skin * max(meet, 0.0)), 1.0 - smoothstep(1.0 - blur, 1.0 + blur, off));
@@ -217,24 +221,28 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   float chord = clamp(back.w - distance(vWorld, uEye), 0.02, 2.5);
   vec3 inward = refract(view, normal, 1.0 / BEND), farNormal = length(back.xyz) > 0.3 ? normalize(back.xyz) : inward;
   float reach = inward.y < -0.01 ? min(chord, max(vWorld.y, 0.0) / -inward.y) : chord;
-  vec3 far = vWorld + inward * reach, takes = DEEP * absorbOf(vDye.rgb) + MURK;
 #ifndef PIECE
-  takes *= 1.8;
+  // A pool is thinner than what is known of its far side, but that is the table. And thin juice has as much colour as thick.
+  if (vWorld.y < 0.2) reach = max(vWorld.y, 0.0) / max(-inward.y, 0.3), farNormal = vec3(0.0, -1.0, 0.0);
+  float shown = 0.85 * (1.0 - exp(-9.0 * reach));
+#else
+  float shown = reach;
 #endif
+  vec3 far = vWorld + inward * reach, takes = DEEP * absorbOf(vDye.rgb) + MURK;
   vec3 lampNow = uLampColor * poolAt(vWorld.xz), under = floorAt(vWorld.xz, 3.0);
   vec3 leaving = refract(inward, -farNormal, BEND), beyond = leaving == vec3(0.0) || far.y < 0.05 ? floorAt(far.xz, 0.5) : outside(far, leaving);
   vec3 left = vec3(1.0), caught = vec3(0.0);
   const int STEPS = 3;
-  float slice = reach / float(STEPS);
+  float slice = shown / float(STEPS);
   for (int i = 0; i < STEPS; i++) {
-    vec3 at = vWorld + inward * slice * (float(i) + 0.5);
+    vec3 at = vWorld + inward * reach * (float(i) + 0.5) / float(STEPS);
     float deep = max(textureLod(uNear, mapUv(at.xz - uToLamp.xz / uToLamp.y * at.y), 0.0).w - at.y, 0.0) / uToLamp.y;
     left *= exp(-0.5 * takes * slice);
     caught += left * CLOUD * slice * lightIn(takes, deep, max(at.y, 0.0), lampNow, under);
     left *= exp(-0.5 * takes * slice);
   }
   float gathers = pow(max(-dot(farNormal, uToLamp), 0.0), 2.5) * (1.0 - exp(-5.0 * reach));
-  vec3 light = beyond * left + caught + 0.55 * lampNow * gathers * exp(-takes * (0.35 + 0.55 * reach));
+  vec3 light = beyond * left + caught + 0.55 * lampNow * gathers * exp(-takes * (0.35 + 0.55 * shown));
   float turn = 1.0 - max(-dot(view, normal), 0.0);
   return light * exp(-(0.45 * takes + 0.4) * smoothstep(0.55, 1.0, turn) * (1.0 - exp(-6.0 * reach)));
 }

@@ -62,10 +62,14 @@ const MOST_RATIO = 2, MOST_PIXELS = 4.2e6;
 const LUMPS = 8;
 /** Places in the list of the spine, of the skin's colours, and of air (each half a width long, with a few bubbles). */
 const SPINE = 1024, SKIN = 256, AIR = 256, AIR_ROOM = 3;
+/** The name of the programs of the full jelly, and so many milliseconds it is waited for before the simple one is compiled as well. */
+const FULL = "full jelly", SOON = 500;
 /** What the maps of light show beyond the dish. */
 const AROUND = RIM_WIDTH + 0.8;
 
 export interface FullPicture extends Picture {
+  /** Whether its shaders are compiled. Until then `draw` draws nothing. */
+  readonly isReady: boolean;
   /** Goes to a step of detail, 0 the best, or lets the speed decide. */
   setDetail(step: number | null): void;
   /** Waits until all that was drawn so far is done. For measuring. */
@@ -117,9 +121,12 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   for (const mesh of jelly) mesh.frustumCulled = false, jellyScene.add(mesh);
   const KINDS: readonly Record<string, number>[] = [{ SNAKE: 1, LUMPS }, { PIECE: 1 }, {}];
   const stuff = (vertex: string, fragment: string, options: Partial<Parameters<typeof shader>[0]> = {}): THREE.Material[] => KINDS.map((defines) => shader({ vertex, fragment, uniforms: shared, defines, ...options }));
-  const looks = stuff(jellyVertex, `${lit}\n${eyesChunk}\n${jellyFragment}`), backs = stuff(jellyVertex, backFragment, { side: THREE.BackSide });
+  const shades = `${lit}\n${eyesChunk}\n${jellyFragment}`, full = stuff(jellyVertex, shades), backs = stuff(jellyVertex, backFragment, { side: THREE.BackSide });
   // Going along the light down to the table turns front faces into back ones.
   const nears = stuff(lampVertex, nearFragment, { side: THREE.BackSide }), depths = stuff(lampVertex, depthFragment, { side: THREE.DoubleSide, ...ADD });
+  for (const material of full) material.name = FULL;
+  /** The jelly that compiles quickly. */
+  const plain = KINDS.map((defines) => shader({ vertex: jellyVertex, fragment: shades, uniforms: shared, defines: { ...defines, PLAIN: 1 } }));
   const mirrors = stuff(mirrorVertex, mirrorFragment, { side: THREE.BackSide });
 
   const still = new THREE.Scene(), alive = new THREE.Scene();
@@ -134,6 +141,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   const keyPass = new ScreenPass(keyFragment, shared), spillPass = new ScreenPass(spillFragment, shared);
   const halfPass = new ScreenPass(halfFragment, { uSource: { value: null } }), widePass = new ScreenPass(bloomUpFragment, { uSource: { value: null }, uGain: { value: 0.75 } }, ADD);
   const bloomPass = new ScreenPass(bloomFragment, { uSource: { value: null }, uFirst: { value: false } });
+  const halfWithAlpha = new ScreenPass("in vec2 vUv; out vec4 outColor; uniform sampler2D uSource; void main() { outColor = texture(uSource, vUv); }", { uSource: { value: null } });
   const develop = new ScreenPass(`${toneChunk}\n${developFragment}`, { uSource: { value: picture.texture }, uBloom: { value: bloom[0]!.texture }, uFlood: shared.uFlood, uAspect: { value: new THREE.Vector2(1, 1) } });
 
   let size: [number, number, number] = [1, 1, 1], known: Dish | null = null, detail = DETAILS[0]!, fixed: number | null = null, isBaked = false;
@@ -186,7 +194,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   function bake(): void {
     const pass = new ScreenPass(`${cubeFace}\n${roomFragment}`, { uFace: { value: 0 }, uToLamp: shared.uToLamp, uWall: { value: new THREE.Vector3(...WALL) }, uWindow: { value: new THREE.Vector3(...WINDOW) } });
     for (let side = 0; side < 6; side++) pass.uniforms.uFace!.value = side, pass.draw(renderer, room, side);
-    isBaked = true;
+    isBaked = isReady;
   }
 
   /** The pieces as they are drawn: the fruit in its own shape. */
@@ -204,11 +212,11 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
       stalk.geometry = fruits.green(colour, isRare);
       stalk.visible = true;
     }
-    jelly[1]!.visible = pieces.update(shown, paint);
+    jelly[1]!.visible = pieces.update(shown, dyeOf);
   }
   let isRare = false;
 
-  function paint(into: Uint8Array, at: number, { colour, position, id }: SnakeBody["pieces"][number], i: number): void {
+  function dyeOf(into: Uint8Array, at: number, { colour, position, id }: SnakeBody["pieces"][number], i: number): void {
     if (isRare && id > 0) {
       const turn = 0.9 * position[3 * i]! + 0.7 * position[3 * i + 1]! + 0.12 * clock * 6;
       for (let k = 0; k < 3; k++) into[at + k] = 70 + 185 * Math.max(0, Math.min(1, 0.5 + 0.75 * Math.cos(2 * Math.PI * (turn - k / 3))));
@@ -291,12 +299,39 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
         bites.push({ at: 0, shine: big || rare ? 1.6 : 1, rare });
         face.rejoice();
         if (big) shake = 1;
-        if (big || rare) flood.copy(hueOf(colour)).multiplyScalar(0.30);
+        if (big || rare) flood.copy(hueOf(colour)).multiplyScalar(0.16);
       } else if (event.kind === "best") isWaving = true, gush.x = -1;
       else if (event.kind === "place") light.turn(event.step);
       else if (event.kind === "bitten") shake = 0.7;
     }
   }
+
+  /** When the shaders were sent off to be compiled, and whether the simple jelly has been sent too. */
+  let sentAt = -1, isPlainSent = false, isPlain = false, isReady = false;
+  /** Sends off all that a picture needs without waiting for any of it, which would hold up the page. */
+  function send(withPlain: boolean): void {
+    const { render } = renderer;
+    renderer.render = (scene, camera) => void renderer.compile(scene, camera);
+    isPlain = withPlain;
+    paint();
+    isPlain = false;
+    renderer.render = render;
+    renderer.getContext().flush();
+  }
+
+  /** Whether there is anything to draw with by now. Goes over to the full jelly when nobody plays. */
+  function prepare(isCalm: boolean): boolean {
+    if (sentAt < 0) sentAt = performance.now(), send(false);
+    if (isReady && !(isPlain && isCalm)) return true;
+    const programs = renderer.info.programs as unknown as { readonly name: string; isReady(): boolean }[];
+    if (programs.every((one) => one.isReady())) isPlain = false, isReady = true;
+    else if (!isPlainSent && performance.now() - sentAt > SOON) isPlainSent = true, send(true);
+    else if (isPlainSent && !isReady && programs.every((one) => one.name === FULL || one.isReady())) isPlain = isReady = true;
+    return isReady;
+  }
+
+  // A phone takes the picture away from a page that was in the background. What was drawn only once has to be drawn again.
+  canvas.addEventListener("webglcontextrestored", () => (isBaked = isReady = isPlainSent = isPlain = false, sentAt = -1));
 
   function draw(dt: number, truth: Truth, lumps: readonly Lump[], body: SnakeBody, juice: Juice | null, events: readonly GameEvent[]): void {
     if (known?.halfWidth !== truth.dish.halfWidth || known.halfDepth !== truth.dish.halfDepth) {
@@ -304,14 +339,13 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
       dish.geometry = dishGeometry(truth.dish);
       frame(truth.dish);
     }
-    if (!isBaked) bake();
     if (fixed === null && truth.phase === "running" && speed.took(dt, shake < 0.1, size[2])) resize(...size);
     hear(events);
     clock += dt;
     shared.uClock.value = clock % 1000;
     light.step(dt);
     shake *= Math.exp(-dt * 6);
-    flood.multiplyScalar(Math.exp(-dt * 2.6));
+    flood.multiplyScalar(Math.exp(-dt * 3.6));
     if (isWaving) {
       gush.x += 34 * dt, gush.y = 1.5;
       if (gush.x > truth.length + 6) isWaving = false, gush.y = 0;
@@ -332,6 +366,11 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     showLumps(lumps, dt);
     face.step(dt, body, truth);
 
+    if (prepare(truth.phase !== "running")) paint();
+  }
+
+  function paint(): void {
+    if (!isBaked) bake();
     clear(renderer, near), drawJelly(near, nears);
     clear(renderer, depth), drawJelly(depth, depths);
     clear(renderer, photons), photonPass.draw(renderer, shared.uGrid.value.x * shared.uGrid.value.y);
@@ -345,7 +384,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
 
     clear(renderer, picture);
     renderer.render(still, nobody);
-    drawJelly(picture, looks);
+    drawJelly(picture, isPlain ? plain : full);
     renderer.render(alive, nobody);
 
     bloomPass.uniforms.uFirst!.value = true;
@@ -355,7 +394,6 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     spread(bloom, bloomPass, 0.8);
     develop.draw(renderer, null);
   }
-  const halfWithAlpha = new ScreenPass("in vec2 vUv; out vec4 outColor; uniform sampler2D uSource; void main() { outColor = texture(uSource, vUv); }", { uSource: { value: null } });
 
   /** Makes light go wide: down to the smallest, and all the way back up, adding each to the next. */
   function spread(chain: readonly THREE.WebGLRenderTarget[], down: ScreenPass, gain: number): void {
@@ -372,6 +410,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
 
   return {
     resize, draw,
+    get isReady() { return isReady; },
     toTable: (x, y) => eye.toTable((2 * x) / size[0] - 1, 1 - (2 * y) / size[1]),
     setDetail(step) {
       fixed = step;

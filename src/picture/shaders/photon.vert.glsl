@@ -33,5 +33,6 @@ void main() {
   gl_PointSize = 2.0 * texels;
   vec2 cells = uMapSize / vec2(uGrid);
   vec3 passed = exp(-1.05 * max(depth.rgb, 0.0));
-  vEnergy = passed * smoothstep(0.0, 0.25, facing) * cells.x * cells.y * 3.0 / (3.14159265 * texels * texels);
+  // A flat pool gathers nothing. What goes straight through is counted in key.frag.glsl.
+  vEnergy = passed * mix(0.1, 1.0, smoothstep(0.10, 0.55, path)) * smoothstep(0.0, 0.25, facing) * cells.x * cells.y * 3.0 / (3.14159265 * texels * texels);
 }

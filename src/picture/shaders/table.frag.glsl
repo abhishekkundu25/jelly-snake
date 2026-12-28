@@ -24,7 +24,7 @@ void main() {
   else {
     light = lit(xz, key, slope) * (0.96 + 0.08 * cloud);
     vec4 mirrored = n.y > 0.9 ? textureLod(uMirror, gl_FragCoord.xy / uMirrorSize, 0.0) : vec4(0.0);
-    light += GLOSS * (glaze * roomAt(off, 3.0) * (1.0 - mirrored.a) + 0.10 * mirrored.rgb);
+    light += GLOSS * min(2.5 * luminance(uFloor) + 0.12, 1.0) * (glaze * roomAt(off, 3.0) * (1.0 - mirrored.a) + 0.10 * mirrored.rgb);
   }
   outColor = developed(light);
 }

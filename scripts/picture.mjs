@@ -20,7 +20,7 @@ try {
   page.on("pageerror", (error) => say(`error: ${error.stack}`));
   page.on("console", (message) => ["error", "warning"].includes(message.type()) && say(message.text().slice(0, 3000)));
   await page.goto(`http://localhost:${port}/src/picture/look/index.html?${query}`);
-  await page.waitForFunction(() => window.look, null, { timeout: 60000 });
+  await page.waitForFunction(() => window.look?.picture.isReady, null, { timeout: 60000 });
   mkdirSync(out, { recursive: true });
   /** Goes on by so many pictures of 1/60 s and draws the last few. Returns all events. */
   const play = (frames, drawn = 1) => page.evaluate(([frames, drawn]) => {
