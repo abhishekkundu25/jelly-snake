@@ -170,7 +170,7 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   float gathers = pow(max(-dot(wallOut, lamp), 0.0), 2.5) * (1.0 - exp(-5.0 * thick)) * (1.0 - hasLump);
   vec3 light = mix(beyond, lumpSeen, hasLump) * left + caught;
   light += 0.45 * lampNow * gathers * exp(-mean * (0.35 + 0.55 * thick)) * (1.0 + 0.5 * fresh);
-  light += (0.10 * uHeat * uHeat + 0.05 * fresh * uHeat + uGush.y * exp(-0.35 * (s - uGush.x) * (s - uGush.x))) * lampNow * exp(-0.8 * mean) * (1.0 - exp(-3.0 * thick));
+  light += (0.30 * uHeat * uHeat + 0.05 * fresh * uHeat + uGush.y * exp(-0.35 * (s - uGush.x) * (s - uGush.x))) * lampNow * exp(-0.8 * mean) * (1.0 - exp(-3.0 * thick));
 
 #ifndef PLAIN
   // Air in it. Each bubble is a dark rim with a bright one inside, and a glint.

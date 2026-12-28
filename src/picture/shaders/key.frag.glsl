@@ -16,5 +16,5 @@ void main() {
     sum += vec4(mix(vec3(1.0), 0.72 * exp(-0.62 * max(d.rgb, 0.0)), cover), cover);
   }
   sum /= 12.0;
-  outColor = vec4(sum.rgb + 1.5 / 12.0 * gathered, sum.a);
+  outColor = vec4(sum.rgb + 1.2 / 12.0 * gathered, sum.a);
 }
