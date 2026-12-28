@@ -8,7 +8,7 @@ export const TO_LAMP: Rgb = [-0.62, 0.62, -0.60];
 export const WALL: Rgb = [0.16, 0.15, 0.16], WINDOW: Rgb = [18, 17.5, 17];
 
 /** The ground and the light on it. */
-interface Mood {
+export interface Mood {
   readonly lamp: Rgb;
   /** All the light that is not the lamp. */
   readonly room: Rgb;
