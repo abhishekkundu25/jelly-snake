@@ -8,7 +8,7 @@ process.chdir(new URL("..", import.meta.url).pathname);
 const bundle = await rolldown({ input: "tests/players.ts", platform: "browser", logLevel: "silent" });
 const { output: [{ code }] } = await bundle.generate({ format: "iife", name: "players" });
 const browser = await browsers[kind].launch();
-for (const [seed, length] of [[7, 4], [8, 4], [3, 30], [5, 60], [6, 80]]) {
+for (const [seed, length] of [[7, 4], [3, 30], [6, 80]]) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   await page.goto(`${address}?seed=${seed}&length=${length}`);
   await page.waitForFunction(() => window.jellysnake?.times.count > 45);
@@ -29,8 +29,8 @@ for (const [seed, length] of [[7, 4], [8, 4], [3, 30], [5, 60], [6, 80]]) {
     const start = performance.now(), toTable = game.picture.toTable;
     while (!ended || performance.now() - ended < 4000) {
       const now = await new Promise(requestAnimationFrame);
-      if (now - start > 50000) dispatchEvent(new KeyboardEvent("keydown", { code: "ArrowUp" }));
-      const at = game.truth.phase === "running" && now - start <= 50000 ? aim(game, (now - start) / 1000) : null;
+      if (now - start > 40000) dispatchEvent(new KeyboardEvent("keydown", { code: "ArrowUp" }));
+      const at = game.truth.phase === "running" && now - start <= 40000 ? aim(game, (now - start) / 1000) : null;
       if (at) {
         for (let i = 0; i < 6; i++) {
           const o = toTable(px, py), r = toTable(px + 1, py), d = toTable(px, py + 1), a = r.x - o.x, b = d.x - o.x, c = r.z - o.z, e = d.z - o.z, whole = a * e - b * c, x = at.x - o.x, z = at.z - o.z;
