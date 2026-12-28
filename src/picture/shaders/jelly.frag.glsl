@@ -487,7 +487,7 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   edge *= (1.0 - settled) * (GLOW > 0.0 ? 1.0 - low : 1.0);
 #endif
 #ifdef PIECE
-  edge *= 1.0 - 0.7 * max(vFinish.z, vFinish.x);
+  edge *= (1.0 - 0.7 * max(vFinish.z, vFinish.x)) * (GLOW > 0.0 ? 0.7 : 1.0);
 #endif
   return light * exp(-(0.45 * takes + 0.4) * edge);
 }
