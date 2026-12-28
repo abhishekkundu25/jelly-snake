@@ -74,7 +74,7 @@ export function createSound() {
       const { fruit, head } = truth;
       const close = truth.phase === "running" && !!fruit &&
         Math.hypot(head.x - fruit.x, head.z - fruit.z) < head.speed * .55 + fruit.radius + .55;
-      if (close && !near && !awake) wake(ctx.currentTime);
+      if (close && !near && lastEnd <= ctx.currentTime) wake(ctx.currentTime);
       near = close;
     },
   };

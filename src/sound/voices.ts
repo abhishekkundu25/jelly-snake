@@ -1,8 +1,52 @@
+// Make the short pull and the two bubbles on either side of the pop before the first bite.
+function suction(ctx: BaseAudioContext) {
+  const rate = 24000, clip = ctx.createBuffer(1, rate * .32, rate);
+  const samples = clip.getChannelData(0);
+  let low = 0, band = 0, phase = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / rate;
+    const g = 2 * Math.sin(Math.PI * (380 + 1260 * Math.max(0, 1 - t / .04) ** 2) / rate);
+    low += g * band;
+    band += g * (Math.random() * 2 - 1 - low - .65 * band);
+    phase += 2 * Math.PI * (196 + 284 * Math.exp(-t / .017)) / rate;
+    const envelope = Math.min(t / .029, Math.exp((.029 - t) / .01));
+    const hit = Math.max(0, t - .029);
+    const cycles = 153 * hit + 201 * .014 * (1 - Math.exp(-hit / .014));
+    const body = .205 * Math.min(1, hit / .005) * Math.exp(-hit / .046) * Math.sin(2 * Math.PI * cycles);
+    samples[i] = envelope * (.19 * band + .085 * Math.sin(phase)) + body;
+  }
+  function bead(at: number, hz: number, gain: number, decay: number) {
+    for (let i = Math.round(at * rate); i < samples.length; i++) {
+      const t = i / rate - at;
+      const cycles = hz * t * (1 + .12 * t / decay);
+      samples[i] += gain * Math.min(1, t / .002) * Math.exp(-t / decay) * Math.sin(2 * Math.PI * cycles);
+    }
+  }
+  bead(.029, 625, .16, .009);
+  bead(.066, 395, .086, .015);
+  return clip;
+}
+
+function rebound(ctx: BaseAudioContext, hz: number) {
+  const rate = 16000, clip = ctx.createBuffer(1, rate * .6, rate);
+  const samples = clip.getChannelData(0);
+  let phase = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / rate;
+    const wobble = .049 * Math.sin(2 * Math.PI * 11 * t) * Math.exp(-t / .054);
+    phase += 2 * Math.PI * hz / rate * (1 - .27 * Math.exp(-t / .009) + wobble);
+    const envelope = Math.min(t / .007, 1, (.6 - t) / .012) * Math.exp(-t / .12);
+    samples[i] = envelope * (Math.sin(phase) + .29 * Math.exp(-t / .09) * Math.sin(phase * 2.004));
+  }
+  return clip;
+}
+
 export function voices(ctx: BaseAudioContext) {
   const ceiling = ctx.createWaveShaper();
   ceiling.curve = Float32Array.from({ length: 1025 }, (_, i) => .56 * Math.tanh((i - 512) / 220));
   ceiling.connect(ctx.destination);
 
+  const pull = suction(ctx), low = rebound(ctx, 294), high = rebound(ctx, 588);
   const air = ctx.createBuffer(1, 16000, 16000);
   const data = air.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -39,7 +83,6 @@ export function voices(ctx: BaseAudioContext) {
     osc.frequency.setValueAtTime(from, at);
     if (from !== f) osc.frequency.setTargetAtTime(f, at, glide);
     play(osc, osc, out, at, gain, attack, decay);
-    return osc.detune;
   }
 
   function spray(out: AudioNode, at: number, from: number, to: number, gain: number, attack: number, decay: number) {
@@ -59,12 +102,18 @@ export function voices(ctx: BaseAudioContext) {
     tone(out, at, f * 1.55, gain, .002, decay, f, 1.5 * decay);
   }
 
-  function spring(out: AudioNode, at: number, f: number, gain: number, decay: number) {
-    const bend = tone(out, at, f, gain, .007, decay, f * .73, .009);
-    bend.setValueAtTime(0, at).linearRampToValueAtTime(49, at + .031)
-      .linearRampToValueAtTime(-21, at + .068).linearRampToValueAtTime(9, at + .113)
-      .linearRampToValueAtTime(0, at + .165);
-    tone(out, at + .002, f * 2.004, gain * .29, .004, decay * .44, f * 1.55, .009);
+  function spring(out: AudioNode, at: number, f: number, gain: number, short = false) {
+    const note = ctx.createBufferSource(), amp = ctx.createGain();
+    const rate = f / (f < 424 ? 294 : 588);
+    note.buffer = f < 424 ? low : high;
+    note.playbackRate.value = rate;
+    amp.gain.value = gain;
+    if (short) amp.gain.setTargetAtTime(0, at + .011, .083);
+    note.connect(amp).connect(out);
+    note.start(at);
+    const end = at + (short ? .4 : note.buffer.duration / rate);
+    note.stop(end);
+    until = Math.max(until, end);
   }
 
   return {
@@ -78,13 +127,14 @@ export function voices(ctx: BaseAudioContext) {
     bite(at: number, x: number, f: number, big: boolean) {
       const out = pan(x), size = .89 + Math.random() * .22;
       const pop = at + .029 * size;
-      spray(out, at, 1640 * size, 380, .3, pop - at, .011);
-      tone(out, at, 196, .085, pop - at, .009, 480 * size, .017);
-      bubble(out, pop, 625 / size, .14);
-      tone(out, pop, big ? 86 : 153 * size, big ? .38 : .205, .005, big ? .14 : .046, 354 / size, big ? .033 : .014);
-      spring(out, pop + .004, f, .255 * Math.min(1, 465 / f), .12 * size);
-      bubble(out, pop + .037 * size, 395 * size, .075);
+      const wet = ctx.createBufferSource();
+      wet.buffer = pull;
+      wet.playbackRate.value = 1 / size;
+      wet.connect(out);
+      wet.start(at);
+      spring(out, pop + .004, f, .265 * Math.min(1, 510 / f));
       if (big) {
+        tone(out, pop, 86, .38, .005, .14, 354 / size, .033);
         tone(out, pop, 172, .16, .014, .12, 336, .033);
         for (const side of [-1, 1]) {
           const fan = pan(x);
@@ -102,7 +152,7 @@ export function voices(ctx: BaseAudioContext) {
     },
     tail(at: number, x: number, f: number, big: boolean) {
       const out = pan(x);
-      spring(out, at, f, big ? .157 : .115, .061);
+      spring(out, at, f, big ? .157 : .115, true);
       bubble(out, at + .023, 1.35 * f, .051);
     },
     rub(at: number, x: number, force: number) {

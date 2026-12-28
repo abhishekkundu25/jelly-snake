@@ -20,7 +20,7 @@ export function score(ctx: BaseAudioContext) {
   const band = voices(ctx);
   let place = -1, time = 0, nextRub = 0, nextBubble = 0, deepest = 0;
   let release: ((at: number) => void) | undefined;
-  let ending: { elapsed: number; duration: number; next: number; count: number } | undefined;
+  let ending: { elapsed: number; duration: number; next: number; positions: Float32Array } | undefined;
   const tune: { time: number; x: number; f: number; gain: number; attack: number; decay: number }[] = [];
 
   function clear(at: number, immediate = false) {
@@ -83,12 +83,16 @@ export function score(ctx: BaseAudioContext) {
           release = undefined;
           band.slip(at, head, deepest);
           break;
-        case "bitten":
+        case "bitten": {
           release?.(at);
           release = undefined;
           tune.length = 0;
-          ending = { elapsed: 0, duration: event.time, next: 0, count: Math.max(4, truth.score + 1) };
+          // The spine disappears as the jellies break away. Keep the whole path for the count.
+          const count = Math.max(4, truth.score + 1);
+          const positions = Float32Array.from({ length: count }, (_, i) => along(truth.length * (1 - i / (count - 1))));
+          ending = { elapsed: 0, duration: event.time, next: 0, positions };
           break;
+        }
         case "over":
           ending = undefined;
           if (event.isBest) chord([0, 2, 3, 5], .015, .087, .148, .017, .22);
@@ -127,13 +131,12 @@ export function score(ctx: BaseAudioContext) {
     }
 
     if (ending) {
-      const { count, next } = ending;
+      const { positions, next } = ending, count = positions.length;
       ending.elapsed += dt;
       const i = Math.min(count - 1, Math.floor(count * (ending.elapsed / ending.duration)));
       if (i >= next) {
         const progress = i / (count - 1);
-        const x = along(truth.length * (1 - progress));
-        band.pop(at, x, pitch(place, 8 - Math.round(progress * 10)), .17 * Math.min(1, Math.sqrt(18 / count)));
+        band.pop(at, positions[i], pitch(place, 8 - Math.round(progress * 10)), .17 * Math.min(1, Math.sqrt(18 / count)));
         ending.next = i + 1;
       }
     }
