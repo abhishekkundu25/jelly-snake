@@ -1,7 +1,7 @@
 // Ripe fruit as a brush would draw it: a line of ink around each, thick here and thin there, and the leaves in one stroke.
 import { build, smooth, type Kinds } from "../../../picture/kinds";
 import { Shape, type Point } from "../../../picture/shape";
-import { FRUITS as SERVED } from "./tea-fruits";
+import { deeper, FRUITS as SERVED } from "./tea-fruits";
 
 const INK: Point = [0.022, 0.022, 0.030];
 
@@ -36,8 +36,13 @@ export function stroke(plant: Shape, from: Point, by: Point, over: Point, wide: 
   });
 }
 
+/** Whoever has this for its seed keeps its own dye, since it is dyed anew in each picture. */
+export const RAINBOW = 1;
+
 const drawn = (kind: string, wide = 0.055): Kinds[string] => (asked) => {
   const { jelly, plant } = build({ ...asked, kind }, asked.own, SERVED);
+  // Thinned with water: fruit is thicker than the snake, and the same pigment would be dull in it.
+  if (asked.seed !== RAINBOW) jelly.paint.forEach((paint, i) => (jelly.paint[i] = { ...paint, dye: deeper(paint.dye ?? asked.own, -0.38) }));
   outlined(jelly, plant, wide);
   return { jelly, plant };
 };
