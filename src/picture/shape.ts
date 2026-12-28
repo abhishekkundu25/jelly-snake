@@ -10,6 +10,8 @@ export interface Paint {
   readonly milk?: number;
   /** How full a moon shines on it, 0 for none. */
   readonly moon?: number;
+  /** How little it mirrors, 0 to 1, for what does not shine by itself. */
+  readonly matt?: number;
 }
 type Painter = (x: number, y: number, z: number) => Paint;
 

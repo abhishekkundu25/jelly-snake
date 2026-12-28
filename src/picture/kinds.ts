@@ -40,7 +40,7 @@ const KINDS = {
   }),
   /** Half a fruit with the cut upwards: a whole lime is only a green ball from above. */
   half: ({ own, other, milk = 0, random }) => {
-    const parts = 8 + Math.floor(3 * random()), flesh = other?.dye ?? ([205, 246, 96] as const), pith = [250, 253, 226] as const, CUT = 0.12, FACE = 14, line: [number, number][] = [];
+    const parts = 8 + Math.floor(3 * random()), flesh = other?.dye ?? ([205, 246, 96] as const), pith = milk ? mixed([250, 253, 226], flesh as Point, 0.35) : ([250, 253, 226] as const), matt = milk && 0.85, CUT = 0.12, FACE = 14, line: [number, number][] = [];
     for (let i = 0; i <= FACE; i++) line.push([(0.97 * i) / FACE, CUT]);
     line.push([1.0, CUT - 0.04]);
     for (let i = 1; i <= 14; i++) {
@@ -51,7 +51,7 @@ const KINDS = {
       jelly: new Shape().turned(line, (x, y, z) => {
         const out = Math.hypot(x, z), part = (Math.atan2(z, x) / TURN) * parts, wall = Math.abs(part - Math.round(part)) * (TURN / parts) * out;
         if (y < CUT - 0.02 || out > 0.95) return { dye: own };
-        return out > 0.84 || out < 0.10 || wall < 0.045 ? { dye: pith, milk: 1.4 * milk } : { dye: flesh, milk };
+        return out > 0.84 || out < 0.10 || wall < 0.045 ? { dye: pith, milk, matt } : { dye: flesh, milk, matt };
       }),
       plant: new Shape(),
     };
@@ -113,6 +113,44 @@ const KINDS = {
     }, { rows: 30, round: 48, paint: (x, _y, z) => (other ? { dye: mixed(own, other.dye, smooth(-0.1, 1.1, 0.7 * x + 0.7 * z)) } : {}) }),
     plant: new Shape().stalk([[0, 0.70, 0], [0.03, 0.95, -0.02], [0.12, 1.16, -0.08]], stalk, 0.06).leaf([0.04, 0.90, 0], 2.7, 1.05, leaf, 0.36),
   }),
+
+  /** Lies with its crown to the upper right, in a net of soft lozenges. */
+  pineapple: ({ leaf = LEAF }) => {
+    const turn = -0.62, cx = Math.cos(turn), cz = Math.sin(turn), plant = new Shape();
+    for (let ring = 0; ring < 3; ring++) for (let i = 0; i < 5 - ring; i++) plant.leaf([0.80 * cx + 0.10 * ring * cx, -0.05 + 0.10 * ring, 0.80 * cz + 0.10 * ring * cz], turn + (i - (4 - ring) / 2) * (0.62 - 0.10 * ring), 0.78 - 0.08 * ring, leaf, 0.24, { rise: 0.55 + 0.2 * ring, bend: 0.55 });
+    return {
+      jelly: new Shape().ball([-0.22 * cx, -0.18, -0.22 * cz], (a, along, b) => {
+        const round = Math.atan2(b, a), way = 4.5 * Math.asin(Math.max(-1, Math.min(1, along))), net = Math.abs(Math.sin(way + 4 * round)) * Math.abs(Math.sin(way - 4 * round)), out = 0.92 + 0.13 * net ** 0.6 * Math.sqrt(1 - along * along);
+        const x = 1.08 * along, y = 0.80 * a * out, z = 0.80 * b * out;
+        return [cx * x - cz * z, y, cz * x + cx * z];
+      }, { rows: 46, round: 72 }),
+      plant,
+    };
+  },
+  /** Like an egg that leans over, with a blush on one end. */
+  mango: ({ own, other, leaf = LEAF, stalk = STALK }) => ({
+    jelly: new Shape().ball([0, -0.16, 0.04], (x, y, z) => [1.12 * x + 0.16 * z * z, 0.84 * y, (0.80 - 0.14 * x) * z - 0.16 * x * x + 0.06], {
+      rows: 28, round: 44, paint: (x, y, z) => (other ? { dye: mixed(own, other.dye, 0.9 * smooth(-0.1, 1, -0.8 * x + 0.35 * y - 0.3 * z)) } : {}),
+    }),
+    plant: new Shape().stalk([[1.12, -0.10, -0.06], [1.26, 0.02, -0.12], [1.36, 0.16, -0.22]], stalk, 0.06).leaf([1.18, -0.02, -0.10], -2.3, 0.9, leaf, 0.30),
+  }),
+  /** Half a kiwi: rays around a pale middle, and small dark seeds. */
+  kiwi: ({ own, other, milk = 0.55 }) => {
+    const CUT = 0.12, FACE = 16, SEEDS = 22, line: [number, number][] = [];
+    for (let i = 0; i <= FACE; i++) line.push([(0.95 * i) / FACE, CUT + 0.03 * hill(i / FACE, 0.5)]);
+    line.push([1.0, CUT - 0.05]);
+    for (let i = 1; i <= 14; i++) line.push([Math.cos((i / 14) * (Math.PI / 2)), CUT - 0.05 - (1 + CUT - 0.05) * Math.sin((i / 14) * (Math.PI / 2))]);
+    const flesh = other?.dye ?? own, pale: Point = [250, 252, 222], jelly = new Shape().turned(line, (x, y, z) => {
+      const out = Math.hypot(x, z), ray = 0.5 + 0.5 * Math.cos(SEEDS * Math.atan2(z, x));
+      if (y < CUT - 0.03 || out > 0.94) return { dye: own, milk: 0.2 };
+      return { dye: mixed(pale, flesh, smooth(0.20, 0.42 + 0.10 * ray, out)), milk, matt: 0.85 };
+    }, 88);
+    for (let i = 0; i < SEEDS; i++) {
+      const turn = (TURN * i) / SEEDS, out = i % 2 ? 0.50 : 0.60, cx = Math.cos(turn), cz = Math.sin(turn);
+      jelly.ball([out * cx, CUT + 0.03, out * cz], (x, y, z) => [0.075 * x * cx - 0.036 * z * cz, 0.03 * y, 0.075 * x * cz + 0.036 * z * cx], { rows: 6, round: 7, paint: () => ({ dye: [74, 62, 66], milk: 1 }) });
+    }
+    return { jelly, plant: new Shape() };
+  },
 
   /* The night */
   /** A dark plum on which a thin moon shines. */
@@ -184,12 +222,14 @@ const KINDS = {
     return { jelly, plant: new Shape().stalk([[-0.1, 0.50, -0.55], [-0.16, 0.75, -0.90], [-0.05, 0.85, -1.20]], stalk).leaf([-0.14, 0.72, -0.84], -2.7, 0.8, leaf, 0.36) };
   },
   /** Half a dark fruit, full of shining seeds. */
-  seeds: ({ own, other, glow = 1, random }) => {
+  seeds: ({ own, other, glow = 0, random }) => {
     const CUT = 0.10, line: [number, number][] = [];
     for (let i = 0; i <= 10; i++) line.push([0.082 * i, CUT - 0.14 * Math.cos((i / 10) * (Math.PI / 2))]);
     line.push([0.90, CUT + 0.04], [0.99, CUT]);
     for (let i = 1; i <= 14; i++) line.push([1.02 * Math.cos((i / 14) * (Math.PI / 2)), CUT - (1 + CUT) * Math.sin((i / 14) * (Math.PI / 2))]);
-    const jelly = new Shape().turned(line, (x, y, z) => ({ dye: Math.hypot(x, z) < 0.86 && y > CUT - 0.2 ? [236, 224, 246] : own, milk: Math.hypot(x, z) < 0.86 && y > CUT - 0.2 ? 0.25 : 0 }), 56), start = TURN * random();
+    // By day the pulp has to stand out from pale ground.
+    const pulp: Paint = glow ? { dye: [236, 224, 246], milk: 0.25 } : { dye: mixed(own, [255, 255, 255], 0.30), milk: 0.7, matt: 0.7 };
+    const jelly = new Shape().turned(line, (x, y, z) => (Math.hypot(x, z) < 0.86 && y > CUT - 0.2 ? pulp : { dye: own }), 56), start = TURN * random();
     for (let i = 0; i < 19; i++) {
       const out = 0.72 * Math.sqrt((i + 0.4) / 19), turn = i * 2.39996 + start;
       jelly.ball([out * Math.cos(turn), CUT + 0.02, out * Math.sin(turn)], scaled(0.145, round), { rows: 8, round: 11, paint: (_x, y) => ({ dye: other?.dye ?? own, glow: glow * smooth(-0.4, 0.9, y) }) });
@@ -335,7 +375,7 @@ export function build(recipe: FruitRecipe, own: Point): Built & { paintOf(point:
     ...built,
     paintOf(point) {
       const paint = built.jelly.paint[point]!;
-      return { dye: paint.dye ?? own, isOwn: !paint.dye || paint.dye === own, sugar: paint.sugar ?? sugar, glow: paint.glow ?? (glow && 0.25 * glow), milk: paint.milk ?? milk, moon: paint.moon ?? 0 };
+      return { dye: paint.dye ?? own, isOwn: !paint.dye || paint.dye === own, sugar: paint.sugar ?? sugar, glow: paint.glow ?? (glow && 0.25 * glow), milk: paint.milk ?? milk, moon: paint.moon ?? 0, matt: paint.matt ?? 0 };
     },
   };
 }

@@ -21,10 +21,10 @@ const DARK: readonly Counter[] = [
 const CHORDS: readonly (readonly Tone[])[] = [
   [["strawberry", 0.63, 0.25, 12], ["tangerine", 0.72, 0.19, 52], ["custard", 0.90, 0.18, 96], ["pistachio", 0.85, 0.17, 145], ["bubblegum", 0.72, 0.14, 235], ["violet", 0.62, 0.22, 305], ["fizz", 0.84, 0.10, 190]],
   [["raspberry", 0.60, 0.25, 0], ["blueberry", 0.52, 0.19, 275], ["rose", 0.78, 0.15, 355], ["cassis", 0.54, 0.22, 325], ["lilac", 0.76, 0.13, 305], ["currant", 0.60, 0.24, 25], ["milkshake", 0.80, 0.12, 195]],
-  [["grapefruit", 0.70, 0.20, 18], ["orange", 0.76, 0.18, 58], ["lemon", 0.92, 0.17, 102], ["lime", 0.86, 0.21, 128], ["blood orange", 0.62, 0.23, 32], ["lemonade", 0.80, 0.12, 200], ["pink lemonade", 0.78, 0.15, 355]],
-  [["blue raspberry", 0.68, 0.16, 240], ["spearmint", 0.80, 0.15, 165], ["bubble", 0.78, 0.17, 350], ["grape soda", 0.58, 0.22, 300], ["sea", 0.76, 0.12, 205], ["banana", 0.92, 0.13, 98], ["peach drop", 0.76, 0.16, 38]],
-  [["mango", 0.82, 0.17, 75], ["kiwi", 0.76, 0.21, 138], ["guava", 0.70, 0.20, 15], ["dragonfruit", 0.62, 0.26, 345], ["passion fruit", 0.60, 0.22, 310], ["papaya", 0.74, 0.18, 45], ["ice", 0.76, 0.12, 225]],
-  [["cotton candy", 0.80, 0.14, 350], ["baby blue", 0.78, 0.11, 235], ["fondant", 0.88, 0.11, 160], ["parma violet", 0.68, 0.17, 300], ["butter", 0.93, 0.11, 95], ["red heart", 0.62, 0.24, 22], ["mulberry", 0.66, 0.20, 325]],
+  [["grapefruit", 0.70, 0.20, 18], ["orange", 0.76, 0.18, 58], ["lemon", 0.89, 0.19, 98], ["lime", 0.86, 0.235, 136], ["blood orange", 0.62, 0.23, 32], ["lemonade", 0.80, 0.12, 200], ["pink lemonade", 0.78, 0.15, 355]],
+  [["blue raspberry", 0.68, 0.16, 240], ["spearmint", 0.80, 0.15, 165], ["bubble", 0.78, 0.17, 350], ["grape soda", 0.58, 0.22, 300], ["sea", 0.76, 0.12, 205], ["banana", 0.89, 0.18, 93], ["peach drop", 0.76, 0.16, 38]],
+  [["mango", 0.78, 0.18, 66], ["kiwi", 0.85, 0.23, 138], ["guava", 0.70, 0.20, 15], ["dragonfruit", 0.62, 0.26, 345], ["passion fruit", 0.60, 0.22, 310], ["papaya", 0.74, 0.18, 45], ["ice", 0.76, 0.12, 225]],
+  [["cotton candy", 0.80, 0.14, 350], ["baby blue", 0.78, 0.11, 235], ["fondant", 0.88, 0.11, 160], ["parma violet", 0.68, 0.17, 300], ["butter", 0.89, 0.18, 93], ["red heart", 0.62, 0.24, 22], ["mulberry", 0.66, 0.20, 325]],
 ];
 const CREAMS: readonly Tone[] = [["vanilla", 0.97, 0.03, 90], ["coconut", 0.98, 0.01, 90], ["rose cream", 0.92, 0.07, 0], ["lemon cream", 0.96, 0.08, 100]];
 
@@ -32,13 +32,13 @@ type Maker = (chance: Dice, other: FruitRecipe["other"]) => Partial<FruitRecipe>
 const GREEN: Rgb = [0.10, 0.42, 0.14];
 const KINDS: Readonly<Record<string, Maker>> = {
   wrapped: (chance, other) => ({ other, milk: 0.15, leaf: chance.pick<Rgb>([[1.15, 1.10, 1.04], [1.15, 0.86, 0.90], [0.86, 1.10, 1.12], [1.18, 1.05, 0.66]]) }),
-  drop: (chance) => ({ sugar: chance.next() < 0.6 ? 0.85 : 0, milk: 0.1 }),
+  drop: (chance) => ({ sugar: chance.next() < 0.6 ? 0.6 : 0, milk: 0.1 }),
   lolly: (_, other) => ({ other, milk: 0.35 }),
   slice: () => ({ sugar: 0.75 }),
   ring: (_, other) => ({ other, sugar: 0.7 }),
   doughnut: () => ({ milk: 0.75 }),
   bean: (_, other) => ({ other, milk: 0.88 }),
-  heart: (chance) => (chance.next() < 0.5 ? { sugar: 0.75, milk: 0.1 } : { milk: 0.3 }),
+  heart: (chance) => (chance.next() < 0.5 ? { sugar: 0.6, milk: 0.1 } : { milk: 0.3 }),
   cube: (_, other) => ({ other, sugar: 0.35, milk: 0.85 }),
   cane: (_, other) => ({ other, milk: 0.3 }),
   cherry: () => ({ sugar: 0.65, leaf: GREEN }),
@@ -59,7 +59,7 @@ export function sweets(seed: number): Look {
     return juice(...(seed === 0 ? CREAMS[0]! : chance.pick(good.length ? good : [all.sort((a, b) => stands(b) - stands(a))[0]!])));
   };
   const kinds = seed === 0 ? ["wrapped", "slice", "drop", "bean", "lolly", "heart", "ring"] : chance.mixed(Object.keys(KINDS)).slice(0, 7);
-  const fruits = kinds.map((kind, i): FruitRecipe => ({ kind, seed: chance.whole(), ...KINDS[kind]!(chance, beside(i)) })).map((recipe, i) => ({ ...recipe, sugar: (recipe.sugar ?? 0) * (i < 6 && wanted[i]![1] > 0.84 ? 0.35 : 1) }));
+  const fruits = kinds.map((kind, i): FruitRecipe => ({ kind, seed: chance.whole(), ...KINDS[kind]!(chance, beside(i)) })).map((recipe, i) => ({ ...recipe, sugar: (recipe.sugar ?? 0) * (i < 6 && wanted[i]![1] > 0.75 ? 0.3 : 1) }));
   const stuff = { deep: 1.5, murk: 0.7, cloud: chance.between(0.8, 1.15), glow: 0 }, ink = chance.pick<Rgb>([[1.00, 0.95, 0.88], [1.02, 1.00, 0.97], [1.05, 0.84, 0.88], [1.05, 0.98, 0.76]]);
   const pattern: Pattern = seed === 0 ? { kind: "bands", size: 0.95, strength: 1, turns: 1, ink: [1, 0.95, 0.88] }
     : chance.next() < 0.62 ? { kind: "bands", size: chance.between(0.55, 1.5), strength: 1, turns: chance.pick([-2, -1, 0, 1, 1, 2]), ink } : { kind: "pearls", size: chance.between(0.30, 0.55), strength: 1, ink };

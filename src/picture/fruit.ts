@@ -14,7 +14,7 @@ interface Model {
   readonly index: Uint32Array;
   /** Of each point the dye, and 255 where that is the fruit's own. */
   readonly dye: Uint8Array;
-  /** And how much sugar, light and cream there is, and how full the moon on it is. */
+  /** And how much sugar, light and cream there is, and how full the moon on it is or, where there is no light, how matt it is. */
   readonly finish: Uint8Array;
   readonly green: Mesh;
   /** What it is turned into in each picture. */
@@ -29,7 +29,7 @@ function model(recipe: FruitRecipe, { dye: own }: Colour): Model {
   for (let i = 0; i < count; i++) {
     const paint = paintOf(i);
     dye.set(paint.dye, 4 * i), dye[4 * i + 3] = paint.isOwn ? 255 : 0;
-    finish[4 * i] = 255 * paint.sugar, finish[4 * i + 1] = 255 * paint.glow, finish[4 * i + 2] = 255 * paint.milk, finish[4 * i + 3] = 255 * paint.moon;
+    finish[4 * i] = 255 * paint.sugar, finish[4 * i + 1] = 255 * paint.glow, finish[4 * i + 2] = 255 * paint.milk, finish[4 * i + 3] = 255 * (paint.moon || paint.matt);
   }
   // They stand on the ground, however large.
   const grown = (list: readonly number[]): Float32Array => Float32Array.from(list, (v, i) => LARGER * v + (i % 3 === 1 ? LARGER - 1 : 0)), position = grown(jelly.position);

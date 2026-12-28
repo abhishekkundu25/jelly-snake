@@ -6,7 +6,7 @@ All of it is one compiled module, `src/juice/native`, built with `node src/juice
 | `inner.rs`, `inner.ts` | Inside the snake. A level that runs along as a wave and swings sideways, a jet and rolls that carry the colours, bubbles |
 | `loose/` | What flies: particles, from Jelly Slice. The walls are the spine, the pieces, the rim and the table |
 | `skin/` | The surface of what flies, from Jelly Slice |
-| `pool.rs` | What lies on the table: depth and colours on a grid. It runs, is swept aside, is stirred and dries |
+| `pool.rs` | What lies on the table: depth and colours on a grid, which the picture reads itself (`stain`). It runs, is swept aside, is stirred and dries |
 | `colour.rs` | A place has a share of each colour and shows the largest, so nothing gets brown |
 | `outside.ts` | What breaks out when: a few drops at a bite, a crown and two fans at the big fruit, and a splash for every piece that vanishes from `body.pieces` after `bitten` |
 

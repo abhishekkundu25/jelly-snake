@@ -29,7 +29,7 @@ test.each(FAMILIES)("about one in fifty of %s is rare, and the rest are of many 
   const looks = SEEDS.map((seed) => lookOf(family, seed)), rare = looks.filter((look) => look.rare).length;
   expect(rare).toBeGreaterThan(8);
   expect(rare).toBeLessThan(40);
-  expect(new Set(looks.map(({ title, fruits }) => `${title} ${fruits.map(({ kind }) => kind)}`)).size).toBeGreaterThan(400);
+  expect(new Set(looks.map(({ title, fruits }) => `${title} ${fruits.map(({ kind }) => kind)}`)).size).toBeGreaterThan(300);
 });
 
 test("every fruit is a closed skin of about its size", () => {

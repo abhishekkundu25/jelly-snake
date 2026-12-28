@@ -44,7 +44,7 @@ export function jelly({ absorb }: Colour, { deep, murk, cloud, glow }: Stuff, mo
     for (let i = 0; i < STEPS; i++) caught += lamp * fromLamp * down + fromFloor * up, down *= first ** 1.9, up *= first ** 0.2;
     const clear = Math.exp(-0.1 * dye) * (behind * Math.exp(-takes * thick) + cloud * slice * caught) + glows * own(k) + 0.06 * lamp * Math.exp(-takes * 0.8);
     const cream = 0.40 * Math.exp(-0.62 * dye) * lamp * (1 + floor), all = (clear + (cream - clear) * milk) * (1 - 0.3 * light) + light * Math.exp(-0.5 * dye);
-    seen[k] = all + (0.92 * lamp * (0.38 + 0.45 * floor) - all) * 0.35 * sugar;
+    seen[k] = all + (0.92 * lamp * (0.38 + 0.45 * floor) - all) * 0.45 * sugar;
   }
   return shown(seen);
 }
@@ -58,10 +58,8 @@ const BLIND: readonly (readonly number[])[] = [
   [0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.011820, 0.042940, 0.968881],
   [1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.303900],
 ];
-export const blind = ([r, g, b]: Rgb): readonly Rgb[] => {
-  const one = (m: readonly number[], k: number): number => Math.max(0, Math.min(1, m[k]! * r + m[k + 1]! * g + m[k + 2]! * b));
-  return BLIND.map((m) => even([one(m, 0), one(m, 3), one(m, 6)]));
-};
+export const blind = ([r, g, b]: Rgb): readonly Rgb[] => BLIND.map((m) => even([clear(m[0]! * r + m[1]! * g + m[2]! * b), clear(m[3]! * r + m[4]! * g + m[5]! * b), clear(m[6]! * r + m[7]! * g + m[8]! * b)]));
+const clear = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 /** A mood in which the bare ground is shown in just this colour. */
 export function moodOf([L, C, hue]: Rgb, lamp: Rgb, room: Rgb, caught: number): Mood {

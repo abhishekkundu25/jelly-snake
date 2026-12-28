@@ -10,28 +10,32 @@ export type Tone = readonly [name: string, light: number, strong: number, hue: n
  * How far apart things have to be for the eye, at every mood: the snake and the fruits from the ground, any two juices from
  * each other, and any two for whoever is colour blind. The first orchard (seed 0) has 0.12, 0.09 and 0.02.
  */
-export const LEAST = { ground: 0.16, head: 0.21, juices: 0.12, blind: 0.04, flesh: 0.16 };
+export const LEAST = { ground: 0.17, dim: 0.08, head: 0.21, juices: 0.12, blind: 0.04, flesh: 0.16 };
 
 const tones = ([name, L, C, hue]: readonly [string, number, number, number]): Colour => juice(name, L, C, hue);
 /** How thick those are that are thinner than the snake: one sees more of the ground through them. */
 const THIN: Readonly<Record<string, number>> = { cane: 0.35, lolly: 0.35, ring: 0.45, slice: 0.5, heart: 0.55 };
+/** Those of which one sees the inside. */
+const CUT: ReadonlySet<string> = new Set(["half", "kiwi"]);
 const finish = ({ kind, milk = 0, sugar = 0, glow = 0 }: FruitRecipe) => ({ milk, sugar, light: 0.4 * glow, thick: THIN[kind] ?? 0.78 });
 
-export interface Fault { /** `head` is the snake's own juice, which is all of it when a round begins, on the first ground. `flesh` is that of a cut fruit, against the ground. */ readonly kind: keyof typeof LEAST; readonly by: number; readonly one: number; /** The other juice, or -1 for the ground. */ readonly other: number; /** Whether it is lighter than that. */ readonly isLight: boolean }
+export interface Fault { /** `dim` is a juice or a fruit against the ground for whoever is colour blind. `head` is the snake's own juice, which is all of it when a round begins, on the first ground. `flesh` is that of a cut fruit, against the ground. */ readonly kind: keyof typeof LEAST; readonly by: number; readonly one: number; /** The other juice, or -1 for the ground. */ readonly other: number; /** Whether it is lighter than that. */ readonly isLight: boolean }
 
 /** All that cannot be told apart well enough in it. */
 export function faults({ colours, fruits, jelly: stuff, moods }: Pick<Look, "colours" | "fruits" | "jelly" | "moods">): Fault[] {
   const all: Fault[] = [], last = colours.length - 1;
   moods.forEach((mood, m) => {
-    const ground = even(shown(bare(mood))), look = (kind: Fault["kind"], one: number, colour: Colour, recipe?: FruitRecipe): void => {
-      const seen = even(jelly(colour, stuff, mood, recipe && finish(recipe))), by = apart(seen, ground);
+    const shines = shown(bare(mood)), ground = even(shines), dark = blind(shines), look = (kind: Fault["kind"], one: number, colour: Colour, recipe?: FruitRecipe): void => {
+      const light = jelly(colour, stuff, mood, recipe && finish(recipe)), seen = even(light), by = apart(seen, ground), dim = Math.min(...blind(light).map((one, k) => apart(one, dark[k]!)));
+      if (dim < LEAST.dim) all.push({ kind: kind === "flesh" ? "flesh" : "dim", by: dim, one, other: -1, isLight: seen[0] > ground[0] });
       if (by < LEAST[kind]) all.push({ kind, by, one, other: -1, isLight: seen[0] > ground[0] });
     };
     colours.forEach((colour, one) => {
       look(m === 0 && one === last ? "head" : "ground", one, colour);
       const recipe = one < last ? fruits[one] : undefined;
-      if (recipe && (recipe.milk || recipe.sugar || recipe.glow || THIN[recipe.kind])) look("ground", one, colour, recipe);
-      if (recipe?.kind === "half" && recipe.other) look("flesh", one, recipe.other, recipe);
+      if (!recipe) return;
+      if (recipe.other && CUT.has(recipe.kind)) look("flesh", one, recipe.other, recipe);
+      else if (recipe.milk || recipe.sugar || recipe.glow || THIN[recipe.kind]) look("ground", one, colour, recipe);
     });
   });
   // The jelly keeps its colours in every mood, so the first one stands for all.
@@ -44,7 +48,7 @@ export function faults({ colours, fruits, jelly: stuff, moods }: Pick<Look, "col
   return all;
 }
 
-const ROUNDS = 40;
+const ROUNDS = 28;
 /** Dark yellow and dark orange are brown, which nobody wants to eat. How light a hue has to be at least. */
 const darkest = (hue: number): number => {
   const h = ((hue % 360) + 360) % 360;
@@ -59,8 +63,8 @@ export function mended(wanted: readonly Tone[], rest: Pick<Look, "fruits" | "jel
     if (!wrong.length) return colours;
     for (const { kind, one, other, isLight } of wrong) {
       const a = now[one]!;
-      if (kind === "ground" || kind === "head") {
-        a[1] += isLight ? 0.008 : -0.008, a[2] += 0.008;
+      if (kind === "ground" || kind === "head" || kind === "dim") {
+        a[1] += isLight ? 0.010 : -0.010, a[2] += 0.010;
         // A yellow that may not get darker goes over to orange or to green.
         if (!isLight && a[1] < darkest(a[3])) a[3] += a[3] < 98 ? -1.5 : 1.5;
       } else {

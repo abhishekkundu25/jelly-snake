@@ -290,7 +290,7 @@ in vec4 vDye;
 in float vHeight;
 #ifdef PIECE
 in vec3 vPlace;
-in vec4 vFinish; // sugar, light and cream, and how full a moon shines on it, 0 for none
+in vec4 vFinish; // sugar, light and cream, and how full a moon shines on it or, without light, how matt it is
 #endif
 uniform sampler2D uBack; // the way the far side looks, and how far it is from the eye
 uniform vec2 uScreen;
@@ -436,6 +436,8 @@ void main() {
   wet = 1.15 * smoothstep(0.47, 0.66, texture(uNoise, vec3(vRest.x * 0.115, 0.4 + 0.22 * vRest.y, 0.6 + 0.22 * vRest.z)).a);
   glint = min(wet, 1.0);
 #elif defined(PIECE)
+  // Cut fruit lies flat under the window, and would only mirror that.
+  if (vFinish.y < 0.004) wet = 1.0 - vFinish.w, glint = wet;
   if (vFinish.x > 0.0) {
     // Each grain is a small mirror that looks its own way.
     vec3 cells = vPlace * 11.0 + 1.5 * textureLod(uNoise, vPlace * 0.35, 0.0).rgb, cell = floor(cells), way = vec3(hash12(cell.xy + 7.1 * cell.z), hash12(cell.yz + 3.7 * cell.x), hash12(cell.zx + 5.3 * cell.y)) - 0.5;
