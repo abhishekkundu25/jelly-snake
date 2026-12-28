@@ -19,10 +19,14 @@ export class SnakeSkin {
 /** The liquid that has got out. */
 export class JuiceSkin {
   readonly mesh = new Mesh();
+  /** Which one was sent last. */
+  version = -1;
 
   update(skin: Juice["skin"] | undefined): boolean {
     if (!skin || skin.indices === 0) return false;
-    const { position, normal, colour, index, vertices, indices } = skin;
+    const { position, normal, colour, index, vertices, indices, version } = skin;
+    if (version === this.version) return true;
+    this.version = version;
     this.mesh.send("position", position, 3, 3 * vertices).send("normal", normal, 3, 3 * vertices).send("colour", colour, 4, 4 * vertices).send("index", index, 1, indices);
     return true;
   }

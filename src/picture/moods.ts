@@ -47,6 +47,8 @@ export class Light {
     for (const name of NAMES) for (let k = 0; k < 3; k++) this.now[name][k] = moods[0]![name][k]!;
   }
 
+  get isSteady(): boolean { return this.done === 1; }
+
   /** Changes to a mood from whatever the light is now. */
   turn(to: number): void {
     if (to === this.to) return;

@@ -1,7 +1,5 @@
 // What a typical minute of the real page costs, in turns. Both builds play the very same pictures at the rhythm of a screen.
 // node scripts/perf-minute.mjs <old> <new> [rounds=5] [slow=1] [only=young,end] [size=phone|desk]
-import { execFileSync, spawn } from "node:child_process";
-import { createInterface } from "node:readline";
 import { rolldown } from "rolldown";
 import { chromium } from "./silent.mjs";
 import { middle, option, serve } from "./perf-serve.mjs";
@@ -66,10 +64,6 @@ function instruments() {
 }
 
 const server = await serve(Number(option("port", 5234))), browser = await chromium.launch(), root = await browser.newBrowserCDPSession();
-execFileSync("clang", ["-O2", "-w", "scripts/perf-energy.c", "-o", ".builds/perf/energy", "-framework", "CoreFoundation", "-lIOReport"]);
-const meter = spawn(".builds/perf/energy"), lines = createInterface({ input: meter.stdout })[Symbol.asyncIterator]();
-/** Millijoule of the graphics chip since the start, for the whole machine. */
-const energy = async () => (meter.stdin.write("\n"), Number((await lines.next()).value));
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 async function scene(build, name) {
@@ -105,7 +99,7 @@ async function scene(build, name) {
   await wait(from * 1000);
   const read = async () => {
     const { processInfo } = await root.send("SystemInfo.getProcessInfo"), { metrics } = await cdp.send("Performance.getMetrics");
-    return { energy: await energy(), ...(await page.evaluate(() => ({ drawn, graphics, script, late }))), page: metrics.find(({ name }) => name === "TaskDuration").value * 1000, processor: processInfo.reduce((sum, { cpuTime }) => sum + cpuTime * 1000, 0), at: performance.now() };
+    return { ...(await page.evaluate(() => ({ drawn, graphics, script, late }))), page: metrics.find(({ name }) => name === "TaskDuration").value * 1000, processor: processInfo.reduce((sum, { cpuTime }) => sum + cpuTime * 1000, 0), at: performance.now() };
   };
   const before = await read();
   await page.evaluate(() => (window.longest = window.dear = 0));
@@ -113,23 +107,20 @@ async function scene(build, name) {
   const after = await read(), span = (after.at - before.at) / 1000, rest = await page.evaluate(() => ({ longest, dear, phase: jellysnake.truth.phase, length: jellysnake.truth.length }));
   await context.close();
   if (name !== "end" && name !== "waiting" && rest.phase !== "running") console.log("  the round was over too soon:", build, name);
-  return { ...Object.fromEntries(["drawn", "energy", "graphics", "script", "page", "processor", "late"].map((key) => [key, (after[key] - before[key]) / span])), longest: rest.longest, dearest: rest.dear };
+  return { ...Object.fromEntries(["drawn", "graphics", "script", "page", "processor", "late"].map((key) => [key, (after[key] - before[key]) / span])), longest: rest.longest, dearest: rest.dear };
 }
 
 try {
-  const from = await energy();
-  await wait(4000);
-  const idle = ((await energy()) - from) / 4;
   const all = {}, total = { [old]: {}, [now]: {} };
   for (let round = 0; round < rounds; round++) for (const name of only) for (const build of round % 2 ? [now, old] : [old, now]) ((all[name] ??= {})[build] ??= []).push(await scene(build, name));
-  console.log(`${shape.viewport.width} x ${shape.viewport.height} at ${shape.deviceScaleFactor}, processor ${slow} times slower, middle of ${rounds}; millijoule of the graphics chip in a second (${idle.toFixed(0)} with nothing drawn, taken off), milliseconds in a second, late pictures in a second, and the longest script and picture`);
+  console.log(`${shape.viewport.width} x ${shape.viewport.height} at ${shape.deviceScaleFactor}, processor ${slow} times slower, middle of ${rounds}; milliseconds in a second, late pictures in a second, and the longest script and picture`);
   for (const name of only) for (const build of [old, now]) {
-    const row = Object.fromEntries(Object.keys(all[name][build][0]).map((key) => [key, middle(all[name][build].map((one) => one[key])) - (key === "energy" ? idle : 0)]));
-    for (const key of ["drawn", "energy", "graphics", "script", "page", "processor"]) total[build][key] = (total[build][key] ?? 0) + row[key] * SCENES[name].share;
+    return { ...Object.fromEntries(Object.keys(all[name][build][0]).map((key) => [key, middle(all[name][build].map((one) => one[key]))]));
+    for (const key of ["drawn", "graphics", "script", "page", "processor"]) total[build][key] = (total[build][key] ?? 0) + row[key] * SCENES[name].share;
     console.log(name.padEnd(8), build.padEnd(8), Object.entries(row).map(([key, value]) => `${key} ${value.toFixed(1).padStart(6)}`).join("  "));
   }
   if (only.length === 5) for (const key of Object.keys(total[old])) console.log("minute", key.padEnd(10), total[old][key].toFixed(0).padStart(7), "->", total[now][key].toFixed(0).padStart(7), `(${(100 * (total[now][key] / total[old][key] - 1)).toFixed(0)} %)`);
 } finally {
   await browser.close();
-  server.close(), meter.kill();
+  server.close();
 }
