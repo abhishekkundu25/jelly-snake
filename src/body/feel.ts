@@ -23,7 +23,7 @@ export const FEEL = {
   /** The first moment of a bite: the head swells by this share and rings. */
   gulp: { wide: 0.3, kick: 30, often: 5, damp: 0.2 },
   /** What lies nearer than `near` before the head makes it careful. What it has pressed springs back so fast, over so many widths. The head swells while it presses. */
-  press: { neck: 4, near: 1.9, springs: 9, over: 1.8, head: 0.55 },
+  press: { neck: 4, near: 1.9, springs: 15, over: 2.4, head: 0.55 },
   squeeze: { least: 0.7, back: 2000 },
   /** A new best runs through the snake as a wave: how high, how long, and how fast. */
   best: { side: 6, up: 6, more: 0.6, over: 1.3, speed: 34 },
