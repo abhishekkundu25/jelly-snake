@@ -1,5 +1,5 @@
 # The juice (src/juice)
-All of it is one compiled module, `src/juice/native`, built with `node src/juice/native/build.mjs` into `src/juice/wasm.ts`. TypeScript only says what happens.
+All of it is one compiled module, `src/juice/native`, built with `node src/juice/native/build.mjs` into `src/juice/wasm.ts` (one letter for each byte, see `native/embed.mjs`). TypeScript only says what happens.
 
 | File | What |
 |---|---|
@@ -14,6 +14,7 @@ All of it is one compiled module, `src/juice/native`, built with `node src/juice
 - Before the first round one hidden step of a splash runs in each picture. That gets everything compiled, and finds out how fast the device is: slow ones get down to 40 % of the particles.
 - A big fruit gushes `HOLD` (0.08 s, `src/body/gulp.ts`) after `gulp`. Inside, a lump is where `seenAt` has it: it stays in the throat for a moment and then catches up with the rules.
 - While something flies, the pool flows in one step and is drawn in the next.
+- When the snake is gone (`spineCount` 0) the juice inside rests.
 - `start` wipes the table within two seconds.
 
 ## Cost

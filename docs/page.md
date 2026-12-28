@@ -55,14 +55,14 @@ node scripts/loading.mjs .builds/page/site time
 node scripts/loading.mjs .builds/page/site film    # .shots/loading-*.mp4
 ```
 
-Measured on an M-series Mac at a load of 5, middle of 7 visits (3 on the slow line), nothing kept from before, 280 kB packed in all. Slow is 1.6 Mbit/s, 150 ms, and a processor 6 times slower. Milliseconds from opening:
+Measured on an M-series Mac at a load of 5, middle of 7 visits (3 on the slow line), nothing kept from before, 125 kB packed in all. Slow is 1.6 Mbit/s, 150 ms, and a processor 6 times slower. Milliseconds from opening:
 
 | | loading snake seen | playable | snake has handed over | longest stop of the page |
 |---|---|---|---|---|
-| 1440 x 900 | 40 | 290 | 930 | 69 |
-| 390 x 844 | 28 | 290 | 935 | 66 |
-| 1440 x 900, slow | 220 | 2650 | 3130 | 326 |
-| 390 x 844, slow | 216 | 2640 | 3120 | 321 |
+| 1440 x 900 | 44 | 290 | 935 | 72 |
+| 390 x 844 | 44 | 280 | 920 | 70 |
+| 1440 x 900, slow | 220 | 1910 | 2450 | 335 |
+| 390 x 844, slow | 230 | 1930 | 2460 | 345 |
 
 Script of the first bite: 1.6 to 2.1 ms, before the rehearsal 5.4 to 6.2 (a later bite 1.4 to 3.2).
 

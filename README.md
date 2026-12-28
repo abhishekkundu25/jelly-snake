@@ -34,4 +34,4 @@ npm test
 npm run build
 ```
 
-`src/contract.ts` says how the parts talk to each other. The body is a soft body of small cells, moved by a solver that comes from [Jelly Lab](https://github.com/abhishekkundu25/jelly-lab). More about [the picture](docs/picture.md), [the juice](docs/juice.md), [the sound](docs/sound.md) and [the page](docs/page.md).
+`src/contract.ts` says how the parts talk to each other. The body is a soft body of small cells, moved by a solver that comes from [Jelly Lab](https://github.com/abhishekkundu25/jelly-lab). More about [the picture](docs/picture.md), [the juice](docs/juice.md), [the sound](docs/sound.md), [the page](docs/page.md) and [how light it is](docs/performance.md).
