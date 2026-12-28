@@ -71,6 +71,15 @@ function transitions() {
   }));
 }
 
+function solos() {
+  return Array.from({ length: 1020 }, (_, i) => ({
+    family: i === 0 ? "ink" : i === 540 ? "midnight" : i === 660 || i === 780 ? "galaxy" : undefined,
+    events: i <= 660 && i % 60 === 0 ? [{ kind: "gulp", fruit: {} }] : [],
+    truth: { phase: i >= 750 ? "over" : "running", heat: 0, length: 4, dish: { halfWidth: 12 }, head: { x: 0 }, press: { depth: 0, against: "none" } },
+    body: { spineCount: 0, touches: [] }, lumps: [],
+  }));
+}
+
 async function render({ rate, take, family, worldSeed }) {
   if (!Array.isArray(take) && window.round?.summary.seed !== take) window.round = window.snake.record(take);
   const { frames, summary } = Array.isArray(take) ? { frames: take } : window.round;
@@ -78,7 +87,9 @@ async function render({ rate, take, family, worldSeed }) {
   Math.random = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
   const ctx = new OfflineAudioContext(2, (frames.length + 120) * rate / 60, rate);
   const music = window.snake.score(ctx);
+  const entering = performance.now();
   if (family) music.enter(window.snake.melodyOf(family, worldSeed));
+  const entry = performance.now() - entering;
   const times = [];
   for (let i = 0; i < frames.length + 120; i++) {
     const { truth, lumps, body, events } = frames[i] ?? frames.at(-1);
@@ -99,7 +110,7 @@ async function render({ rate, take, family, worldSeed }) {
   const bytes = new Uint8Array(pcm.buffer);
   let data = "";
   for (let i = 0; i < bytes.length; i += 24576) data += btoa(String.fromCharCode(...bytes.subarray(i, i + 24576)));
-  return { data, summary, slowest, p99: times[Math.floor(times.length * .99)], worst: times.at(-1), mean: times.reduce((a, b) => a + b) / times.length };
+  return { data, summary, entry, slowest, p99: times[Math.floor(times.length * .99)], worst: times.at(-1), mean: times.reduce((a, b) => a + b) / times.length };
 }
 
 function ffmpeg(pcm, args) {
@@ -199,18 +210,29 @@ function checkMoments(pcm) {
   console.log({ graze, close, feastTailPanDb: side(2.1), bestHeadPanDb: side(3.05), bestTailPanDb: side(4.14) });
 }
 
+function width(pcm, time, duration) {
+  let side = 0;
+  for (let i = Math.round(time * rate); i < (time + duration) * rate; i++) side += (pcm[i * 2] - pcm[i * 2 + 1]) ** 2;
+  return 10 * Math.log10(side / (duration * rate));
+}
+
+function checkSolos(pcm) {
+  const inkGrowth = rms(pcm, 8.18, .45) - rms(pcm, .18, .45);
+  const spread = width(pcm, 11.12, .6) - width(pcm, 9.12, .6);
+  console.log({ inkGrowth, spread });
+  assert.ok(inkGrowth > 6, "the felt piano fills in over nine bites at fixed heat");
+  assert.ok(spread > 3, "Galaxy spreads wider than Midnight");
+  assert.ok(rms(pcm, 15.1, .15) > -32, "Galaxy still opening after two seconds");
+  assert.equal(rms(pcm, 17.5, .3), -Infinity);
+}
+
 function checkTransitions(pcm) {
-  const width = (time, duration) => {
-    let side = 0;
-    for (let i = Math.round(time * rate); i < (time + duration) * rate; i++) side += (pcm[i * 2] - pcm[i * 2 + 1]) ** 2;
-    return 10 * Math.log10(side / (duration * rate));
-  };
   assert.equal(rms(pcm, 0, .49), -Infinity);
   assert.ok(rms(pcm, .52, .05) > -34 && rms(pcm, .74, .05) > -34, "unlock sounds across the phrase");
   assert.equal(rms(pcm, 1.2, .25), -Infinity, "unlock plays once");
-  assert.ok(width(1.5, .24) < -90, "staying in the opened family gives only the centred bloop");
-  assert.ok(width(3.5, .24) > -52, "wash crosses the field");
-  assert.ok(width(2.07, .15) > -44 && width(4.07, .15) < -90, "only the centred glass bite rings in stereo");
+  assert.ok(width(pcm, 1.5, .24) < -90, "staying in the opened family gives only the centred bloop");
+  assert.ok(width(pcm, 3.5, .24) > -52, "wash crosses the field");
+  assert.ok(width(pcm, 2.07, .15) > -44 && width(pcm, 4.07, .15) < -90, "only the centred glass bite rings in stereo");
   assert.equal(rms(pcm, 5.5, .4), -Infinity);
 }
 
@@ -282,7 +304,7 @@ async function checkDevice(page) {
 
 const source = await bundle("src/sound/index.ts");
 const packed = gzipSync(source).length;
-assert.ok(packed < 12000);
+assert.ok(packed < 16000);
 console.log(engine === webkit ? "WebKit" : "Chromium", { packed });
 const browser = await engine.launch();
 try {
@@ -294,10 +316,24 @@ try {
   await checkDevice(page);
   await page.addScriptTag({ content: await bundle("tests/sound-round.mjs") });
   await checkRhythm(page);
-  const families = ["orchard", "midnight", "sweets"];
+  const families = ["orchard", "midnight", "sweets", "lagoon", "tea", "jungle", "ice", "lava", "ink", "arcade", "treasure", "galaxy"];
+  const allocations = await page.evaluate(families => {
+    const ctx = new OfflineAudioContext(2, 1, 48000);
+    const make = ctx.createBuffer.bind(ctx);
+    let count = 0;
+    ctx.createBuffer = (...args) => { count++; return make(...args); };
+    const music = window.snake.score(ctx);
+    const start = count;
+    for (const family of families) {
+      music.enter(window.snake.melodyOf(family, 0));
+      music.enter(window.snake.melodyOf(family, 1));
+    }
+    return [start, count - start];
+  }, families);
+  assert.deepEqual(allocations, [2, families.length * 2], "pull and noise first, two registers per instrument on entry");
   const rounds = families.flatMap(family => [247, 0, 1, 20].map(seed => [family + "-" + seed, 20, family, seed]));
   for (const family of families) rounds.push([family + "-long", 2, family, 2]);
-  for (const [name, take, family, worldSeed] of [["transitions", transitions()], ["cues", cues()], ["moments", moments()], ...rounds]) {
+  for (const [name, take, family, worldSeed] of [["solos", solos()], ["transitions", transitions()], ["cues", cues()], ["moments", moments()], ...rounds]) {
     const { data, ...ms } = await page.evaluate(render, { rate, take, family, worldSeed });
     const raw = Buffer.from(data, "base64");
     const pcm = new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4);
@@ -306,7 +342,8 @@ try {
     const seconds = pcm.length / rate / 2;
     const above4k = rms(new Float32Array(highs.buffer, highs.byteOffset, highs.length / 4), 0, seconds) - rms(pcm, 0, seconds);
     const levels = meter(raw);
-    console.log(name, { ...ms, ...levels, phone: meter(phone), above4k });
+    console.log(name, levels.lufs, levels.peak, meter(phone), "above 4 kHz", above4k.toFixed(1),
+      "entry", ms.entry.toFixed(3), "p99", ms.p99.toFixed(3), "worst", ms.worst.toFixed(3));
     assert.ok(above4k < -25 && ms.p99 < .3);
     if (name === "cues") {
       checkScale(pcm);
@@ -314,6 +351,7 @@ try {
       checkBalance(pcm);
       checkBalance(new Float32Array(phone.buffer, phone.byteOffset, phone.length / 4));
     } else if (name === "moments") checkMoments(pcm);
+    else if (name === "solos") checkSolos(pcm);
     else if (name === "transitions") checkTransitions(pcm);
     else assert.ok(levels.lufs >= -18 && levels.lufs <= -16);
     if (process.argv.includes("--spectrum")) ffmpeg(raw, ["-lavfi", "showspectrumpic=s=1500x500:scale=log:stop=3000", "-frames:v", "1", "-y", "tests/sound-" + name + ".png"]);
