@@ -25,6 +25,22 @@ While the shaders compile, a round that nobody sees is played on the real body, 
 - The number jumps like jelly at each bite, and higher at a big one. The bars of a phone take the colour of the ground.
 - With "reduce motion" the picture does not shake, there is no wave of light, a big fruit does not gush, and the number stands still (`calm.ts`). The jelly itself wobbles as always, since that is the game.
 
+## Worlds, one after the other (src/worlds/index.ts, src/worlds/journey.ts, src/page/wash.ts, src/page/row.ts)
+`worldOf(family, seed)` joins look and melody. One seed makes the world and its round, only the first round of a visit is always the orchard with seed 0, as it was before there were worlds: the loading snake lies in just that picture, so its round has a seed of its own.
+
+- **Unlocking** (`WAY` in `journey.ts`): by all fruits ever eaten, 40 for the second world and 110 for the third. A big one is one fruit, though it is worth three. What was eaten counts at the end, and also for whoever leaves in the middle. At most one world opens at each end.
+- **Kept** as `jelly-snake.fruits` and `jelly-snake.opened`, beside `jelly-snake.best`. They only ever go up, two tabs add up, and anything that is not a number counts as nothing.
+- **What comes next** is never the world of the last round, if there is another one, and the newest comes twice as often. It is chosen at the end, and the worlds one could go to are made then, one in each picture (1 ms each, a few 15): the click only has to enter.
+- **The end.** The world small above the number, and the row of drops at the bottom, both only once a second world is open. The one line is "New best", or "3 more for your best" from five below it, or "12 fruits to a new world" from fifteen on, or how much is missing for the best. A dark drop tells how far away it is and starts nothing. An open one starts a round there, and so does everything outside the row in the world that comes next.
+- **A world opens** 1.3 s after the end: its ground and juices wash in from every place where the snake has burst, the blots stay in the new colours, "New world: Midnight", "Click to go there". Whoever clicks before is in it at once.
+- **The wash.** The old picture is copied to a second small WebGL canvas (`#old`) over the first one, the picture enters the new world in the same frame, and `wash.frag.glsl` lets it through: a shore from smooth distances to all springs, and at it a lip of clear juice that bends the old picture. 0.7 s for a round, and the new snake and its fruit are seen from the first picture on; 1.8 s for an opening. The letters change when the shore has come to the number. With "reduce motion" it only fades. Without WebGL there it is a cut.
+- **To look at**: `?world=midnight` stays in one family, `?seed=` makes the same world and round each time, `?fruits=38` begins as if so many had been eaten, and then nothing is written down.
+
+```sh
+node scripts/journey.mjs chromium http://localhost:5222/   # the whole journey by mouse, keys and touch on three screens
+node scripts/change.mjs chromium http://localhost:5222/    # what a change of the world costs
+```
+
 ## The picture of the end (src/page/souvenir.ts)
 A small arrow in the lower right corner, there 1 s after `over`. It keeps what the canvas shows, with the number in the lower left corner and nothing else, as `jelly-snake-28.jpg`: through the window for sharing on phones, otherwise as a file. A press on it never reaches the game, a press anywhere else starts the next round as before. The copy is made right after a picture was drawn (`signs.show` comes after `picture.draw`), because the browser forgets the canvas then.
 

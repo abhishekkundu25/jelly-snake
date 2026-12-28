@@ -1,6 +1,6 @@
 import type { GameEvent, Truth } from "../contract";
 import type { Taken } from "../rules";
-import type { World } from "../worlds";
+import { NAMES, type World } from "../worlds";
 import { isCalm } from "./calm";
 import { createSouvenir } from "./souvenir";
 
@@ -70,10 +70,10 @@ export function createSigns(field: HTMLElement) {
     /** Another line than usual. */
     say(text: string): void { line.textContent = text; },
     /** A new world has opened, and is what lies there now. */
-    open({ name: its }: World): void {
+    open({ family }: World): void {
       go(0);
       name.textContent = "";
-      line.textContent = `New world: ${its}`;
+      line.textContent = `New world: ${NAMES[family]}`;
       goes = "to go there";
       isTouched(press === "Tap");
       // Told a little later, as at the end.

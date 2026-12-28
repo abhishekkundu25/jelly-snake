@@ -42,14 +42,17 @@ const canvas = document.getElementById("scene") as HTMLCanvasElement;
 const field = document.getElementById("field")!;
 const newSeed = () => (query.has("seed") ? Number(query.get("seed")) : Math.floor(Math.random() * 2 ** 32));
 const aspectNow = () => field.clientWidth / Math.max(1, field.clientHeight);
-const newRules = () => createRules({ seed: world.seed, aspect: (aspect = aspectNow()), taken: signs.places(), best: Math.max(best, readBest(), Number(query.get("best")) || 0), length: Number(query.get("length")) || undefined });
+const newRules = () => createRules({ seed: world.seed || firstSeed, aspect: (aspect = aspectNow()), taken: signs.places(), best: Math.max(best, readBest(), Number(query.get("best")) || 0), length: Number(query.get("length")) || undefined });
 
 const wanted = WAY.find(({ family }) => family === query.get("world"))?.family;
 const fruits = Number(query.get("fruits")) || 0, journey = createJourney(query.has("fruits") ? { fruits, opened: openedBy(fruits) } : readJourney());
-/** One number makes the world and the round in it. */
-let world: World = worldOf(wanted ?? "orchard", newSeed());
-/** Eaten in this round and not yet counted, and which world somebody has chosen for the next one, if any. */
-let eaten = 0, chosen: FamilyId | null = null;
+/** One number makes the world and the round in it. The first orchard is always the one that the loading snake lies in, so its round needs a number of its own. */
+const firstSeed = newSeed();
+let world: World = worldOf(wanted ?? "orchard", wanted || query.has("seed") ? firstSeed : 0);
+/** Eaten in this round and not yet counted. Where the next round is played, and which world somebody has chosen for it, if any. */
+let eaten = 0, coming: FamilyId = world.family, chosen: FamilyId | null = null;
+/** Worlds to go to next, made while the end is seen: some of them take a while to come out well. */
+const ready = new Map<FamilyId, World>();
 /** When a new world opens, or 0, and whether the next round is to be played in the one that lies there. */
 let opensAt = 0, isEntered = false;
 /** The letters wait until the new picture has come to them. */
@@ -59,7 +62,7 @@ let areLettersOld = false;
 const kind = query.get("hand") === "b" ? "b" : "a";
 document.documentElement.dataset.hand = kind;
 const hand = createHand(kind), signs = createSigns(field), sound = createSound(), wash = createWash(canvas);
-const row = createRow(document.getElementById("row")!, WAY.map(({ family }) => worldOf(family, 1)), journey, {
+const row = createRow(document.getElementById("row")!, WAY.map(({ family }) => worldOf(family, 0)), journey, {
   pick(family, at) {
     chosen = family;
     comeBack(), sound.unlock();
@@ -105,6 +108,16 @@ function washOver(into: World, isClean: boolean): void {
   areLettersOld = true;
   enter(into, isClean);
 }
+/** Makes one of the worlds that can come next, if any is missing. */
+function prepare(): void {
+  const missing = [coming, ...journey.open].find((family) => !ready.has(family));
+  if (missing) ready.set(missing, worldOf(missing, newSeed()));
+}
+function take(family: FamilyId): World {
+  const taken = ready.get(family) ?? worldOf(family, newSeed());
+  ready.delete(family);
+  return taken;
+}
 /** Where the old snake has burst. */
 function remains(): Spring[] {
   const { way, spacing, length } = rules.truth, every = Math.round(SPRINGS / spacing), springs: Spring[] = [];
@@ -117,7 +130,7 @@ function springAt(x: number, z: number, widths: number): Spring {
 }
 function open(): void {
   opensAt = 0, isEntered = true;
-  washOver(worldOf(chosen!, newSeed()), false);
+  washOver(take(chosen!), false);
   wash.start(remains(), dyes(world).slice(0, -1), world.look.lamp.from, true);
   signs.open(world);
   row.show(journey.opened, true);
@@ -135,28 +148,34 @@ function begin(): boolean {
     begun(ask.since);
     return true;
   }
-  rules.restart(world.seed, true);
+  rules.restart(world.seed || firstSeed, true);
   return true;
 }
 
 /** Another round, in the world that has just opened, in the one that was chosen, or in another one than the last. */
 function begun(since: number): void {
-  const next = chosen ?? wanted ?? journey.next(world.family, Math.random), stays = isEntered && next === world.family;
+  // Whoever does not wait for the last piece has the same as everybody else.
+  const isEarly = rules.truth.phase === "bitten";
+  if (isEarly) keepBest(rules.truth.score), arrive();
+  const next = chosen ?? coming, stays = isEntered && next === world.family;
   opensAt = 0, isEntered = false, chosen = null;
-  const isWashing = wash.isOn, springs = stays ? [] : remains(), into = stays ? world : worldOf(next, newSeed()), washes = next !== world.family;
-  if (washes) washOver(into, true);
-  else if (!stays) enter(into, false), signs.enter(world);
-  if (aspectNow() !== aspect) rules = newRules();
+  const isWashing = wash.isOn, springs = stays ? [] : remains();
+  if (!stays) washOver(take(next), true);
+  if (isEarly || aspectNow() !== aspect) rules = newRules();
   hand.fresh(since);
   rules.restart(world.seed, true);
-  if (!washes && !(stays && isWashing)) return;
+  if (stays && !isWashing) return;
   const { head: { x, z, heading }, fruit } = rules.truth;
   for (const behind of [0, 2]) springs.push(springAt(x - behind * Math.cos(heading), z - behind * Math.sin(heading), AROUND));
   if (fruit) springs.push(springAt(fruit.x, fruit.z, fruit.radius));
-  if (washes) wash.start(springs, dyes(world).slice(0, -1), world.look.lamp.from, false);
-  else wash.hurry(springs);
+  if (stays) wash.hurry(springs);
+  else wash.start(springs, dyes(world).slice(0, -1), world.look.lamp.from, false);
 }
 
+function keepBest(score: number): void {
+  best = Math.max(best, score);
+  if (!isLook) writeBest(best);
+}
 /** Counts what was eaten and tells what the end shows of the worlds. */
 function arrive(): Ending {
   count();
@@ -165,6 +184,7 @@ function arrive(): Ending {
     chosen = opens, opensAt = drawn + PAGE.opens * 1000;
     if (!isLook) writeOpened(journey.opened);
   }
+  coming = opens ?? wanted ?? journey.next(world.family, Math.random);
   row.show(before, false);
   return { name: before > 1 || wanted ? world.name : "", toNext: journey.toNext };
 }
@@ -177,7 +197,7 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
   if (isAway) return;
   const hasBegun = begin(), { phase } = rules.truth;
-  if (opensAt && now > opensAt) open();
+  if (phase === "over") opensAt && now > opensAt ? open() : prepare();
   const isQuiet = phase === "waiting" || (phase === "over" && now - bittenAt > PAGE.settle * 1000);
   if (!isQuiet) quietSince = now;
   const pause = isQuiet && !isFirst ? 1000 / (now - quietSince > PAGE.calm * 1000 ? PAGE.deepRest : PAGE.rest) : 0;
@@ -206,8 +226,7 @@ function frame(now: number): void {
     if (event.kind === "gulp") eaten++;
     if (event.kind === "bitten") bittenAt = now;
     if (event.kind !== "over") continue;
-    ({ best } = truth);
-    if (!isLook) writeBest(best);
+    keepBest(truth.best);
     ending = arrive();
     document.exitPointerLock?.();
   }

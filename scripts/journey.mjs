@@ -82,7 +82,7 @@ for (const screen of ["wide", "phone", "lying"]) {
   now = await look(page);
   assert.equal(now.world, "midnight"), assert.equal(now.seed, seed, "the world that was seen is the one that is played");
   now = await round(page, 1);
-  assert.equal(now.name, "Midnight"), assert.equal(now.isRow, true);
+  assert.match(now.name, /^Midnight/), assert.equal(now.isRow, true);
   await page.waitForTimeout(1400);
   await page.screenshot({ path: `.shots/${kind}-${screen}-over.png` });
   // Everything has room.
@@ -139,6 +139,20 @@ for (const screen of ["wide", "phone", "lying"]) {
   await done(one, "keys: ok");
 }
 {
+  // Whoever clicks before the last piece has burst loses nothing.
+  const one = await open("wide", "", { fruits: "39" }), { page } = one;
+  await page.keyboard.press("Space");
+  await eat(page, 1);
+  await phase(page, "bitten");
+  await page.waitForTimeout(430);
+  const { score } = await look(page);
+  await page.mouse.click(300, 300);
+  await phase(page, "running", 200);
+  assert.equal((await look(page)).world, "midnight"), assert.deepEqual(await kept(page), { best: String(score), fruits: String(39 + score), opened: "2" });
+  assert.equal(await page.textContent("#score i"), `best ${score}`);
+  await done(one, "a click before the end: ok");
+}
+{
   // In the middle of the washing a click is as quick as ever.
   const one = await open("wide", "?fruits=39"), { page } = one;
   await round(page, 1);
@@ -177,7 +191,7 @@ for (const screen of ["wide", "phone", "lying"]) {
   now = await look(page);
   assert.equal(now.world, "orchard"), assert.equal(now.isRow, false);
   now = await round(page, 1);
-  assert.equal(now.open, 2), assert.equal(now.name, "Orchard");
+  assert.equal(now.open, 2), assert.match(now.name, /^Orchard/);
   await done(one, "kept: ok");
 }
 for (const [what, before, more] of [["nonsense", { best: "x", fruits: "-3e999", opened: "{}" }, {}], ["none at all", {}, { broken: true }]]) {
@@ -198,7 +212,7 @@ for (const [what, before, more] of [["nonsense", { best: "x", fruits: "-3e999", 
   assert.equal((await look(two.page)).world, "sweets");
   await two.page.screenshot({ path: `.shots/${kind}-sweets.png` });
   const now = await round(two.page, 1);
-  assert.equal(now.name, "Sweet shop"), assert.equal(now.isRow, false);
+  assert.match(now.name, /^Sweet shop/), assert.equal(now.isRow, false);
   await two.page.waitForTimeout(450);
   await two.page.mouse.click(300, 300);
   await phase(two.page, "running", 500);
