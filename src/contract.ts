@@ -1,5 +1,5 @@
 /**
- * How the parts of the game talk to each other. Change it only together with whoever uses it, and say so in docs/changes.md.
+ * How the parts of the game talk to each other.
  *
  * Units: the snake is 1 wide at rest. The dish lies in the plane y = 0, y is up, x goes right and z comes
  * towards the eye. Its middle is 0, 0. Time is in seconds.
