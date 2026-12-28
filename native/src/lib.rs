@@ -54,7 +54,8 @@ struct Guide {
     push: [f32; 2],
     /// Pull that keeps the upper side up.
     upright: f32,
-    unused: [f32; 3],
+    up: f32,
+    unused: [f32; 2],
 }
 
 #[repr(C)]
@@ -422,7 +423,7 @@ unsafe fn lead(slice: usize, part: f32, dt: f32, fall: f32) {
         let ahead = [off[0] - sideways * ax, off[1] - sideways * az];
         let push = V::new(
             sideways * ax * side + ahead[0] * along - speed.x() * g.damp + g.push[0],
-            -fall,
+            g.up - fall,
             sideways * az * side + ahead[1] * along - speed.z() * g.damp + g.push[1],
             0.0,
         );

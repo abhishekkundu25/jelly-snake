@@ -1,4 +1,4 @@
-import type { Fruit, Lump, SnakeBody, Truth } from "../contract.ts";
+import type { Fruit, GameEvent, Lump, SnakeBody, Truth } from "../contract.ts";
 import { FEEL } from "./feel.ts";
 import { AROUND, CHAIN, CHAINS, GUIDE, Kernel, Settings, SLAB, SLICES, TOUCH } from "./kernel.ts";
 import {
@@ -69,6 +69,8 @@ export function createBody(): SnakeBody {
   /** Speed of the middle of each slice in the last picture. */
   const lastSpeed = new Float32Array(2 * (LONGEST + 1)), sway = new Float32Array(LONGEST + 1);
   let time = 0, length = 0, wasX = 0, wasZ = 0, wasHeading = 0, isStill = true;
+  /** What runs along the body: sideways, up and along, for each slice. And what the head puts in now. */
+  const shiver = new Float32Array(3 * (LONGEST + 1)), felt = new Float32Array(3);
   let letting = { next: 0, every: 0, whole: 0, isOn: false };
   let chance = 1;
 
@@ -192,6 +194,8 @@ export function createBody(): SnakeBody {
     creep.fill(0, 0, 32 * cells);
     lastSpeed.fill(0);
     sway.fill(0);
+    shiver.fill(0);
+    felt.fill(0);
     ringsAnew();
   }
 
@@ -246,6 +250,54 @@ export function createBody(): SnakeBody {
     guides[g + 10] = -az * out;
     guides[g + 11] = ax * out;
     guides[g + 12] = FEEL.upright;
+    guides[g + 13] = 0;
+  }
+
+  /** Lets what the head feels run on along the body, and pushes each slice by as much as it changes there. */
+  function shiverOn(truth: Truth, events: readonly GameEvent[], dt: number): void {
+    const feel = FEEL.shiver, fade = Math.exp(-dt / feel.fades), hot = 1 + 0.35 * truth.heat;
+    const side = random() < 0.5 ? -1 : 1;
+    for (const event of events) {
+      if (event.kind === "gulp") {
+        const { up, along } = event.fruit.big ? feel.feast : feel.bite;
+        felt[1]! += up * hot;
+        felt[2]! += along * hot;
+      } else if (event.kind === "press") {
+        felt[0]! += side * feel.press.side;
+        felt[2]! -= feel.press.along;
+      } else if (event.kind === "escaped") felt[0]! += side * feel.free.side;
+      else if (event.kind === "best") felt[0]! += side * feel.feast.up, (felt[1]! += feel.feast.up);
+    }
+    const turned = Math.atan2(Math.sin(truth.head.heading - wasHeading), Math.cos(truth.head.heading - wasHeading)) / dt;
+    const shift = (feel.pace * dt) / CELL, stay = Math.exp((-feel.pace * dt) / feel.dies);
+    for (let i = cells; i >= 0; i--) {
+      const from = i - shift, a = Math.floor(from), t = from - a, g = GUIDE * i, at = behind[i]!;
+      const much = (ease(clamp((at - feel.from) / (feel.to - feel.from), 0, 1)) * (1 + (feel.tail - 1) * clamp(1 - (behind[cells]! - at) / 6, 0, 1))) / dt;
+      const push = (d: number) => {
+        const here = shiver[3 * i + d]!, inflow = d ? felt[d]! : felt[0]! - feel.turn * clamp(turned, -14, 14);
+        const now = a < 0 ? inflow : (shiver[3 * a + d]! * (1 - t) + shiver[3 * (a + 1) + d]! * t) * stay;
+        shiver[3 * i + d] = now;
+        return (now - here) * much;
+      };
+      const aside = push(0), up = push(1), along = push(2), ax = guides[g + 4]!, az = guides[g + 5]!;
+      guides[g + 10]! += ax * aside + az * along;
+      guides[g + 11]! += az * aside - ax * along;
+      guides[g + 13] = up;
+    }
+    for (let d = 0; d < 3; d++) felt[d]! *= fade;
+  }
+
+  /** The new jelly at the tail is flicked out. */
+  function flick(big: boolean): void {
+    const { side, along } = FEEL.shiver.grown, aside = side * (random() < 0.5 ? -1 : 1) * (big ? 1.6 : 1);
+    for (let i = Math.max(1, cells - 8); i <= cells; i++) {
+      const g = GUIDE * i, much = 1 - (cells - i) / 9, ax = guides[g + 4]!, az = guides[g + 5]!;
+      for (let k = 0; k < 9; k++) {
+        const at = 4 * (9 * i + k);
+        V[at]! += (ax * aside - az * along) * much;
+        V[at + 2]! += (az * aside + ax * along) * much;
+      }
+    }
   }
 
   // ---- The fruit and the pieces
@@ -519,6 +571,10 @@ export function createBody(): SnakeBody {
         shapeSnake(truth, letting.isOn ? [] : lumps, dt);
         const speed = letting.isOn ? 0 : head.speed;
         for (let i = 0; i <= cells; i++) guideTo(truth, i, speed);
+        if (!letting.isOn) {
+          shiverOn(truth, events, dt);
+          for (const event of events) if (event.kind === "grown") flick(event.big);
+        }
       }
       for (let i = smalls.length - 1; i >= 0; i--) {
         const small = smalls[i]!;
