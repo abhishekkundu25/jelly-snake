@@ -139,7 +139,7 @@ export class Outside {
       // Above 0 is the fruit in the dish.
       if (id >= 0) continue;
       let x = 0, y = 0, z = 0, count = 0;
-      for (let k = 0; k < position.length; k += 12) (x += position[k]!), (y += position[k + 1]!), (z += position[k + 2]!), count++;
+      for (let k = 3; k < position.length; k += 12) (x += position[k]!), (y += position[k + 1]!), (z += position[k + 2]!), count++;
       if (count === 0) continue;
       (x /= count), (y /= count), (z /= count);
       let one: Piece | undefined;

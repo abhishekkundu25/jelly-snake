@@ -21,13 +21,18 @@ const STANDS: f32 = 0.034;
 /// The edge of what one sees.
 const EDGE: f32 = 0.016;
 /// How steeply it starts there.
-const ROUND: f32 = 0.05;
+const ROUND: f32 = 0.06;
+/// How much higher it is drawn than it is deep, since a thin layer has no colour.
+const DRAWN: f32 = 1.7;
 /// What stays under the snake.
 const FILM: f32 = 0.004;
 const NO_ROOF: f32 = 9.0;
 /// Of small waves: how fast they are, and how long they last.
 const RIPPLE: f32 = 5.0;
 const RIPPLE_LASTS: f32 = 0.35;
+/// How fast the colours are stirred at first, and for how long.
+const STIRS: f32 = 2.6;
+const STIR_LASTS: f32 = 0.5;
 const NOBODY: u32 = u32::MAX;
 
 pub struct Pool {
@@ -58,6 +63,9 @@ pub struct Pool {
     seed: u32,
     /// Seconds until it has come to rest.
     pub moves: f32,
+    /// How much what came down last still stirs the colours, 0 to 1, and where the eddies are.
+    stirs: f32,
+    eddies: [f32; 2],
 }
 
 static mut POOL: Pool = unsafe { core::mem::zeroed() };
@@ -99,7 +107,7 @@ impl Pool {
         }
         self.roofs = 0;
         self.moves = 0.0;
-        self.seed = 7;
+        self.stirs = 0.0;
     }
 
     pub fn is_dry(&self) -> bool {
@@ -163,6 +171,10 @@ impl Pool {
             }
         }
         self.moves = 1.0;
+        if self.stirs < 0.02 {
+            self.eddies = [40.0 * self.random(), 40.0 * self.random()];
+        }
+        self.stirs = (self.stirs + 0.03).min(1.0);
     }
 
     pub fn depth_at(&self, x: f32, z: f32) -> f32 {
@@ -288,7 +300,47 @@ impl Pool {
             self.moves = self.moves.max(0.3);
         }
         self.wave(dt);
+        if self.stirs > 0.02 {
+            self.stir(dt);
+            self.stirs *= 1.0 - dt / STIR_LASTS;
+        }
         self.look();
+    }
+
+    /// Eddies carry the colours around, so that they reach into each other.
+    fn stir(&mut self, dt: f32) {
+        use crate::inner::sin;
+        let me = addr_of_mut!(*self);
+        let [a, b] = self.eddies;
+        let much = STIRS * self.stirs * dt / CELL;
+        unsafe {
+            (*me).cells(|c| (*me).was[c] = (*me).share[c]);
+            (*me).cells(|c| {
+                if (*me).depth[c] == 0.0 || c < 3 * WIDE || c > ALL - 3 * WIDE {
+                    return;
+                }
+                let (x, z) = (middle(c % WIDE), middle(c / WIDE));
+                // The slopes of a sum of waves, turned: nothing is squeezed together by that.
+                let (p, q) = (3.1 * x + 1.3 * sin(1.1 * z + b) + a, 2.7 * z + 1.3 * sin(1.3 * x + a) + b);
+                let (r, t) = (6.7 * x + 2.3 * z + b, 6.1 * z - 2.9 * x + a);
+                let (u, v) = (sin(p) * sin(q + 1.57) + 0.5 * sin(t), -sin(p + 1.57) * sin(q) + 0.5 * sin(r));
+                let (dx, dz) = ((-u * much).clamp(-1.9, 1.9), (-v * much).clamp(-1.9, 1.9));
+                let (i, j) = ((dx + 2.0) as usize, (dz + 2.0) as usize);
+                let (fx, fz) = (dx + 2.0 - i as f32, dz + 2.0 - j as f32);
+                let from = c + i + WIDE * j - 2 - 2 * WIDE;
+                let mut sum = NONE;
+                let mut all = 0.0;
+                for (n, m) in [(from, (1.0 - fx) * (1.0 - fz)), (from + 1, fx * (1.0 - fz)), (from + WIDE, (1.0 - fx) * fz), (from + WIDE + 1, fx * fz)] {
+                    if (*me).depth[n] > 0.0 {
+                        sum = [sum[0] + (*me).was[n][0] * m, sum[1] + (*me).was[n][1] * m];
+                        all += m;
+                    }
+                }
+                if all > 0.01 {
+                    (*me).share[c] = [sum[0] * (1.0 / all), sum[1] * (1.0 / all)];
+                }
+            });
+        }
     }
 
     /// One step from cell to cell. Returns whether anything went anywhere.
@@ -415,7 +467,7 @@ impl Pool {
                 }
                 let over = sum * (1.0 / 16.0) - EDGE;
                 (*me).seen[c] = over;
-                (*me).high[c] = if over > 0.0 { sqrt(over * (over + ROUND)) + (*me).ripple[c] * (over * 40.0).min(1.0) } else { 0.0 };
+                (*me).high[c] = if over > 0.0 { DRAWN * sqrt(over * (over + ROUND)) + (*me).ripple[c] * (over * 40.0).min(1.0) } else { 0.0 };
             });
             let colour = |c: usize| {
                 let mut mix = NONE;
@@ -491,7 +543,7 @@ impl Pool {
                     a.x() + a.y() + a.z() + a.w()
                 };
                 let mean = whole(square);
-                let next = [share[0] + (square[0] - share[0] * mean) * (3.0 * dt), share[1] + (square[1] - share[1] * mean) * (3.0 * dt)];
+                let next = [share[0] + (square[0] - share[0] * mean) * (1.5 * dt), share[1] + (square[1] - share[1] * mean) * (1.5 * dt)];
                 let sum = 1.0 / whole(next).max(1e-6);
                 (*me).share[c] = [next[0] * sum, next[1] * sum];
             });

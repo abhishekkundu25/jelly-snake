@@ -1,7 +1,7 @@
 // Usage: node src/juice/look/film.mjs <name> [--length 30] [--frames 90] [--every 2] [--do "0:3 40:big1 60:fall"] [--size 1440x900] [--ratio 1] [--from 0] [--columns 4]
 // Plays the page headless, picture by picture, and writes a film and a sheet of it to .builds/juice/<name>.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "vite";
 import { chromium } from "../../../scripts/silent.mjs";
 
@@ -12,7 +12,16 @@ const acts = option("--do", "0:3").split(" ").filter(Boolean).map((one) => one.s
 const out = `.builds/juice/${name}`;
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-const server = await createServer({ server: { port: 5214, strictPort: true, hmr: false, watch: null }, logLevel: "error" });
+// To try something in a shader before asking for it: --try patch.mjs, which exports [path end, old, new] lists.
+const patches = args.includes("--try") ? (await import(`${process.cwd()}/${option("--try")}`)).default : [];
+const patched = { name: "patched", enforce: "pre", async load(id) {
+  const mine = patches.filter(([end]) => id.split("?")[0].endsWith(end));
+  if (mine.length === 0) return;
+  let text = readFileSync(id.split("?")[0], "utf8");
+  for (const [end, old, now] of mine) text.includes(old) ? (text = text.replace(old, now)) : console.log(`not found in ${end}: ${old}`);
+  return `export default ${JSON.stringify(text)}`;
+} };
+const server = await createServer({ plugins: [patched], server: { port: 5214, strictPort: true, hmr: false, watch: null }, logLevel: "error" });
 await server.listen();
 const browser = await chromium.launch();
 try {
