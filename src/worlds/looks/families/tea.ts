@@ -4,7 +4,7 @@ import type { FruitRecipe, Look, Mark } from "../../world";
 import { juice, type Rgb } from "../colour";
 import { dice, type Dice } from "../dice";
 import { mended, type Tone } from "../mend";
-import { areRipe, isRipe } from "../ripe";
+import { isRipe } from "../ripe";
 import { inksOf, moodOf } from "../seen";
 import { FRUITS } from "./tea-fruits";
 
@@ -74,11 +74,9 @@ export function tea(seed: number): Look {
   const tray = seed === 0 ? TRAYS[0]! : chance.pick(TRAYS), wanted = tray.map(([[name, L, C, hue]]): Tone => [name, L + chance.sway(0.02), C, hue + chance.sway(7)]);
   const fruits = fruitsOf(chance, tray, wanted, seed === 0), stuff = { deep: 1.5, murk: 0.6, cloud: chance.between(0.6, 0.8), glow: 0 };
   const milk: Mark = { kind: "clouds", size: chance.between(0.45, 0.8), strength: 1.5, form: 1, speed: 1.2, ink: [1.5, 1.4, 1.25] }, petals: Mark = { kind: "flakes", size: seed === 0 ? 1.0 : chance.between(0.85, 1.2), strength: 0.95, form: 0.5, shine: 0, speed: 0.9, ink: rare ? [1.65, 1.65, 1.70] : seed === 0 ? [1.60, 1.08, 1.16] : chance.pick<Rgb>([[1.60, 1.08, 1.16], [1.62, 1.50, 1.44], [1.65, 1.35, 0.85], [1.55, 0.88, 0.98]]) };
-  const colours = mended(wanted, { moods, fruits, jelly: stuff, ground: { lights: LIGHTS } });
-  if (seed !== 0 && !areRipe(fruits, colours)) return tea(seed + 7919);
   return {
     title: start.title, rare, moods, ink: inksOf(moods, LIGHTS), fruits, kinds: FRUITS, dew: 0.45, marks: [seed !== 0 && !rare && chance.next() < 0.25 ? milk : petals], jelly: stuff,
-    colours,
+    colours: mended(wanted, { moods, fruits, jelly: stuff, ground: { lights: LIGHTS } }),
     ground: { material: tea_, grain: 1, gloss: 0, lights: LIGHTS, at: [chance.between(0, 30), seed === 0 ? 2.2 : chance.between(0, 30)], more: [start.of, start.before], inks: [start.second, start.shade] },
     lamp: { from: [(seed !== 0 && chance.next() < 0.35 ? 0.62 : -0.62) + chance.sway(0.08), 0.62, -0.60 + chance.sway(0.06)], window: [18, 17, 15.5], wall: [0.18, 0.155, 0.13], round: 0 },
   };

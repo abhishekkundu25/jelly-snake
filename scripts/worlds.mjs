@@ -41,7 +41,7 @@ export default async ({ page, width, shoot, sheet }) => {
       // The first of each kind that chance brings, in the juice it has there.
       for (let seed = 1; seed < 400; seed++) {
         const { fruits, colours, title } = lookOf(family, seed);
-        fruits.forEach((recipe, i) => i < 6 && !found.has(recipe.kind) && found.set(recipe.kind, { recipe, colour: colours[i] }));
+        fruits.forEach((recipe, i) => !found.has(recipe.kind) && found.set(recipe.kind, { recipe, colour: colours[i] }));
       }
       first = lookOf(family, 0);
       const all = [...found.values()], columns = Math.ceil(Math.sqrt(all.length * 1.7));

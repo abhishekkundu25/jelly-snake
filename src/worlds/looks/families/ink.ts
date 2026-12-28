@@ -5,7 +5,7 @@ import type { FruitRecipe, Look, Mark } from "../../world";
 import { juice, type Rgb } from "../colour";
 import { dice, type Dice } from "../dice";
 import { mended, type Tone } from "../mend";
-import { areRipe, isRipe } from "../ripe";
+import { isRipe } from "../ripe";
 import { inksOf, moodOf } from "../seen";
 import { FRUITS } from "./ink-fruits";
 
@@ -58,7 +58,6 @@ export function ink(seed: number): Look {
   const box = seed === 0 ? BOXES[0]! : chance.pick(BOXES), wanted = box.map(([[name, L, C, hue]], i): Tone => (i === 6 ? (rare ? GILT : INK) : [name, L + chance.sway(0.02), C, hue + chance.sway(7)]));
   const fruits = fruitsOf(chance, box, wanted, seed === 0), stuff = { deep: 1.5, murk: 0.55, cloud: chance.between(0.5, 0.65), glow: 0, shell: [2.4, 2.4, 2.2] as const };
   const colours = mended(wanted, { moods, fruits, jelly: stuff, ground: { lights: LIGHTS } }), silk: Mark = { kind: "clouds", size: seed === 0 ? 0.55 : chance.between(0.4, 0.9), strength: 1, form: 1, shine: 0, speed: 0.8, ink: [0.9, 0.9, 0.95] }, leaf: Mark = { kind: "flakes", size: 0.42, strength: 1, shine: 1, speed: 0.7, ink: [0.95, 0.55, 0.12] };
-  if (seed !== 0 && !areRipe(fruits, colours)) return ink(seed + 7919);
   return {
     dew: 0.2, title: rare ? "gold leaf on black" : DRAWINGS[drawing]!, rare, moods, ink: inksOf(moods, LIGHTS), fruits, kinds: FRUITS, marks: rare ? [leaf] : [silk], jelly: stuff,
     // Ink stays grey, whatever the others need.

@@ -4,7 +4,7 @@ import type { FruitRecipe, Look, Mark } from "../../world";
 import { juice, type Rgb } from "../colour";
 import { dice, type Dice } from "../dice";
 import { mended, type Tone } from "../mend";
-import { areRipe, isRipe } from "../ripe";
+import { isRipe } from "../ripe";
 import { inksOf, moodOf } from "../seen";
 import { FRUITS, RAINBOW } from "./treasure-fruits";
 
@@ -55,11 +55,9 @@ export function treasure(seed: number): Look {
   const casket = seed === 0 ? CASKETS[0]! : chance.pick(rare ? CASKETS.slice(1) : CASKETS), wanted = casket.map(([[name, L, C, hue]]): Tone => [name, L + chance.sway(0.02), C, hue + chance.sway(7)]);
   const fruits = fruitsOf(chance, casket, wanted, seed === 0), stuff = { deep: 2.0, murk: 0.35, cloud: chance.between(0.18, 0.26), glow: chance.between(0.09, 0.13) };
   const leaf: Mark = { kind: "flakes", size: seed === 0 ? 0.48 : chance.between(0.42, 0.66), strength: 1, shine: 1, speed: 0.7, ink: chance.next() < 0.75 || seed === 0 ? [0.78, 0.42, 0.075] : chance.pick<Rgb>([[0.80, 0.40, 0.20], [0.62, 0.63, 0.68]]) };
-  const colours = mended(wanted, { moods, fruits, jelly: stuff, ground: { lights } });
-  if (seed !== 0 && !areRipe(fruits, colours)) return treasure(seed + 7919);
   return {
     title: start.title, rare, moods, ink: inksOf(moods, lights), fruits, kinds: FRUITS, dew: 0.35, marks: [leaf], jelly: stuff,
-    colours,
+    colours: mended(wanted, { moods, fruits, jelly: stuff, ground: { lights } }),
     ground: { material: velvet, grain: chance.between(0.75, 1), gloss: 0, at: [chance.between(0, 30), chance.between(0, 30)], more: [start.how, 0], lights },
     lamp: { from: [-0.62 + chance.sway(0.10), 0.58, -0.62 + chance.sway(0.10)], window: [30, 21, 11], wall: [0.075, 0.050, 0.032], round: 1, other: [4.5, 2.6, 1.0] },
   };

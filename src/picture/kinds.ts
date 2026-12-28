@@ -260,18 +260,20 @@ const KINDS: Kinds = {
   /** Three together, with bloom on them. */
   blueberries: ({ own, leaf = LEAF, sugar = 0, random }) => {
     const jelly = new Shape(), bloom = mixed(own, [214, 224, 255], 0.42);
-    for (const [x, z, size, lean] of [[-0.50, 0.22, 0.66, 0.35], [0.54, 0.30, 0.60, -0.35], [0.05, -0.52, 0.62, 0]] as const) {
-      const turn = TURN * random();
+    // Three crowns that look at you are three eyes: one shows its own from the side, the others have turned theirs away.
+    for (const [x, z, size, crown] of [[-0.50, 0.22, 0.66, [-0.55, 0.66, 0.52]], [0.54, 0.30, 0.60, [0.55, -0.80, 0.20]], [0.05, -0.52, 0.62, [0.1, -0.85, -0.5]]] as const) {
+      const turn = TURN * random(), long = Math.hypot(...crown), [u, v, w] = crown.map((k) => k / long) as [number, number, number], flat = Math.hypot(u, w);
+      const seen = (a: number, b: number, c: number): { away: number; star: number } => {
+        const side = (a * w - c * u) / flat, up = b * flat - (v * (a * u + c * w)) / flat;
+        return { away: angleFromTop(a * u + b * v + c * w), star: 0.5 + 0.5 * Math.cos(5 * (Math.atan2(side, up) + turn)) };
+      };
       jelly.ball([x, size - 1, z], (a, b, c) => {
-        // The crown looks up and a little aside.
-        const p = Math.cos(lean) * a + Math.sin(lean) * b, q = -Math.sin(lean) * a + Math.cos(lean) * b, away = angleFromTop(q);
-        const out = 1 + 0.13 * hill(away - 0.36, 0.09) * (0.30 + 0.70 * Math.max(0, Math.cos(5 * (Math.atan2(c, p) + turn)))) - 0.15 * hill(away, 0.24);
+        const { away, star } = seen(a, b, c), out = 1 + 0.10 * hill(away - 0.30 - 0.12 * star, 0.09) * (0.15 + 0.85 * star) - 0.08 * hill(away, 0.24);
         return [size * a * out, 0.94 * size * b * out, size * c * out];
       }, {
-        rows: 48, round: 60, paint: (a, b, c) => {
-          const q = -Math.sin(lean) * a + Math.cos(lean) * b, away = angleFromTop(q), much = smooth(0.25, 0.9, 0.5 + 0.35 * Math.sin(3 * a + turn) * Math.sin(4 * c + 1) + 0.25 * b);
-          const shade = mixed(own, [0, 0, 0], 0.22);
-          return { dye: mixed(shade, mixed(own, bloom, much), smooth(0.16, 0.46, away)), milk: 0.28 * much * smooth(0.3, 0.6, away), sugar: sugar * smooth(0.45, 0.7, away) };
+        rows: 60, round: 84, paint: (a, b, c) => {
+          const { away, star } = seen(a, b, c), much = smooth(0.25, 0.9, 0.5 + 0.35 * Math.sin(3 * a + turn) * Math.sin(4 * c + 1) + 0.25 * b), inside = smooth(0.25 + 0.17 * star, 0.20 + 0.17 * star, away);
+          return { dye: mixed(mixed(own, bloom, much), mixed(own, [0, 0, 0], 0.26 - 0.20 * hill(away, 0.12)), inside), milk: 0.28 * much * (1 - inside), sugar: sugar * (1 - inside) };
         },
       });
     }
