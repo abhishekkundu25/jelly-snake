@@ -22,7 +22,7 @@ picture.draw(dt, truth, lumps, body, juice, events); // nothing is drawn until `
 The full jelly is waited for half a second. If it is not compiled by then, a simple one is sent too (`PLAIN`), and the full one takes over when nobody plays. That way has not been seen on Windows yet.
 
 ## What it costs
-Length 84, two lumps, 1440 x 900 double, M6 with other programs at work, least of 8 batches of 12 pictures. Milliseconds of the whole picture, and of script in it: best 3.8 / 0.1, middle 1.8 / 0.1. A real round of 22 s in the page: 1347 pictures, none late, script of all parts 0.8 in the middle, 2.2 at most. Ready 0.3 s after the page is opened.
+Length 84, two lumps, 1440 x 900 double, M6 with other programs at work, least of 8 batches of 12 pictures. Milliseconds of the whole picture, script included, which is 0.1: best step 3.8, middle 1.8. Later, while others drew on the same chip, 5.7 to 7.7 and 3.9 to 4.5. **The limit of 5 is not proven** until it is measured on a quiet machine. A real round of 22 s in the page: 1347 pictures, none late, script of all parts 0.8 in the middle, 2.2 at most. Ready 0.3 s after the page is opened.
 
 ## Look at it
 `node scripts/picture.mjs play.mjs --query "length=30&seed=4"` (port 5212) hands `window.look` to a script: `step`, `draw`, `pose(frames, fruit, rare, mood)` for a snake that lies still, `blind` for one that bites itself.
