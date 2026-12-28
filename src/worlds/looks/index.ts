@@ -8,7 +8,7 @@ import { staysRipe } from "./ripe";
 /** Makes a look from a seed. Each file in ./families exports one, under the name of the file and of its family. */
 type Family = (seed: number) => Look;
 /** Those that open late are files of their own, which are loaded when somebody may soon come to them. */
-const LATER = import.meta.glob<Record<string, Family>>(["./families/*.ts", "!./families/orchard.ts", "!./families/midnight.ts", "!./families/sweets.ts"]);
+const LATER = import.meta.glob<Record<string, Family>>(["./families/*.ts", "!./families/orchard.ts", "!./families/midnight.ts", "!./families/sweets.ts", "!./families/*-fruits.ts"]);
 const HERE: Partial<Record<FamilyId, Family>> = { orchard, midnight, sweets };
 const fileOf = (family: string): string => `./families/${family}.ts`;
 

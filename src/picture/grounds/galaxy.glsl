@@ -10,6 +10,20 @@ float billows(vec2 p, float slice) {
 vec2 holeAt() { return uMapMiddle + uMapHalf * vec2(uToLamp.x > 0.0 ? -0.52 : 0.52, -0.42); }
 const float HOLE = 1.9;
 
+/** Stars of one depth: how large its cells are, how fast it drifts, and how large they are. */
+vec3 stars(vec2 xz, float cells, vec2 drift, float size) {
+  vec2 p = xz * cells + drift, cell = floor(p);
+  float chance = hash12(cell + 47.0);
+  if (chance > 0.42) return vec3(0.0);
+  float other = fract(chance * 91.7), third = fract(chance * 37.3);
+  vec2 off = p - cell - 0.25 - 0.5 * vec2(other, fract(chance * 57.1));
+  float far = dot(off, off) / (size * size * (0.2 + third * third));
+  if (far > 14.0) return vec3(0.0);
+  // A bright point, and a breath of light around it.
+  float halo = 1.0 / (1.0 + 2.5 * far) - 0.0278;
+  return (0.85 + 0.15 * sin(uClock * (0.6 + other) + 40.0 * chance)) * (exp(-5.0 * far) + 0.30 * halo * mix(vec3(1.0, 0.72, 0.55), vec3(0.62, 0.80, 1.0), third));
+}
+
 vec4 groundMap(vec2 xz) {
   vec2 on = xz, toHole = xz - holeAt();
   float far = length(toHole);
@@ -35,6 +49,7 @@ vec4 groundMap(vec2 xz) {
   // Dust of stars too far to be told apart, thicker where the gas is.
   float dust = hash12(floor(on * 13.0));
   color += 1.5 * smoothstep(0.45, 0.10, length(fract(on * 13.0) - 0.5)) * step(0.988 - 0.020 * one, dust) * fract(dust * 977.0) * (0.35 + one);
+  color += 1.8 * stars(on, 1.15, vec2(0.0), 0.060);
   float shines = clamp(0.85 * core + (0.60 * one * two + 0.22 * one * one) * curls + 0.30 * folds, 0.0, 1.0) * (1.0 - 0.6 * lane);
   if (uGround.w > 0.5) {
     float dark = smoothstep(HOLE, HOLE * 0.94, far), rim = exp(-pow((far - 1.10 * HOLE) / (0.07 * HOLE), 2.0)), flat_ = length(toHole * vec2(1.0, 4.2) + vec2(0.0, 0.25 * toHole.x)), swirl = 0.72 + 0.6 * noiseAt(vec2(0.35 * atan(toHole.y * 4.2, toHole.x), 0.10 * flat_), 0.4);
@@ -44,19 +59,12 @@ vec4 groundMap(vec2 xz) {
   return vec4(clamp(color, 0.0, 2.0), shines);
 }
 
-/** Stars of one depth: how large its cells are, how many of them have one, and how fast it drifts. */
-vec3 stars(vec2 xz, float cells_, float much, float drift, float size) {
-  vec2 p = xz * cells_ + drift * uClock * vec2(0.8, 0.35), cell = floor(p), off = p - cell - 0.25 - 0.5 * vec2(hash12(cell + 2.0), hash12(cell + 13.0));
-  float chance = hash12(cell + 47.0), big = fract(chance * 91.7), far = length(off) / (size * (0.45 + big)), breath = 0.80 + 0.20 * sin(uClock * (0.6 + big) + 40.0 * chance);
-  vec3 tone = mix(vec3(1.0, 0.72, 0.55), vec3(0.62, 0.80, 1.0), fract(chance * 37.3));
-  return step(chance, much) * breath * (mix(tone, vec3(1.0), 0.6) * exp(-far * far * 5.0) + 0.16 * tone * exp(-1.5 * far)) * smoothstep(0.25, 0.12, length(off) * 0.55);
-}
-
 vec3 groundLight(vec3 light, vec2 xz, vec4 key, vec3 view) {
   vec2 on = xz + uGroundAt;
   float open = 1.0 - 0.85 * key.a;
   if (uGround.w > 0.5) open *= smoothstep(1.1 * HOLE, 1.7 * HOLE, length(xz - holeAt()));
   // The gas moves, ever so slowly.
   light *= 1.0 + 0.45 * uGround.x * (textureLod(uNoise, vec3(0.05 * on + 0.006 * uClock, 0.02 * uClock), 0.0).g - 0.5);
-  return light + uGround.x * open * (0.30 * stars(on, 1.15, 0.40, 0.012, 0.050) + 0.55 * stars(on + 5.0, 0.52, 0.40, 0.014, 0.050) + 0.95 * stars(on + 9.0, 0.21, 0.42, 0.012, 0.045));
+  vec2 drift = 0.013 * uClock * vec2(0.8, 0.35);
+  return light + uGround.x * open * (0.60 * stars(on + 5.0, 0.52, drift, 0.050) + stars(on + 9.0, 0.21, 0.6 * drift, 0.045));
 }
