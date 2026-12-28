@@ -2,6 +2,7 @@
 
 use crate::lane::V;
 use crate::{ORDER, X};
+use core::arch::wasm32::{i32x4_shuffle, v128_store32_lane, v128_store64_lane};
 
 /// Points of the finest ring.
 const AROUND: usize = 24;
@@ -33,8 +34,8 @@ struct Spot {
 
 static mut RING: [Ring; RINGS] = unsafe { core::mem::zeroed() };
 static mut TABLE: [[Spot; AROUND]; TABLES] = unsafe { core::mem::zeroed() };
-static mut POSITION: [f32; 3 * POINTS + 1] = [0.0; 3 * POINTS + 1];
-static mut NORMAL: [f32; 3 * POINTS + 1] = [0.0; 3 * POINTS + 1];
+static mut POSITION: [f32; 3 * POINTS] = [0.0; 3 * POINTS];
+static mut NORMAL: [f32; 3 * POINTS] = [0.0; 3 * POINTS];
 
 pub fn address(of: u32) -> usize {
     unsafe {
@@ -50,7 +51,6 @@ pub fn address(of: u32) -> usize {
 
 #[inline(always)]
 fn cross(a: V, b: V) -> V {
-    use core::arch::wasm32::i32x4_shuffle;
     let turn = |v: V| V(i32x4_shuffle::<1, 2, 0, 3>(v.0, v.0));
     turn(a * turn(b) - turn(a) * b)
 }
@@ -84,7 +84,9 @@ pub extern "C" fn skin(ring: u32, count: u32, slice: u32, point: u32) {
                 let n = cross(fz, fy) * ns + cross(fy, fs) * nz + cross(fs, fz) * ny;
                 let n = n * (V::splat(1.0) / V::splat(n.dot(n).max(1e-18)).sqrt());
                 for (to, v) in [(&mut POSITION, p), (&mut NORMAL, n)] {
-                    to.as_mut_ptr().add(at).cast::<V>().write_unaligned(v);
+                    let to = to.as_mut_ptr().add(at);
+                    v128_store64_lane::<0>(v.0, to.cast());
+                    v128_store32_lane::<2>(v.0, to.add(2).cast());
                 }
                 at += 3;
             }

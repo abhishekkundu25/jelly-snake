@@ -32,3 +32,28 @@ test("never explodes, whatever the way does", { timeout: 60_000 }, () => {
   }
   expect(worst).toBeLessThan(0.02);
 });
+
+test("the pieces at the end are whole and stay in the dish", () => {
+  for (const seed of [3, 8, 15]) {
+    const rules = createRules({ seed, length: 40 }), body = createBody();
+    rules.restart(seed, true);
+    const { halfWidth, halfDepth } = rules.truth.dish;
+    let seen = 0, wide = 0, out = -Infinity;
+    // Straight into the rim.
+    for (let i = 0; i < 400; i++) {
+      const events = rules.step(1 / 60, null);
+      body.step(1 / 60, rules.truth, rules.lumps, events);
+      for (const { id, position } of body.pieces) {
+        if (id > 0) continue;
+        seen++;
+        for (let k = 0; k < position.length; k++) {
+          wide = Math.max(wide, Math.abs(position[k]! - position[(k + 90) % position.length]!));
+          if (k % 3 !== 1) out = Math.max(out, Math.abs(position[k]!) - (k % 3 ? halfDepth : halfWidth));
+        }
+      }
+    }
+    expect(wide).toBeLessThan(4);
+    expect(out).toBeLessThan(0.2);
+    expect(seen).toBeGreaterThan(100);
+  }
+});
