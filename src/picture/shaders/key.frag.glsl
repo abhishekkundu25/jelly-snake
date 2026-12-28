@@ -1,4 +1,4 @@
-// What reaches the table: open light, light dyed by the jelly it went through, and light the jelly has gathered.
+// What reaches the ground: open light, light dyed by the jelly it went through, and light the jelly has gathered.
 in vec2 vUv;
 out vec4 outColor;
 uniform sampler2D uDepth;

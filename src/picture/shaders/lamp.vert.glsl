@@ -1,4 +1,4 @@
-// Jelly as the lamp sees it. A place is found by going along the light down to the table.
+// Jelly as the lamp sees it. A place is found by going along the light down to the ground.
 in vec3 position;
 in vec3 normal;
 #ifdef SNAKE
@@ -10,6 +10,7 @@ in vec4 colour;
 #endif
 uniform vec3 uToLamp;
 uniform vec2 uMapHalf;
+uniform vec2 uMapMiddle;
 out vec3 vNormal;
 out vec3 vAbsorb;
 out float vHeight;
@@ -24,5 +25,5 @@ void main() {
   vAbsorb = absorbOf(colour.rgb);
 #endif
   vec2 ground = position.xz - uToLamp.xz / uToLamp.y * vHeight;
-  gl_Position = vec4(ground / uMapHalf, 1.0 - vHeight, 1.0);
+  gl_Position = vec4((ground - uMapMiddle) / uMapHalf, 1.0 - vHeight, 1.0);
 }

@@ -1,65 +1,54 @@
 import * as THREE from "three";
-import type { Dish } from "../contract";
-import { RIM_HEIGHT, RIM_WIDTH } from "./dish";
+import type { Dish, Free } from "../contract";
 
-const FOV = 20;
-/** How steeply one looks down, for a wide picture and for an upright one. */
-const SLANT = { wide: 71, upright: 72 };
-/** What stays free around the dish, as a part of half the picture. */
-const FREE = { side: 0.992, top: 0.985, bottom: 0.985 };
-/** The hand points at the middle of the snake, not at the floor below it. */
-const HAND = 0.4;
+/** How high the eye is above the ground, and how far in front of what it looks at for each width of that. */
+const HIGH = 60, FRONT = 0.36;
+/**
+ * The height at which the edge of the picture is just the edge of the field: that of the middle of the snake, where it
+ * presses against the wall. The hand points at places of this height too.
+ */
+const PANE = 0.47;
+/** The pane of glass is so much farther out than the wall, since the round side of the snake is seen a little from the side. */
+const SPARE = 0.05;
 
-/** An eye that stands still and has all of the dish in sight. */
+/** From where one looks at everything, for whoever wants to look back. */
+export const VIEWER = new THREE.Vector3(0, 1, FRONT).normalize();
+
+/**
+ * An eye above and a little in front, whose picture is shifted and not tilted. So a rectangle on the ground is one on the
+ * screen, and jelly is still seen slightly from the front.
+ */
 export class Eye {
   readonly place = new THREE.Vector3();
   readonly viewProjection = new THREE.Matrix4();
-  private readonly camera = new THREE.PerspectiveCamera(FOV, 1, 1, 200);
-  private readonly target = new THREE.Vector3();
-  private readonly back = new THREE.Vector3();
-  private readonly still = new THREE.Matrix4();
-  private distance = 40;
-  private readonly spot = new THREE.Vector3();
+  /** Half of what one sees of the ground, and where its middle is. */
+  readonly half = new THREE.Vector2(1, 1);
+  readonly middle = new THREE.Vector2();
+  private readonly projection = new THREE.Matrix4();
+  private readonly view = new THREE.Matrix4();
 
-  fit({ halfWidth, halfDepth }: Dish, aspect: number): void {
-    const slant = THREE.MathUtils.degToRad(aspect > 1 ? SLANT.wide : SLANT.upright);
-    this.back.set(0, Math.sin(slant), Math.cos(slant));
-    this.camera.aspect = aspect;
-    this.camera.updateProjectionMatrix();
-    this.target.set(0, 0, 0);
-    const x = halfWidth + RIM_WIDTH, z = halfDepth + RIM_WIDTH;
-    for (let i = 0; i < 24; i++) {
-      this.look(this.back.x, 0, 0);
-      let side = 0, top = -9, bottom = 9;
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [0, RIM_HEIGHT]) {
-        const p = this.spot.set(sx * x, y, sz * z).applyMatrix4(this.viewProjection);
-        side = Math.max(side, Math.abs(p.x)), top = Math.max(top, p.y), bottom = Math.min(bottom, p.y);
-      }
-      const middle = (FREE.top - FREE.bottom) / 2, high = (FREE.top + FREE.bottom) / 2;
-      this.distance *= 1 + 0.8 * (Math.max(side / FREE.side, (top - bottom) / 2 / high) - 1);
-      this.target.z -= (((top + bottom) / 2 - middle) * this.distance * Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * 0.8) / Math.sin(slant);
-    }
-    this.look(0, 0, 0);
-    this.still.copy(this.viewProjection).invert();
+  /** All of the field is in the picture, as large as it can be there. `width` and `height` are those of the page, and `free` the part of it for the field. */
+  fit({ halfWidth, halfDepth }: Dish, width: number, height: number, free: Free): void {
+    /** Widths for each point of the page. */
+    const point = Math.max((2 * (halfWidth + SPARE)) / free.width, (2 * (halfDepth + SPARE)) / free.height);
+    this.half.set((width * point) / 2, (height * point) / 2);
+    this.middle.set((width / 2 - free.left - free.width / 2) * point, (height / 2 - free.top - free.height / 2) * point);
+    this.look(0, 0);
   }
 
-  /** Looks at the dish, moved aside by so many widths and nearer by so large a part. */
-  look(aside: number, up: number, nearer: number): void {
-    const { camera } = this;
-    camera.position.copy(this.back).multiplyScalar(this.distance * (1 - nearer)).add(this.target);
-    camera.position.x += aside;
-    camera.position.y += up;
-    camera.up.set(0, 0, -1);
-    camera.lookAt(this.target.x + 0.4 * aside, this.target.y, this.target.z);
-    camera.updateMatrixWorld();
-    this.place.copy(camera.position);
-    this.viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  /** Looks at the field, with the picture shaken by so many widths. */
+  look(aside: number, along: number): void {
+    const { half, middle, place } = this, near = 20, far = 80, size = near / (HIGH - PANE);
+    place.set(middle.x, HIGH, middle.y + FRONT * HIGH);
+    const back = place.z - middle.y;
+    this.projection.makePerspective((aside - half.x) * size, (aside + half.x) * size, (back + along + half.y) * size, (back + along - half.y) * size, near, far);
+    // x goes right, and z comes down the screen.
+    this.view.set(1, 0, 0, -place.x, 0, 0, -1, place.z, 0, 1, 0, -place.y, 0, 0, 0, 1);
+    this.viewProjection.multiplyMatrices(this.projection, this.view);
   }
 
-  /** Where the hand is on the table, from a place in the picture that goes from -1 to 1. */
+  /** Where the hand is in the field, from a place in the picture that goes from -1 to 1, to the right and up. */
   toTable(x: number, y: number): { x: number; z: number } {
-    const from = this.spot.set(x, y, -1).applyMatrix4(this.still), ax = from.x, ay = from.y, az = from.z;
-    const to = from.set(x, y, 0.5).applyMatrix4(this.still), t = (HAND - ay) / (to.y - ay);
-    return { x: ax + (to.x - ax) * t, z: az + (to.z - az) * t };
+    return { x: this.middle.x + x * this.half.x, z: this.middle.y - y * this.half.y };
   }
 }

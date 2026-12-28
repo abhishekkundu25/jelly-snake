@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { SnakeBody, Truth } from "../contract";
+import { VIEWER } from "./camera";
 
 const RADIUS = 0.27;
 /** How far they are sunk into the head, and how near they stand to each other, as parts of where the body has them. */
@@ -8,8 +9,6 @@ const SUNK = 0.50, BACK = 0.10, NEAR = 0.74;
 const BLINK = { least: 2.4, most: 6.5, long: 0.16 };
 /** How far an eye turns away from whoever plays, so that both are always seen. */
 const TURN = 0.62;
-/** From where one looks at them. */
-const VIEWER = new THREE.Vector3(0, 0.95, 0.33);
 
 /** What the two eyes do: they look where the snake wants to go, blink seldom, and get wide when it is pressed. */
 export class Face {

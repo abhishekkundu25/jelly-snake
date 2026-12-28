@@ -1,7 +1,8 @@
-// Juice on the dish lies flat while one plays, so that nobody takes it for a snake. What still flies is as round as it is.
+// Juice on the ground settles to a film while one plays, so that nobody takes it for a snake. What still flies is as round as
+// it is.
 #if !defined(SNAKE) && !defined(PIECE)
-uniform float uLoose; // 1 once the snake has let go, when the juice may be as thick as it is
-float lying(float y) { return y * mix(mix(0.40, 1.0, smoothstep(0.25, 1.0, y)), 1.0, uLoose); }
+uniform float uWet; // 1 while the juice is fresh and once the snake has let go, 0 when it has settled
+float lying(float y) { return y * mix(mix(0.45, 1.0, smoothstep(0.25, 1.0, y)), 1.0, uWet); }
 #else
 float lying(float y) { return y; }
 #endif

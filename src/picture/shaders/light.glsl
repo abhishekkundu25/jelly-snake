@@ -1,4 +1,4 @@
-// What shines on things: the room, the lamp, and the light that comes back from the floor of the dish.
+// What shines on things: the room, the lamp, and the light that comes back from the ground.
 uniform samplerCube uRoom;
 uniform vec3 uToLamp;
 uniform vec3 uLampColor; // of the light, as strong as it is now
@@ -7,11 +7,13 @@ uniform vec3 uFloor; // how much of each colour the floor throws back
 uniform vec3 uCaught; // and how much of the light that jelly has coloured
 uniform sampler2D uKeyMap; // how much of the lamp reaches a place on the floor, and in which colour. Alpha: whether there is jelly in its way
 uniform sampler2D uGlowMap; // the colour of the light around a place, from all the jelly there
-uniform vec2 uMapHalf; // half of what the maps show, around the middle of the dish
+uniform vec2 uMapHalf; // half of what the maps show
+uniform vec2 uMapMiddle; // and the middle of it
+uniform sampler3D uNoise;
 
 vec3 roomAt(vec3 dir, float lod) { return textureLod(uRoom, dir, lod).rgb * uRoomColor; }
 
-vec2 mapUv(vec2 xz) { return xz / (2.0 * uMapHalf) + 0.5; }
+vec2 mapUv(vec2 xz) { return (xz - uMapMiddle) / (2.0 * uMapHalf) + 0.5; }
 float insideMap(vec2 uv) {
   vec2 edge = smoothstep(0.5, 0.47, abs(uv - 0.5));
   return edge.x * edge.y;
@@ -25,20 +27,18 @@ vec3 glowAt(vec2 xz) {
   return textureLod(uGlowMap, uv, 0.0).rgb * insideMap(uv);
 }
 
-// The lamp makes a pool of light in the middle of the dish.
+// The light of a window falls over the ground from the upper left: a little less of it the farther away, and broad soft bands
+// that have no edge anywhere.
 float poolAt(vec2 xz) {
-  vec2 p = xz / uMapHalf;
-  return 0.35 + 0.65 * exp(-1.1 * dot(p, p));
+  vec2 p = (xz - uMapMiddle) / uMapHalf;
+  float away = dot(p, vec2(0.45, 0.55)), band = textureLod(uNoise, vec3(0.020 * (xz.x + 0.7 * xz.y), 0.005 * (xz.x - xz.y), 0.35), 0.0).r;
+  return 0.86 - 0.24 * away + 0.34 * (band - 0.5);
 }
 
-// Light that comes back from a floor on which the lamp falls as `slope` says.
-vec3 lit(vec2 xz, vec4 key, float slope) {
+// Light that comes back from the ground where so much of the lamp's gets to.
+vec3 lit(vec2 xz, vec4 key) {
   vec3 dyed = key.rgb - min(key.r, min(key.g, key.b));
-  return uLampColor * poolAt(xz) * slope * (uFloor * key.rgb + (uCaught - uFloor) * dyed) + uFloor * 0.40 * uRoomColor * (1.0 - 0.5 * key.a) + uCaught * 0.05 * glowAt(xz);
+  return uLampColor * poolAt(xz) * (uFloor * key.rgb + (uCaught - uFloor) * dyed) + uFloor * 0.40 * uRoomColor * (1.0 - 0.5 * key.a) + uCaught * 0.05 * glowAt(xz);
 }
 
-// Light that comes back from the floor.
-vec3 floorAt(vec2 xz, float lod) {
-  vec4 key = keyAt(xz, lod);
-  return lit(xz, key, 1.0);
-}
+vec3 floorAt(vec2 xz, float lod) { return lit(xz, keyAt(xz, lod)); }

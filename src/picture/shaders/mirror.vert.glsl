@@ -1,4 +1,4 @@
-// The jelly as the glaze of the dish mirrors it: upside down, and fainter the higher it is.
+// The jelly as the glaze of the ground mirrors it: upside down, and fainter the higher it is.
 in vec3 position;
 in vec3 normal;
 #ifdef SNAKE

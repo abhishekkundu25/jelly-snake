@@ -1,4 +1,4 @@
-// The last pass: lets bright things shine beyond themselves and draws the dark in from the sides.
+// The last pass: lets bright things shine beyond themselves.
 in vec2 vUv;
 out vec4 outColor;
 uniform sampler2D uSource;
@@ -9,7 +9,6 @@ void main() {
   vec3 c = textureLod(uSource, vUv, 0.0).rgb, shine = textureLod(uBloom, vUv, 0.0).rgb;
   c = sqrt(c * c + shine * 0.03);
   vec2 q = (vUv * 2.0 - 1.0) * uAspect;
-  c *= 1.0 - 0.22 * smoothstep(0.8, 1.8, length(q));
   c += uFlood * (0.35 + 0.65 * smoothstep(0.2, 1.4, length(q))) * (1.0 - c);
   outColor = vec4(c + grain(gl_FragCoord.xy), 1.0);
 }

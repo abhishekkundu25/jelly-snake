@@ -7,7 +7,7 @@ import { COLOURS, createPicture } from "..";
 
 const query = new URLSearchParams(location.search), number = (name: string, usual: number): number => Number(query.get(name) ?? usual);
 const picture = createPicture(document.getElementById("scene") as HTMLCanvasElement);
-const rules = createRules({ seed: number("seed", 3), upright: innerHeight > innerWidth, best: number("best", 0), length: number("length", 30) });
+const rules = createRules({ seed: number("seed", 3), aspect: innerWidth / innerHeight, best: number("best", 0), length: number("length", 30) });
 const juice = createJuice(COLOURS.map(({ dye: [r, g, b] }) => [r / 255, g / 255, b / 255] as const));
 const body = createBody();
 
@@ -34,14 +34,9 @@ function steer({ head, way, count, length, spacing, fruit, dish }: Truth): Wish 
   return { x: Math.cos(head.heading + aim), z: Math.sin(head.heading + aim) };
 }
 
-function bite({ head, way, length, spacing }: Truth): Wish {
-  const at = 2 * Math.floor((0.55 * length) / spacing), x = way[at]! - head.x, z = way[at + 1]! - head.z, far = Math.hypot(x, z) || 1;
-  return { x: x / far, z: z / far };
-}
-
 let events: GameEvent[] = [];
 function step(dt: number, told: readonly GameEvent[] = []): GameEvent[] {
-  events = [...rules.step(dt, window.look.blind ? bite(rules.truth) : steer(rules.truth)), ...told];
+  events = [...rules.step(dt, (window.look.hand ?? steer)(rules.truth)), ...told];
   const truth = window.look.truth ?? rules.truth;
   body.step(dt, truth, rules.lumps, events);
   juice.step(dt, truth, rules.lumps, body, events);
@@ -80,9 +75,9 @@ function pose(frames: number, colour = 1, rare = false, mood = 0): void {
 }
 
 declare global {
-  interface Window { look: { juice: typeof juice; step: typeof step; pose: typeof pose; draw: typeof draw; picture: typeof picture; rules: typeof rules; body: typeof body; truth: Truth | null; /** Swims into itself. */ blind: boolean } }
+  interface Window { look: { juice: typeof juice; step: typeof step; pose: typeof pose; draw: typeof draw; picture: typeof picture; rules: typeof rules; body: typeof body; truth: Truth | null; /** Steers in the place of the one that finds fruit. */ hand: ((truth: Truth) => Wish) | null } }
 }
-window.look = { juice, step, pose, draw, picture, rules, body, truth: null, blind: false };
+window.look = { juice, step, pose, draw, picture, rules, body, truth: null, hand: null };
 picture.resize(innerWidth, innerHeight, devicePixelRatio);
 rules.restart(number("seed", 3), true);
 // Nothing moves until there is something to see.

@@ -5,7 +5,7 @@ import { COLOURS, FRUITS } from "./colours";
 type Point = readonly [number, number, number];
 type Piece = SnakeBody["pieces"][number];
 
-/** A fruit as large as a ball of radius 1 that stands on the table: its jelly, and what grows on it. */
+/** A fruit as large as a ball of radius 1 that stands on the ground: its jelly, and what grows on it. */
 interface Model { /** The dye of each point, where it is not the same all over. */ readonly dye: Uint8Array | null; readonly position: Float32Array; readonly normal: Float32Array; readonly index: Uint32Array; readonly green: THREE.BufferGeometry }
 
 class Shape {
@@ -90,7 +90,7 @@ const LARGER = 1.22;
 function model(jelly: Shape, plant: Shape, dyeAt?: (x: number, y: number, z: number) => readonly [number, number, number]): Model {
   const dye = dyeAt ? new Uint8Array(jelly.position.length) : null;
   if (dye) for (let i = 0; i < dye.length; i += 3) dye.set(dyeAt!(jelly.position[i]!, jelly.position[i + 1]!, jelly.position[i + 2]!), i);
-  // They stand on the table, however large.
+  // They stand on the ground, however large.
   for (const { position } of [jelly, plant]) for (let i = 0; i < position.length; i++) position[i] = LARGER * position[i]! + (i % 3 === 1 ? LARGER - 1 : 0);
   const { position, index } = jelly, normal = new Float32Array(position.length), geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
@@ -180,7 +180,7 @@ export class Fruits {
       }
       long = Math.sqrt(long) || 1;
       for (let k = 0; k < 3; k++) to.normal[i + k]! /= long;
-      // Nothing goes through the table.
+      // Nothing goes through the ground.
       if (to.position[i + 1]! < 0.004) to.position[i + 1] = 0.004;
     }
     return { id, colour, dye: own.dye, ...to };

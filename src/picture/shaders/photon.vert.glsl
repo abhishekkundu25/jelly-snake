@@ -1,8 +1,9 @@
-// Light that the jelly gathers. Each point is a small part of the lamp's light, bent where it enters and landing on the table.
+// Light that the jelly gathers. Each point is a small part of the lamp's light, bent where it enters and landing on the ground.
 uniform sampler2D uNear;
 uniform sampler2D uDepth;
 uniform vec3 uToLamp;
 uniform vec2 uMapHalf;
+uniform vec2 uMapMiddle;
 uniform ivec2 uGrid;
 uniform vec2 uMapSize;
 out vec3 vEnergy;
@@ -20,7 +21,7 @@ void main() {
   vec3 n = normalize(near.xyz), inside = refract(-uToLamp, n, 1.0 / 1.46);
   float facing = dot(n, uToLamp);
   if (facing < 0.03) return;
-  vec3 entry = vec3((uv - 0.5) * 2.0 * uMapHalf, 0.0).xzy;
+  vec3 entry = vec3(uMapMiddle + (uv - 0.5) * 2.0 * uMapHalf, 0.0).xzy;
   entry += vec3(uToLamp.x / uToLamp.y, 1.0, uToLamp.z / uToLamp.y) * near.w;
   vec3 leave = entry + inside * min(path, entry.y / max(-inside.y, 0.15));
   // The far side bends it once more, about as much as the near one did.
@@ -29,7 +30,7 @@ void main() {
   vec2 landing = leave.xz + out2.xz * flight;
   vec2 texel = 2.0 * uMapHalf / uMapSize;
   float texels = clamp((0.03 + 0.06 * flight) / texel.x, 1.3 * uMapSize.x / float(uGrid.x), 16.0);
-  gl_Position = vec4(landing / uMapHalf, 0.0, 1.0);
+  gl_Position = vec4((landing - uMapMiddle) / uMapHalf, 0.0, 1.0);
   gl_PointSize = 2.0 * texels;
   vec2 cells = uMapSize / vec2(uGrid);
   vec3 passed = exp(-1.05 * max(depth.rgb, 0.0));
