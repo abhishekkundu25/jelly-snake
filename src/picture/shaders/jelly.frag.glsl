@@ -209,12 +209,15 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
 
   // At the edge light goes astray: darker, but in the colour, which keeps one coil apart from the next.
   float turn = 1.0 - max(-dot(view, normal), 0.0), edge = smoothstep(0.55, 1.0, turn);
-  return light * exp(-(0.30 * mean * step(0.001, thick) + 1.2 * skin + 0.30) * edge);
+  return light * exp(-(0.45 * mean * step(0.001, thick) + 1.6 * skin + 0.75) * edge);
 }
 #else
 in vec4 vDye;
 uniform sampler2D uBack; // the way the far side looks, and how far it is from the eye
 uniform vec2 uScreen;
+#ifndef PIECE
+uniform float uLoose; // 1 once the snake has let go. While one plays, juice on the dish is only a pale stain.
+#endif
 
 vec3 jelly(vec3 view, vec3 normal, float pixel) {
   vec4 back = textureLod(uBack, gl_FragCoord.xy / uScreen, 0.0);
@@ -224,7 +227,7 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
 #ifndef PIECE
   // A pool is thinner than what is known of its far side, but that is the table. And thin juice has as much colour as thick.
   if (vWorld.y < 0.2) reach = max(vWorld.y, 0.0) / max(-inward.y, 0.3), farNormal = vec3(0.0, -1.0, 0.0);
-  float shown = 0.85 * (1.0 - exp(-9.0 * reach));
+  float stain = (1.0 - uLoose) * smoothstep(0.55, 0.20, vWorld.y), shown = mix(0.85, 0.17, stain) * (1.0 - exp(-9.0 * reach));
 #else
   float shown = reach;
 #endif
@@ -244,7 +247,11 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   float gathers = pow(max(-dot(farNormal, uToLamp), 0.0), 2.5) * (1.0 - exp(-5.0 * reach));
   vec3 light = beyond * left + caught + 0.55 * lampNow * gathers * exp(-takes * (0.35 + 0.55 * shown));
   float turn = 1.0 - max(-dot(view, normal), 0.0);
-  return light * exp(-(0.45 * takes + 0.4) * smoothstep(0.55, 1.0, turn) * (1.0 - exp(-6.0 * reach)));
+  float edge = smoothstep(0.55, 1.0, turn) * (1.0 - exp(-6.0 * reach));
+#ifndef PIECE
+  edge *= 1.0 - stain;
+#endif
+  return light * exp(-(0.45 * takes + 0.4) * edge);
 }
 #endif
 
@@ -262,11 +269,15 @@ void main() {
   vec3 uneven = texture(uNoise, vRest * vec3(0.10, 0.16, 0.16)).rgb - 0.5;
   skinNormal = normalize(normal + vec3(0.55, 0.10, 0.55) * uneven);
   if (dot(skinNormal, view) > -0.05) skinNormal = normal;
-  wet = 0.12 + 1.1 * smoothstep(0.32, 0.66, texture(uNoise, vec3(vRest.x * 0.055, 0.4 + 0.12 * vRest.y, 0.6)).a);
+  wet = 1.15 * smoothstep(0.47, 0.66, texture(uNoise, vec3(vRest.x * 0.115, 0.4 + 0.22 * vRest.y, 0.6 + 0.22 * vRest.z)).a);
+#elif !defined(PIECE)
+  float stain = (1.0 - uLoose) * smoothstep(0.55, 0.20, vWorld.y);
+  skinNormal = normalize(mix(normal, vec3(0.0, 1.0, 0.0), 0.7 * stain));
+  wet = 1.0 - 0.85 * stain;
 #endif
   vec3 off = reflect(view, skinNormal);
   float share = fresnel(max(-dot(view, skinNormal), 0.0), IOR);
   // A jelly beside it is mirrored as well, or its skin would shine where two of them touch.
   vec3 mirrored = off.y < 0.0 ? floorAt(vWorld.xz + off.xz * 0.5, 2.0) : wet * roomAt(off, 2.2);
-  outColor = developed(max(light * (1.0 - share) + min(mirrored, vec3(9.0)) * share + uLampColor * 0.9 * smoothstep(0.9965, 0.9990, dot(reflect(view, normal), uToLamp)), 0.0));
+  outColor = developed(max(light * (1.0 - share) + min(mirrored, vec3(9.0)) * share + min(wet, 1.0) * uLampColor * 0.9 * smoothstep(0.9965, 0.9990, dot(reflect(view, normal), uToLamp)), 0.0));
 }

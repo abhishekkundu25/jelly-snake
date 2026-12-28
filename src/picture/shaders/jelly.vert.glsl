@@ -15,7 +15,7 @@ out vec3 vWorld;
 out vec3 vNormal;
 uniform mat4 uViewProjection;
 void main() {
-  vWorld = position;
+  vWorld = vec3(position.x, lying(position.y), position.z);
   vNormal = normal;
 #ifdef SNAKE
   vRest = rest;
@@ -25,5 +25,5 @@ void main() {
 #ifdef PIECE
   vPlace = place;
 #endif
-  gl_Position = uViewProjection * vec4(position, 1.0);
+  gl_Position = uViewProjection * vec4(vWorld, 1.0);
 }

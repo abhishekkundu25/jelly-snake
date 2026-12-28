@@ -67,8 +67,8 @@ export class PieceSkins {
   /** What the index was made of, so that it is only sent when that changes. */
   private made = "";
 
-  /** `paint` writes the dye of a vertex: which piece, where it is and where the middle of the piece is. */
-  update(pieces: SnakeBody["pieces"], paint: (into: Uint8Array, at: number, piece: SnakeBody["pieces"][number], y: number) => void): boolean {
+  /** `paint` writes the dye of a vertex: where to, of which piece, and which of its points. */
+  update<P extends SnakeBody["pieces"][number]>(pieces: readonly P[], paint: (into: Uint8Array, at: number, piece: P, point: number) => void): boolean {
     let vertices = 0, indices = 0, key = "";
     for (const { id, position, index } of pieces) vertices += position.length / 3, indices += index.length, key += `${id}:${index.length} `;
     if (indices === 0) return false;

@@ -14,6 +14,7 @@ picture.draw(dt, truth, lumps, body, juice, events); // nothing is drawn until `
 - **Fruits** (`fruit.ts`) have shapes of their own. The ball that the body moves says how they are squashed and stretched. They are drawn 1.22 times as large as the rules count.
 - **Light on the dish**: the jelly as the lamp sees it (`near`, `depth`), points of light that are bent where they enter it (`photon`), both together (`key`), and that far out of focus (`glow`). What flies higher than 1.2 throws its light no farther than from there.
 - **Moods** (`moods.ts`): white, then at 25 rose, 50 sea, 75 night, 100 wine and gold, in 4 seconds. The jelly keeps its colours, the dish changes.
+- **What is snake and what is not**: while one plays, juice on the dish is a flat pale stain without shine or edge (`stain`, `lying.glsl`), and light on the dish is weaker than the jelly (`table.frag.glsl`). `uLoose` brings all of it back within 0.8 seconds of the bite, for the picture at the end.
 - **`toTable`** gives the place at the height of the middle of the snake (0.4), since that is what the hand points at.
 
 ## Detail

@@ -1,12 +1,12 @@
 import * as THREE from "three";
 import type { SnakeBody } from "../contract";
-import { FRUITS } from "./colours";
+import { COLOURS, FRUITS } from "./colours";
 
 type Point = readonly [number, number, number];
 type Piece = SnakeBody["pieces"][number];
 
 /** A fruit as large as a ball of radius 1 that stands on the table: its jelly, and what grows on it. */
-interface Model { readonly position: Float32Array; readonly normal: Float32Array; readonly index: Uint32Array; readonly green: THREE.BufferGeometry }
+interface Model { /** The dye of each point, where it is not the same all over. */ readonly dye: Uint8Array | null; readonly position: Float32Array; readonly normal: Float32Array; readonly index: Uint32Array; readonly green: THREE.BufferGeometry }
 
 class Shape {
   readonly position: number[] = [];
@@ -25,6 +25,21 @@ class Shape {
       if (r > 0) this.index.push(k, k + 1, below);
       if (r + 1 < rows) this.index.push(k + 1, below + 1, below);
     }
+    return this;
+  }
+
+  /** What a line turns into when it goes round: `line` has points from the middle on top down to the one below, each with how far out and how high. */
+  turned(line: readonly (readonly [number, number])[], round = 72): this {
+    const first = this.position.length / 3;
+    line.forEach(([out, up], r) => {
+      for (let i = 0; i <= round; i++) {
+        const angle = (2 * Math.PI * i) / round, k = first + r * (round + 1) + i, below = k + round + 1;
+        this.position.push(out * Math.cos(angle), up, out * Math.sin(angle));
+        if (r + 1 === line.length || i === round) continue;
+        if (r > 0) this.index.push(k, k + 1, below);
+        if (r + 2 < line.length) this.index.push(k + 1, below + 1, below);
+      }
+    });
     return this;
   }
 
@@ -72,7 +87,9 @@ const citrus = (long: number, thin: number, tip: number) => (x: number, y: numbe
 /** A little larger than what the rules count, so that nobody misses a fruit that they seem to touch. */
 const LARGER = 1.22;
 
-function model(jelly: Shape, plant: Shape): Model {
+function model(jelly: Shape, plant: Shape, dyeAt?: (x: number, y: number, z: number) => readonly [number, number, number]): Model {
+  const dye = dyeAt ? new Uint8Array(jelly.position.length) : null;
+  if (dye) for (let i = 0; i < dye.length; i += 3) dye.set(dyeAt!(jelly.position[i]!, jelly.position[i + 1]!, jelly.position[i + 2]!), i);
   // They stand on the table, however large.
   for (const { position } of [jelly, plant]) for (let i = 0; i < position.length; i++) position[i] = LARGER * position[i]! + (i % 3 === 1 ? LARGER - 1 : 0);
   const { position, index } = jelly, normal = new Float32Array(position.length), geometry = new THREE.BufferGeometry();
@@ -83,7 +100,7 @@ function model(jelly: Shape, plant: Shape): Model {
   const green = new THREE.BufferGeometry();
   for (const [name, list, size] of [["position", plant.position, 3], ["normal", plant.normal, 3], ["green", plant.green, 1]] as const) green.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
   green.setIndex(plant.index);
-  return { position: Float32Array.from(position), normal, index: Uint32Array.from(index), green };
+  return { dye, position: Float32Array.from(position), normal, index: Uint32Array.from(index), green };
 }
 
 const cherry = (): Model => model(
@@ -92,7 +109,22 @@ const cherry = (): Model => model(
 );
 const orange = (): Model => model(new Shape().ball([0, 0, 0], dimple(0.10, 0.30)), new Shape().stalk([[0, 0.84, 0], [0.02, 1.0, 0], [0.08, 1.12, 0]], 0.08).leaf([0, 0.94, 0], 0.5, 0.95).leaf([0, 0.94, 0], 3.5, 0.62));
 const lemon = (): Model => model(new Shape().ball([0, -0.14, 0], citrus(1.02, 0.86, 0.26)), new Shape().stalk([[-1.22, -0.14, 0], [-1.36, -0.10, -0.02], [-1.46, -0.02, -0.06]], 0.06).leaf([-1.24, -0.06, 0], -0.75, 1.0));
-const lime = (): Model => model(new Shape().ball([0, -0.10, 0], citrus(0.96, 0.90, 0.12)), new Shape().stalk([[-1.02, -0.05, 0], [-1.14, 0.02, 0], [-1.22, 0.12, 0]], 0.06).leaf([-1.06, 0.02, 0], 0.55, 0.9).leaf([-1.06, 0.02, 0], -0.8, 0.8));
+/** Half a lime with the cut upwards, since a whole one is only a green ball from above. */
+const lime = (): Model => {
+  const CUT = 0.12, FACE = 14, line: [number, number][] = [];
+  for (let i = 0; i <= FACE; i++) line.push([(0.97 * i) / FACE, CUT]);
+  line.push([1.0, CUT - 0.04]);
+  for (let i = 1; i <= 14; i++) {
+    const angle = (i / 14) * (Math.PI / 2);
+    line.push([1.0 * Math.cos(angle), CUT - 0.04 - (1 + CUT - 0.04) * Math.sin(angle)]);
+  }
+  const flesh = [205, 246, 96] as const, rind = COLOURS[3]!.dye, pith = [250, 253, 226] as const, PARTS = 9;
+  return model(new Shape().turned(line), new Shape(), (x, y, z) => {
+    const out = Math.hypot(x, z), part = (Math.atan2(z, x) / (2 * Math.PI)) * PARTS, wall = Math.abs(part - Math.round(part)) * ((2 * Math.PI) / PARTS) * out;
+    if (y < CUT - 0.02 || out > 0.95) return rind;
+    return out > 0.84 || out < 0.10 || wall < 0.045 ? pith : flesh;
+  });
+};
 const blueberry = (): Model => model(
   new Shape().ball([0, -0.05, 0], (x, y, z) => {
     const from = Math.acos(Math.min(1, Math.max(-1, y))), out = 1 + 0.17 * Math.exp(-(((from - 0.46) / 0.11) ** 2)) * (0.55 + 0.45 * Math.cos(5 * Math.atan2(z, x))) - 0.20 * Math.exp(-((from / 0.32) ** 2));
@@ -111,6 +143,9 @@ const apple = (): Model => model(new Shape().ball([0, -0.02, 0], (x, y, z) => {
   return [x * out * slim, y * out, z * out * slim];
 }, 28, 40), new Shape().stalk([[0, 0.66, 0], [0.04, 0.95, 0], [0.16, 1.22, -0.04]], 0.06).leaf([0.05, 0.96, 0], -0.4, 1.0));
 
+/** A piece as it is drawn. */
+export type Dressed = Piece & { readonly dye?: Uint8Array | null };
+
 /** Turns the ball that the body moves into a fruit that anybody knows, squashed and stretched just as that. */
 export class Fruits {
   private readonly models: readonly Model[] = [cherry(), orange(), lemon(), lime(), blueberry(), grape(), apple()];
@@ -125,7 +160,7 @@ export class Fruits {
     return this.models[rare ? FRUITS : colour]!.green;
   }
 
-  dress({ id, colour, position }: Piece, rare: boolean): Piece {
+  dress({ id, colour, position }: Piece, rare: boolean): Dressed {
     const count = position.length / 3, kind = rare ? FRUITS : colour, own = this.models[kind]!, to = this.made[kind]!;
     if (this.rest.length !== position.length) this.learn(position);
     const { rest, weight, turn: { elements: m } } = this, c = [0, 0, 0];
@@ -148,7 +183,7 @@ export class Fruits {
       // Nothing goes through the table.
       if (to.position[i + 1]! < 0.004) to.position[i + 1] = 0.004;
     }
-    return { id, colour, ...to };
+    return { id, colour, dye: own.dye, ...to };
   }
 
   /** The ball has rings of points from pole to pole along x, and all of the first ring lies in the pole. */

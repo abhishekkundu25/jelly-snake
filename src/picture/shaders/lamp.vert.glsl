@@ -16,7 +16,8 @@ out float vHeight;
 void main() {
   vNormal = normal;
   // What flies high throws its light no farther than this, or it would lie about where nobody knows whose it is.
-  vHeight = position.y < 1.2 ? position.y : 1.2 + 0.5 * (1.0 - exp(1.2 - position.y));
+  float y = lying(position.y);
+  vHeight = y < 1.2 ? y : 1.2 + 0.5 * (1.0 - exp(1.2 - y));
 #ifdef SNAKE
   vAbsorb = absorbOf(textureLod(uDye, vec2(rest.x / uReach, 0.5 + 0.8 * rest.y), 0.0).rgb);
 #else

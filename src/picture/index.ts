@@ -4,7 +4,7 @@ import { Eye } from "./camera";
 import { COLOURS, HEAD } from "./colours";
 import { dishGeometry, RIM_WIDTH } from "./dish";
 import { Face } from "./face";
-import { Fruits } from "./fruit";
+import { Fruits, type Dressed } from "./fruit";
 import { Light, TO_LAMP, WALL, WINDOW } from "./moods";
 import { pace } from "./pace";
 import { ADD, clear, drawsFloats, floatTarget, PointPass, ScreenPass, shader, type Uniforms } from "./passes";
@@ -15,6 +15,7 @@ import cubeFace from "./shaders/cubeface.glsl?raw";
 import roomFragment from "./shaders/room.frag.glsl?raw";
 import tableVertex from "./shaders/table.vert.glsl?raw";
 import tableFragment from "./shaders/table.frag.glsl?raw";
+import lyingChunk from "./shaders/lying.glsl?raw";
 import jellyVertex from "./shaders/jelly.vert.glsl?raw";
 import jellyFragment from "./shaders/jelly.frag.glsl?raw";
 import backFragment from "./shaders/back.frag.glsl?raw";
@@ -111,7 +112,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     uSpine: { value: spine }, uSpineCount: { value: 1 }, uSkin: { value: skinColours }, uSkinWidths: { value: SKIN }, uDye: { value: dye }, uReach: { value: SKIN },
     uWave: { value: wave }, uRows: { value: 2 }, uAir: { value: air }, uLumps: { value: lumpAt }, uLumpDye: { value: lumpDye }, uLumpCount: { value: 0 }, uGush: { value: gush }, uLength: { value: 1 },
     uEyes: { value: face.eyes }, uLook: { value: face.look }, uUp: { value: face.up }, uAhead: { value: face.ahead }, uLid: { value: face.lid }, uLidDye: { value: new THREE.Vector3(...COLOURS[HEAD]!.dye).divideScalar(255) },
-    uTurn: { value: fruits.turn }, uMiddle: { value: fruits.middle }, uFlood: { value: flood },
+    uTurn: { value: fruits.turn }, uMiddle: { value: fruits.middle }, uFlood: { value: flood }, uLoose: { value: 0 },
   } satisfies Uniforms;
 
   const lit = `${toneChunk}\n${lightChunk}`;
@@ -120,13 +121,13 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   const jelly = [snake, pieces, drops].map(({ geometry }) => new THREE.Mesh(geometry)), jellyScene = new THREE.Scene();
   for (const mesh of jelly) mesh.frustumCulled = false, jellyScene.add(mesh);
   const KINDS: readonly Record<string, number>[] = [{ SNAKE: 1, LUMPS }, { PIECE: 1 }, {}];
-  const stuff = (vertex: string, fragment: string, options: Partial<Parameters<typeof shader>[0]> = {}): THREE.Material[] => KINDS.map((defines) => shader({ vertex, fragment, uniforms: shared, defines, ...options }));
+  const stuff = (vertex: string, fragment: string, options: Partial<Parameters<typeof shader>[0]> = {}): THREE.Material[] => KINDS.map((defines) => shader({ vertex: `${lyingChunk}\n${vertex}`, fragment, uniforms: shared, defines, ...options }));
   const shades = `${lit}\n${eyesChunk}\n${jellyFragment}`, full = stuff(jellyVertex, shades), backs = stuff(jellyVertex, backFragment, { side: THREE.BackSide });
   // Going along the light down to the table turns front faces into back ones.
   const nears = stuff(lampVertex, nearFragment, { side: THREE.BackSide }), depths = stuff(lampVertex, depthFragment, { side: THREE.DoubleSide, ...ADD });
   for (const material of full) material.name = FULL;
   /** The jelly that compiles quickly. */
-  const plain = KINDS.map((defines) => shader({ vertex: jellyVertex, fragment: shades, uniforms: shared, defines: { ...defines, PLAIN: 1 } }));
+  const plain = KINDS.map((defines) => shader({ vertex: `${lyingChunk}\n${jellyVertex}`, fragment: shades, uniforms: shared, defines: { ...defines, PLAIN: 1 } }));
   const mirrors = stuff(mirrorVertex, mirrorFragment, { side: THREE.BackSide });
 
   const still = new THREE.Scene(), alive = new THREE.Scene();
@@ -198,7 +199,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   }
 
   /** The pieces as they are drawn: the fruit in its own shape. */
-  const shown: SnakeBody["pieces"][number][] = [];
+  const shown: Dressed[] = [];
   function showPieces(fruit: Fruit | null, all: SnakeBody["pieces"]): void {
     shown.length = 0;
     stalk.visible = false;
@@ -216,11 +217,12 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   }
   let isRare = false;
 
-  function dyeOf(into: Uint8Array, at: number, { colour, position, id }: SnakeBody["pieces"][number], i: number): void {
+  function dyeOf(into: Uint8Array, at: number, { colour, position, id, dye: painted }: Dressed, i: number): void {
     if (isRare && id > 0) {
       const turn = 0.9 * position[3 * i]! + 0.7 * position[3 * i + 1]! + 0.12 * clock * 6;
       for (let k = 0; k < 3; k++) into[at + k] = 70 + 185 * Math.max(0, Math.min(1, 0.5 + 0.75 * Math.cos(2 * Math.PI * (turn - k / 3))));
-    } else {
+    } else if (painted) for (let k = 0; k < 3; k++) into[at + k] = painted[3 * i + k]!;
+    else {
       const { dye: own } = COLOURS[colour] ?? COLOURS[HEAD]!;
       into[at] = own[0], into[at + 1] = own[1], into[at + 2] = own[2];
     }
@@ -351,6 +353,8 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
       if (gush.x > truth.length + 6) isWaving = false, gush.y = 0;
     } else gush.y = 0;
     shared.uHeat.value += (truth.heat - shared.uHeat.value) * (1 - Math.exp(-dt * 5));
+    const isOver = truth.phase === "bitten" || truth.phase === "over";
+    shared.uLoose.value = isOver ? Math.min(1, shared.uLoose.value + dt / 0.8) : 0;
     shared.uLength.value = truth.length;
     eye.look(0.05 * Math.sin(clock * 0.31) + 0.10 * shake * Math.sin(clock * 47), 0.04 * Math.sin(clock * 0.23) + 0.08 * shake * Math.sin(clock * 39), 0.010 * shake);
 
