@@ -23,3 +23,9 @@ export function juice(name: string, L: number, C: number, hue: number): Colour {
   const seen = light(L, C, hue), [r, g, b] = seen.map((v) => Math.max(0.04, Math.min(5.4, -Math.log(Math.max(v, 1e-4))))) as unknown as Rgb;
   return colour(name, css(seen), r, g, b);
 }
+
+/** The flesh of a cut fruit, which is firmer than its juice, or a pale one would be lost on pale ground. */
+export function cut(L: number, C: number, hue: number): Colour {
+  const { name, css, absorb: [r, g, b] } = juice("", L, C, hue);
+  return colour(name, css, 1.6 * r, 1.6 * g, 1.6 * b);
+}

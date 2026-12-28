@@ -2,6 +2,7 @@
 // WHAT=sheet node scripts/picture.mjs scripts/worlds.mjs --size 720x450 --query "length=30" --out .builds/worlds
 //   sheet     20 worlds of each family, with a snake of 30, a lump, a fruit and a big fruit each
 //   fruits    all kinds of fruits of each family, large
+//   table     each of WORLDS as one eats it: its fruits large, the snake among them, a feast and the end picture
 //   contrast  how far the fruits of 20 worlds of each family are from the ground, in every mood, as it is drawn
 //   still     one picture of each world in WORLDS, such as midnight:0,sweets:12
 // FAMILIES, FROM and COUNT say which.
@@ -47,6 +48,34 @@ export default async ({ page, width, shoot, sheet }) => {
       window.look.basket(first, all, columns, 24 / columns, 7 / columns);
     }, family);
     await settle(), await shoot(`fruits-${family}`);
+  }
+  if (WHAT === "table") for (const world of WORLDS.split(",")) {
+    const [family, seed] = world.split(":"), shots = [];
+    const take = async (label) => (await settle(), shots.push({ label, data: await shoot() }));
+    await page.evaluate(([family, seed]) => {
+      const { look } = window, own = look.worlds.lookOf(family, seed);
+      look.basket(own, own.fruits.slice(0, 6).map((recipe, i) => ({ recipe, colour: own.colours[i] })), 3, 7, 2.3);
+    }, [family, Number(seed)]);
+    await take(world);
+    await pose(page, family, Number(seed), 1, 4), await take("");
+    // A round of its own up to the first big fruit, and straight on into the edge a little later.
+    await page.evaluate(([family, seed]) => {
+      const { look } = window, until = (kind, isWanted = () => true) => { for (let i = 0; i < 60 * 90; i++) if (look.step(1 / 60).some((event) => event.kind === kind && isWanted(event))) return; };
+      look.truth = null, look.hand = null, look.worn = null, look.enter(family, seed);
+      look.rules.restart(5, true);
+      until("gulp", ({ fruit }) => fruit.big);
+      for (let i = 0; i < 26; i++) look.step(1 / 60), look.draw(1 / 60);
+    }, [family, Number(seed)]);
+    await take("");
+    await page.evaluate(() => {
+      const { look } = window;
+      for (let i = 0; i < 100; i++) look.step(1 / 60);
+      look.hand = () => null;
+      for (let i = 0; i < 60 * 20; i++) if (look.step(1 / 60).some(({ kind }) => kind === "bitten")) break;
+      for (let i = 0; i < 240; i++) look.step(1 / 60), look.draw(1 / 60);
+    });
+    await take("");
+    await sheet(`table-${family}-${seed}`, shots, { columns: 2, wide: 960 });
   }
   if (WHAT === "contrast") for (const family of families) {
     const all = [];

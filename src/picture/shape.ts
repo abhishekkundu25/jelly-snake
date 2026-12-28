@@ -8,9 +8,7 @@ export interface Paint {
   readonly sugar?: number;
   readonly glow?: number;
   readonly milk?: number;
-  /** How full a moon shines on it, 0 for none. */
-  readonly moon?: number;
-  /** How little it mirrors, 0 to 1, for what does not shine by itself. */
+  /** How little it mirrors, 0 to 1. */
   readonly matt?: number;
 }
 type Painter = (x: number, y: number, z: number) => Paint;
@@ -26,6 +24,8 @@ export class Shape {
   readonly paint: Paint[] = [];
   /** Of what grows: red, green, blue, and for a leaf how far across, from 1 to 2. */
   readonly green: number[] = [];
+  /** For a leaf how far along and across a point is, and 1 if it has veins. */
+  readonly place: number[] = [];
   /** Where a skin comes back to its first points: those look the same way. */
   readonly seams: number[] = [];
 
@@ -97,7 +97,7 @@ export class Shape {
         const angle = (2 * Math.PI * k) / ROUND, out = normalize([0, 1, 2].map((d) => Math.sin(angle) * other[d]! - Math.cos(angle) * across[d]!) as Triple), wide = thick + 0.9 * thick * Math.max(0, at / last - 0.8) * 5;
         this.position.push(middle[0] + wide * out[0], middle[1] + wide * out[1], middle[2] + wide * out[2]);
         this.normal.push(...out);
-        this.green.push(...colour, 0);
+        this.green.push(...colour, 0), this.place.push(0, 0, 0);
         if (i === LONG || k === ROUND) continue;
         const a = first + i * (ROUND + 1) + k, b = a + ROUND + 1;
         this.index.push(a, b, a + 1, b, b + 1, a + 1);
@@ -108,7 +108,7 @@ export class Shape {
 
   /** A leaf that goes from a point along x and z, bends down at its end and is folded along the middle. */
   leaf(from: Point, turn: number, long: number, colour: Point, wide = 0.42, { rise = 0.45, bend = 0.75 } = {}): this {
-    const ALONG = 14, ACROSS = 8;
+    const ALONG = 20, ACROSS = 10;
     return this.sheet(ALONG, ACROSS, (t, v) => {
       const cx = Math.cos(turn), cz = Math.sin(turn), half = wide * long * Math.sin(Math.PI * t ** 0.8) * (1 - 0.2 * t), along = long * t, across = v * half;
       const lean = rise - 2 * bend * t, fold = -0.35 * Math.sign(v), size = Math.hypot(lean, 1, fold);
@@ -116,15 +116,15 @@ export class Shape {
         at: [from[0] + cx * along - cz * across, from[1] + long * (rise * t - bend * t * t) + 0.30 * Math.abs(across), from[2] + cz * along + cx * across],
         look: [(-lean * cx - fold * cz) / size, 1 / size, (-lean * cz + fold * cx) / size], colour, vein: 1.5 + v / 2,
       };
-    });
+    }, true);
   }
 
   /** Anything thin: `at` is asked with how far along, 0 to 1, and how far across, -1 to 1. */
-  sheet(along: number, across: number, point: (t: number, v: number) => { at: Point; look: Point; colour: Point; vein: number }): this {
+  sheet(along: number, across: number, point: (t: number, v: number) => { at: Point; look: Point; colour: Point; vein: number }, hasVeins = false): this {
     const first = this.position.length / 3;
     for (let i = 0; i <= along; i++) for (let k = 0; k <= across; k++) {
       const { at, look, colour, vein } = point(i / along, (2 * k) / across - 1), a = first + i * (across + 1) + k, b = a + across + 1;
-      this.position.push(...at), this.normal.push(...look), this.green.push(...colour, vein);
+      this.position.push(...at), this.normal.push(...look), this.green.push(...colour, vein), this.place.push(i / along, (2 * k) / across - 1, hasVeins ? 1 : 0);
       if (i < along && k < across) this.index.push(a, a + 1, b, b, a + 1, b + 1);
     }
     return this;

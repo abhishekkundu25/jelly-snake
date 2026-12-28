@@ -42,19 +42,34 @@ const KINDS: Kinds = {
   }),
   /** Half a fruit with the cut upwards: a whole lime is only a green ball from above. */
   half: ({ own, other, milk = 0, random }) => {
-    const parts = 8 + Math.floor(3 * random()), flesh = other?.dye ?? ([205, 246, 96] as const), pith = milk ? mixed([250, 253, 226], flesh as Point, 0.35) : ([250, 253, 226] as const), matt = milk && 0.85, CUT = 0.12, FACE = 14, line: [number, number][] = [];
-    for (let i = 0; i <= FACE; i++) line.push([(0.97 * i) / FACE, CUT]);
+    const parts = 9 + Math.floor(3 * random()), flesh: Point = other?.dye ?? [205, 246, 96], pith = milk ? mixed([252, 250, 228], flesh, 0.22) : ([250, 253, 226] as const), light = mixed(flesh, [255, 255, 255], 0.22), matt = milk && 0.72, CUT = 0.12, FACE = 20, WALL = 0.034;
+    const line: [number, number][] = [];
+    for (let i = 0; i <= FACE; i++) line.push([(0.96 * i) / FACE, CUT]);
     line.push([1.0, CUT - 0.04]);
     for (let i = 1; i <= 14; i++) {
       const angle = (i / 14) * (Math.PI / 2);
       line.push([Math.cos(angle), CUT - 0.04 - (1 + CUT - 0.04) * Math.sin(angle)]);
     }
+    // The mesh has its lines where the walls end, so that those are straight and as wide at the middle as at the rim.
+    const COLUMNS = [0, WALL, 1.7 * WALL], EACH = 12, one = TURN / parts;
+    const angleAt = (column: number, out: number): number => {
+      const part = Math.floor(column / EACH), i = column - part * EACH, back = i > EACH / 2, k = back ? EACH - i : i, edge = Math.min(0.46 * one, COLUMNS[2]! / Math.max(out, 0.02));
+      const off = k < 3 ? Math.min(0.46 * one, COLUMNS[k]! / Math.max(out, 0.02)) : edge + ((0.5 * one - edge) * (k - 2)) / (EACH / 2 - 2);
+      return one * part + (back ? one - off : off);
+    };
     return {
-      jelly: new Shape().turned(line, (x, y, z) => {
-        const out = Math.hypot(x, z), part = (Math.atan2(z, x) / TURN) * parts, wall = Math.abs(part - Math.round(part)) * (TURN / parts) * out;
-        if (y < CUT - 0.02 || out > 0.95) return { dye: own };
-        return out > 0.84 || out < 0.10 || wall < 0.045 ? { dye: pith, milk, matt } : { dye: flesh, milk, matt };
-      }),
+      jelly: new Shape().skin(line.length - 1, parts * EACH, (row, turn) => {
+        const [out, up] = line[Math.round(row * (line.length - 1))]!, column = Math.round(turn * parts * EACH), angle = out < 0.97 && row <= FACE / (line.length - 1) ? angleAt(column, out) : (one * column) / EACH, k = Math.min(column % EACH, EACH - (column % EACH));
+        // Each piece swells a little out of its walls.
+        const swells = milk && row < FACE / (line.length - 1) ? 0.030 * smooth(1, 5, k) * smooth(0.10, 0.35, out) * smooth(0.88, 0.72, out) : 0;
+        return [out * Math.cos(angle), up + swells, out * Math.sin(angle)];
+      }, (row, turn) => {
+        const at = Math.round(row * (line.length - 1)), out = line[at]![0], column = Math.round(turn * parts * EACH), k = Math.min(column % EACH, EACH - (column % EACH));
+        if (at >= FACE) return { dye: own };
+        // Small bags of juice, longer towards the middle.
+        const bag = 0.5 + 0.5 * Math.sin(2.6 * column + 9 * out) * Math.sin(17 * out + 1.7 * column);
+        return out > 0.85 || out < 0.07 || k < 2 ? { dye: pith, milk, matt } : { dye: milk ? mixed(flesh, light, bag) : flesh, milk: 0.75 * milk, matt };
+      }, { painted: (row, turn) => [row, turn, 0] }),
       plant: new Shape(),
     };
   },
@@ -65,10 +80,11 @@ const KINDS: Kinds = {
     }, { rows: 34, round: 50 }),
     plant: new Shape().leaf([-0.55, 0.55, -0.55], -2.3, 0.95, leaf),
   }),
-  grape: ({ leaf = LEAF, stalk = STALK, glow = 0 }) => {
-    const jelly = new Shape();
+  grape: ({ own, leaf = LEAF, stalk = STALK }) => {
+    // Dark ones have bloom on them.
+    const jelly = new Shape(), bloom = own[1] < 150 ? 0.28 : 0;
     for (const [x, y, z] of [[-0.62, -0.5, -0.48], [0, -0.5, -0.56], [0.62, -0.5, -0.48], [-0.34, -0.5, 0.06], [0.34, -0.5, 0.06], [0, -0.5, 0.60], [-0.32, 0.12, -0.42], [0.32, 0.12, -0.42], [0, 0.10, 0.12], [0, 0.46, -0.30]] as const)
-      jelly.ball([1.05 * x, y, 1.05 * z], scaled(0.45, round), { rows: 14, round: 20, paint: (x, y, z) => ({ glow: glow * smooth(0.35, 1, y * 0.8 + x * 0.3 + z * 0.3) ** 1.5 }) });
+      jelly.ball([1.05 * x, y, 1.05 * z], (a, b, c) => [0.45 * a, 0.46 * b, 0.47 * c], { rows: 24, round: 36, paint: (a, b, c) => ({ dye: mixed(own, [226, 232, 255], bloom * smooth(0.35, 0.95, 0.5 + 0.35 * b + 0.3 * Math.sin(4 * a + 9 * x) * Math.sin(3 * c + 7 * z))) }) });
     return { jelly, plant: new Shape().stalk([[0, 0.55, -0.62], [0.02, 0.85, -0.95], [0.20, 0.95, -1.2]], stalk, 0.065).leaf([0.02, 0.80, -0.92], -0.35, 1.05, leaf, 0.5) };
   },
   apple: ({ leaf = LEAF, stalk = STALK }) => ({
@@ -98,11 +114,11 @@ const KINDS: Kinds = {
     return { jelly, plant: plant.stalk([[0, 0.10, -0.86], [0.03, 0.30, -1.05], [0.14, 0.42, -1.25]], stalk, 0.06) };
   },
   /** Many small balls, close together. */
-  raspberry: ({ leaf = LEAF, stalk = STALK, glow = 0 }) => {
-    const jelly = new Shape().ball([0, -0.25, 0], scaled(0.70, round), { rows: 14, round: 20 }), plant = new Shape();
+  raspberry: ({ leaf = LEAF, stalk = STALK }) => {
+    const jelly = new Shape().ball([0, -0.25, 0], scaled(0.70, round), { rows: 18, round: 28 }), plant = new Shape();
     for (let i = 0; i < 26; i++) {
       const y = 1 - (1.35 * (i + 0.5)) / 26, out = Math.sqrt(1 - y * y), turn = i * 2.39996;
-      jelly.ball([0.70 * out * Math.cos(turn), 0.78 * y - 0.25, 0.74 * out * Math.sin(turn)], scaled(0.27, round), { rows: 9, round: 12, paint: (_x, y) => ({ glow: glow * smooth(0.25, 1, y) ** 1.5 }) });
+      jelly.ball([0.70 * out * Math.cos(turn), 0.78 * y - 0.25, 0.74 * out * Math.sin(turn)], scaled(0.27, round), { rows: 18, round: 26 });
     }
     for (let i = 0; i < 5; i++) plant.leaf([0, 0.42, -0.62], 3.3 + (Math.PI * 1.2 * i) / 4, 0.62, leaf, 0.30);
     return { jelly, plant: plant.stalk([[0, 0.40, -0.62], [0.05, 0.70, -0.85], [0.16, 0.82, -1.05]], stalk) };
@@ -117,7 +133,7 @@ const KINDS: Kinds = {
   }),
 
   /** Lies with its crown to the upper right, in a net of soft lozenges. */
-  pineapple: ({ leaf = LEAF }) => {
+  pineapple: ({ own, leaf = LEAF }) => {
     const turn = -0.62, cx = Math.cos(turn), cz = Math.sin(turn), plant = new Shape();
     for (let ring = 0; ring < 3; ring++) for (let i = 0; i < 5 - ring; i++) plant.leaf([0.80 * cx + 0.10 * ring * cx, -0.05 + 0.10 * ring, 0.80 * cz + 0.10 * ring * cz], turn + (i - (4 - ring) / 2) * (0.62 - 0.10 * ring), 0.78 - 0.08 * ring, leaf, 0.24, { rise: 0.55 + 0.2 * ring, bend: 0.55 });
     return {
@@ -125,7 +141,13 @@ const KINDS: Kinds = {
         const round = Math.atan2(b, a), way = 4.5 * Math.asin(Math.max(-1, Math.min(1, along))), net = Math.abs(Math.sin(way + 4 * round)) * Math.abs(Math.sin(way - 4 * round)), out = 0.92 + 0.13 * net ** 0.6 * Math.sqrt(1 - along * along);
         const x = 1.08 * along, y = 0.80 * a * out, z = 0.80 * b * out;
         return [cx * x - cz * z, y, cz * x + cx * z];
-      }, { rows: 46, round: 72 }),
+      }, {
+        rows: 60, round: 96, paint: (a, along, b) => {
+          // Deeper in the grooves, and a greener dot in the middle of each lozenge.
+          const round = Math.atan2(b, a), way = 4.5 * Math.asin(Math.max(-1, Math.min(1, along))), net = Math.abs(Math.sin(way + 4 * round)) * Math.abs(Math.sin(way - 4 * round));
+          return { dye: mixed(mixed(own, [232, 128, 24], 0.55 * smooth(0.35, 0.05, net)), [255, 250, 170], 0.45 * smooth(0.55, 0.95, net)), milk: 0.32 };
+        },
+      }),
       plant,
     };
   },
@@ -154,87 +176,150 @@ const KINDS: Kinds = {
     return { jelly, plant: new Shape() };
   },
 
-  /* The night */
-  /** A dark plum on which a thin moon shines. */
-  moonplum: ({ leaf = LEAF, stalk = STALK, glow = 1, random }) => {
-    const moon = 0.34 + 0.40 * random();
-    return {
-      jelly: new Shape().ball([0, 0, 0], (x, y, z) => {
-        const out = 1 - 0.13 * hill(angleFromTop(y), 0.28);
-        return [1.02 * x * out, y * out, 1.02 * z * out];
-      }, { rows: 30, round: 44, paint: () => ({ glow, moon }) }),
-      plant: new Shape().stalk([[-0.35, 0.86, -0.42], [-0.42, 1.02, -0.62], [-0.38, 1.10, -0.84]], stalk, 0.06).leaf([-0.40, 0.96, -0.56], -2.5, 0.85, leaf, 0.36),
-    };
-  },
-  /** Cut across, as one gets it on a plate: a star with a bright line along each arm. */
-  star: ({ glow = 1, own, random }) => {
+  /** A slice of star fruit: clear flesh in a thin firm skin, and five small seeds. */
+  star: ({ own, random }) => {
     // Five arms with straight sides: how far it reaches at an angle from the tip of the nearest one.
-    const R = 1.42, IN = 0.62 + 0.12 * random(), STEP = Math.PI / 5;
+    const R = 1.42, IN = 0.66 + 0.10 * random(), STEP = Math.PI / 5, flesh = mixed(own, [255, 255, 236], 0.45);
     const off = (angle: number): number => Math.abs(((((angle + Math.PI / 2) % (2 * STEP)) + 3 * STEP) % (2 * STEP)) - STEP), arm = (angle: number): number => 1 - off(angle) / STEP;
-    const reach = (angle: number): number => (IN * R * Math.sin(STEP)) / (R * Math.sin(off(angle)) + IN * Math.sin(STEP - off(angle)));
+    // Its tips are round.
+    const reach = (angle: number): number => ((far) => far - 0.22 * Math.max(0, far - 1.12) - 0.05 * hill(off(angle), 0.10))((IN * R * Math.sin(STEP)) / (R * Math.sin(off(angle)) + IN * Math.sin(STEP - off(angle))));
+    const jelly = new Shape().ball([0, -0.60, 0], (x, y, z) => {
+      const flat = Math.hypot(x, z), angle = Math.atan2(z, x), out = Math.min(1, flat ** 0.75 * 1.02), far = reach(angle);
+      return [far * out * Math.cos(angle), 0.30 * Math.sign(y) * Math.abs(y) ** 0.45 - (y > 0 ? 0.045 * hill(1 - arm(angle), 0.10) * smooth(0.2, 0.5, out) * smooth(0.95, 0.75, out) : 0), far * out * Math.sin(angle)];
+    }, {
+      rows: 44, round: 120, paint: (x, y, z) => {
+        const out = Math.min(1, Math.hypot(x, z) ** 0.75 * 1.02), one = arm(Math.atan2(z, x)), vein = Math.max(hill(1 - one, 0.05), hill(out - 0.30, 0.03) * 0.7) * smooth(0.08, 0.2, out);
+        return y > 0 && out < 0.93 ? { dye: mixed(flesh, own, 0.65 * vein + 0.35 * smooth(0.7, 0.93, out)), milk: 0.12 } : { milk: 0.05 };
+      },
+    });
+    for (let i = 0; i < 5; i++) {
+      const angle = -Math.PI / 2 + (i + 0.5) * 2 * STEP, cx = Math.cos(angle), cz = Math.sin(angle);
+      jelly.ball([0.34 * cx, -0.31, 0.34 * cz], (a, b, c) => [0.085 * a * cx - 0.036 * c * cz, 0.025 * b, 0.085 * a * cz + 0.036 * c * cx], { rows: 8, round: 10, paint: () => ({ dye: [178, 128, 92], milk: 0.7 }) });
+    }
+    return { jelly, plant: new Shape() };
+  },
+  /** Half a fig: a dark skin, a rim of cream, and rosy flesh that gets deeper towards the middle, with small golden seeds in it. */
+  fig: ({ own, random, leaf = LEAF, stalk = STALK }) => {
+    const CUT = 0.16, FACE = 26, start = TURN * random(), line: [number, number][] = [];
+    for (let i = 0; i <= FACE; i++) line.push([(0.93 * i) / FACE, CUT - 0.10 * hill(i / FACE, 0.30) + 0.05 * hill(i / FACE - 0.62, 0.22)]);
+    line.push([0.985, CUT - 0.05]);
+    for (let i = 1; i <= 14; i++) line.push([1.0 * Math.cos((i / 14) * (Math.PI / 2)), CUT - 0.05 - (1 + CUT - 0.05) * Math.sin((i / 14) * (Math.PI / 2))]);
+    // Drawn out towards the stalk.
+    const pulled = ([x, y, z]: Point): Point => [x * (1 - 0.22 * smooth(0.2, 1.2, -z)), y, z < 0 ? z * (1 + 0.34 * smooth(0.45, 1, -z) * (1 - Math.min(1, Math.abs(x) * 1.3))) : z];
+    const cream: Point = [252, 240, 214], rose: Point = [250, 128, 136], deep: Point = [226, 58, 84], jelly = new Shape();
+    jelly.skin(line.length - 1, 132, (row, turn) => {
+      const [out, up] = line[Math.round(row * (line.length - 1))]!, angle = TURN * turn;
+      return pulled([out * Math.cos(angle), up + (out < 0.80 ? 0.022 * Math.sin(21 * angle) * smooth(0.12, 0.45, out) : 0), out * Math.sin(angle)]);
+    }, (row, turn) => {
+      const out = line[Math.round(row * (line.length - 1))]![0], strand = 0.5 + 0.5 * Math.sin(21 * TURN * turn), wavy = out + 0.035 * Math.sin(5 * TURN * turn + start) + 0.03 * strand;
+      if (row > FACE / (line.length - 1)) return { milk: 0 };
+      if (wavy > 0.84) return { dye: mixed(cream, own, smooth(0.90, 0.95, out)), milk: 0.7, matt: 0.5 };
+      return { dye: mixed(mixed(deep, rose, smooth(0.10, 0.62, wavy) * (0.55 + 0.45 * strand)), cream, 0.75 * smooth(0.72, 0.86, wavy)), milk: 0.42, matt: 0.45 };
+    }, { painted: (row, turn) => [row, turn, 0] });
+    for (let i = 0; i < 34; i++) {
+      const out = 0.20 + 0.52 * Math.sqrt((i + 0.5) / 34), turn = i * 2.39996 + start, [x, , z] = pulled([out * Math.cos(turn), 0, out * Math.sin(turn)]), cx = Math.cos(turn), cz = Math.sin(turn);
+      jelly.ball([x, CUT + 0.028, z], (a, b, c) => [0.036 * a * cx - 0.020 * c * cz, 0.016 * b, 0.036 * a * cz + 0.020 * c * cx], { rows: 6, round: 7, paint: () => ({ dye: [252, 218, 140], milk: 0.9 }) });
+    }
+    return { jelly, plant: new Shape().stalk([[0, -0.10, -1.24], [0.03, -0.02, -1.40], [0.10, 0.08, -1.52]], stalk, 0.075).leaf([0.02, -0.04, -1.34], -0.5, 0.85, leaf, 0.40) };
+  },
+  /** An opened pomegranate: ruby kernels, close together and wet, between thin walls of cream. */
+  pomegranate: ({ own, random }) => {
+    const CUT = 0.06, start = TURN * random(), line: [number, number][] = [], jelly = new Shape();
+    for (let i = 0; i <= 10; i++) line.push([0.086 * i, CUT - 0.10 * Math.cos((i / 10) * (Math.PI / 2))]);
+    line.push([0.93, CUT + 0.07], [1.0, CUT]);
+    for (let i = 1; i <= 14; i++) line.push([1.02 * Math.cos((i / 14) * (Math.PI / 2)), CUT - (1 + CUT) * Math.sin((i / 14) * (Math.PI / 2))]);
+    jelly.turned(line, (x, y, z) => (y > CUT - 0.2 && Math.hypot(x, z) < 0.92 ? (Math.hypot(x, z) > 0.86 ? { dye: [253, 232, 196], milk: 0.75, matt: 0.6 } : { dye: mixed(own, [252, 120, 120], 0.3), milk: 0.3, matt: 0.4 }) : {}), 60);
+    const ruby: Point = mixed(own, [250, 60, 80], 0.35);
+    // Row by row from the rim inwards, each kernel against the next, with juice in between and a thin wall now and then.
+    for (const [out, count, big] of [[0.735, 18, 0.158], [0.47, 11, 0.160], [0.20, 5, 0.155]] as const) for (let i = 0; i < count; i++) {
+      const turn = (TURN * (i + 0.25 * (random() - 0.5) + (out < 0.5 ? 0.5 : 0))) / count + start, cx = Math.cos(turn), cz = Math.sin(turn), long = 1.10 + 0.10 * random(), high = 0.03 * random();
+      jelly.ball([out * cx, CUT + 0.01 + high, out * cz], (a, b, c) => {
+        // A kernel is a drop with soft corners, its thick end outwards.
+        const x = big * long * a, w = big * (0.96 + 0.14 * a) * c * (1 + 0.12 * (1 - c * c));
+        return [x * cx - w * cz, 0.92 * big * b, x * cz + w * cx];
+      }, { rows: 18, round: 24, paint: (a, b) => ({ dye: mixed(ruby, [255, 206, 198], 0.34 * smooth(0.0, -1, a) * smooth(-0.2, 0.6, b)) }) });
+    }
+    return { jelly, plant: new Shape() };
+  },
+  /** A peach: velvet with a crease and a blush. */
+  peach: ({ own, other, leaf = LEAF, stalk = STALK, random }) => {
+    const red: Point = other?.dye ?? mixed(own, [250, 70, 90], 0.75), side = 0.5 + 0.5 * random();
     return {
-      jelly: new Shape().ball([0, -0.52, 0], (x, y, z) => {
-        const angle = Math.atan2(z, x), far = Math.min(reach(angle), 0.95 * R);
-        return [x * far, y * (0.34 + 0.12 * arm(angle) * Math.min(1, 2 * Math.hypot(x, z))), z * far];
+      jelly: new Shape().ball([0, -0.05, 0], (x, y, z) => {
+        const crease = 0.13 * hill(z, 0.11) * smooth(-0.3, 0.5, y + 0.5 * x), out = 1 - crease - 0.20 * hill(angleFromTop(y), 0.26), tip = 0.05 * hill(Math.hypot(x - 0.95, z), 0.25);
+        return [1.03 * x * out + tip, 0.95 * y * out, 1.03 * z * out];
       }, {
-        rows: 26, round: 80, paint: (x, y, z) => {
-          const out = Math.hypot(x, z), one = arm(Math.atan2(z, x));
-          return { dye: own, glow: y > 0 ? glow * (0.9 * hill(1 - one, 0.14) * smooth(0.98, 0.7, out) * smooth(0.12, 0.3, out) + 0.5 * hill(out, 0.16)) : 0 };
+        rows: 44, round: 72, paint: (x, y, z) => {
+          const cheek = smooth(-0.35, 0.95, side * z + 0.55 * x - 0.25 * y + 0.10 * Math.sin(7 * x + 3 * y) * Math.sin(5 * z));
+          return { dye: mixed(own, red, 0.9 * cheek), milk: 0.18, matt: 0.35 };
         },
       }),
-      plant: new Shape(),
+      plant: new Shape().stalk([[0, 0.66, 0], [0.02, 0.84, -0.02], [0.08, 0.98, -0.07]], stalk, 0.07).leaf([0.02, 0.80, 0], 2.75, 1.15, leaf, 0.32).leaf([0.02, 0.80, 0], 3.75, 0.80, leaf, 0.32),
     };
   },
-  /** A berry in an open husk. */
-  lantern: ({ leaf = LEAF, stalk = STALK, glow = 1 }) => {
-    const plant = new Shape();
-    for (let i = 0; i < 5; i++) plant.leaf([0, -0.62, 0], (TURN * (i + 0.15)) / 5 - 0.6, 1.55, leaf, 0.46, { rise: 0.95, bend: 0.42 });
-    return {
-      jelly: new Shape().ball([0, -0.14, 0], scaled(0.80, dimple(0.06, 0.25)), { rows: 26, round: 40, paint: (_x, y) => ({ glow: 0.75 * glow * smooth(-0.4, 1, y) }) }),
-      plant: plant.stalk([[0, -0.7, -0.4], [0.1, -0.55, -1.0], [0.3, -0.35, -1.4]], stalk),
-    };
-  },
-  /** A banana that is a moon. */
-  crescent: ({ stalk = STALK, glow = 1 }) => ({
-    jelly: new Shape().roll([[0.62, -0.42, -1.12], [-0.28, -0.42, -0.92], [-0.86, -0.42, -0.10], [-0.44, -0.42, 0.80], [0.48, -0.42, 1.12]], (t) => 0.58 * Math.abs(Math.sin(Math.PI * t)) ** 0.95, {
-      rows: 48, round: 26, paint: (t, up) => ({ glow: glow * smooth(0.1, 1, up) * Math.sin(Math.PI * t) }),
-    }),
-    plant: new Shape().stalk([[0.56, -0.42, -1.13], [0.74, -0.38, -1.15], [0.90, -0.30, -1.20]], stalk, 0.05),
-  }),
-  /** With a ring around it, like Saturn. */
-  ringed: ({ other, own, glow = 1 }) => ({
-    jelly: new Shape().ball([0, 0, 0], scaled(0.78, round), { rows: 26, round: 38, paint: (_x, y, z) => ({ glow: 0.45 * glow * hill(y * 0.8 - z * 0.5 - 0.45, 0.22) }) })
-      .skin(4, 72, (row, turn) => {
-        // It leans, so that one sees it before and behind the ball.
-        const [out, up] = [[0.98, 0], [1.10, 0.06], [1.42, 0], [1.10, -0.06], [0.98, 0]][Math.round(4 * row)]!, a = out! * Math.cos(TURN * turn), b = out! * Math.sin(TURN * turn);
-        return [0.88 * a + 0.20 * b - 0.35 * up!, -0.80 * b * (b > 0 ? 0.95 : 0.8) + 0.5 * up!, -0.46 * a + 0.38 * b - 0.6 * up!];
-      }, () => ({ dye: other?.dye ?? own, glow: 0.8 * glow }), { isRing: true }),
-    plant: new Shape(),
-  }),
-  /** Soft thorns with light in their tips. */
-  thorn: ({ leaf = LEAF, stalk = STALK, glow = 1, random }) => {
-    const jelly = new Shape().ball([0, -0.12, 0], scaled(0.72, round), { rows: 22, round: 32 }), COUNT = 26, twist = random();
-    for (let i = 0; i < COUNT; i++) {
-      const y = 1 - (1.5 * (i + 0.5)) / COUNT, out = Math.sqrt(1 - y * y), turn = i * 2.39996 + twist, a: Point = [out * Math.cos(turn), y, out * Math.sin(turn)], side: Point = [-Math.sin(turn), 0, Math.cos(turn)], up: Point = [a[1] * side[2], a[2] * side[0] - a[0] * side[2], -a[1] * side[0]];
-      jelly.ball([0, -0.12, 0], (x, z, w) => {
-        const far = z > 0 ? 0.62 + 0.62 * z : 0.62 + 0.1 * z, thick = 0.19 * (z > 0 ? (1 - z) ** 0.55 : 1);
-        return [0, 1, 2].map((k) => far * a[k]! + thick * (x * side[k]! + w * up[k]!)) as unknown as Point;
-      }, { rows: 10, round: 9, paint: (_x, z) => ({ glow: glow * smooth(0.35, 0.95, z) }) });
+  /** Three together, with bloom on them. */
+  blueberries: ({ own, leaf = LEAF, sugar = 0, random }) => {
+    const jelly = new Shape(), bloom = mixed(own, [214, 224, 255], 0.42);
+    for (const [x, z, size, lean] of [[-0.50, 0.22, 0.66, 0.35], [0.54, 0.30, 0.60, -0.35], [0.05, -0.52, 0.62, 0]] as const) {
+      const turn = TURN * random();
+      jelly.ball([x, size - 1, z], (a, b, c) => {
+        // The crown looks up and a little aside.
+        const p = Math.cos(lean) * a + Math.sin(lean) * b, q = -Math.sin(lean) * a + Math.cos(lean) * b, away = angleFromTop(q);
+        const out = 1 + 0.13 * hill(away - 0.36, 0.09) * (0.30 + 0.70 * Math.max(0, Math.cos(5 * (Math.atan2(c, p) + turn)))) - 0.15 * hill(away, 0.24);
+        return [size * a * out, 0.94 * size * b * out, size * c * out];
+      }, {
+        rows: 48, round: 60, paint: (a, b, c) => {
+          const q = -Math.sin(lean) * a + Math.cos(lean) * b, away = angleFromTop(q), much = smooth(0.25, 0.9, 0.5 + 0.35 * Math.sin(3 * a + turn) * Math.sin(4 * c + 1) + 0.25 * b);
+          const shade = mixed(own, [0, 0, 0], 0.22);
+          return { dye: mixed(shade, mixed(own, bloom, much), smooth(0.16, 0.46, away)), milk: 0.28 * much * smooth(0.3, 0.6, away), sugar: sugar * smooth(0.45, 0.7, away) };
+        },
+      });
     }
-    return { jelly, plant: new Shape().stalk([[-0.1, 0.50, -0.55], [-0.16, 0.75, -0.90], [-0.05, 0.85, -1.20]], stalk).leaf([-0.14, 0.72, -0.84], -2.7, 0.8, leaf, 0.36) };
+    return { jelly, plant: new Shape().leaf([0.10, -0.30, -0.95], -1.1, 0.95, leaf, 0.42).leaf([-0.05, -0.30, -0.90], -2.5, 0.80, leaf, 0.42) };
   },
-  /** Half a dark fruit, full of shining seeds. */
-  seeds: ({ own, other, glow = 0, random }) => {
-    const CUT = 0.10, line: [number, number][] = [];
-    for (let i = 0; i <= 10; i++) line.push([0.082 * i, CUT - 0.14 * Math.cos((i / 10) * (Math.PI / 2))]);
-    line.push([0.90, CUT + 0.04], [0.99, CUT]);
-    for (let i = 1; i <= 14; i++) line.push([1.02 * Math.cos((i / 14) * (Math.PI / 2)), CUT - (1 + CUT) * Math.sin((i / 14) * (Math.PI / 2))]);
-    // By day the pulp has to stand out from pale ground.
-    const pulp: Paint = glow ? { dye: [236, 224, 246], milk: 0.25 } : { dye: mixed(own, [255, 255, 255], 0.30), milk: 0.7, matt: 0.7 };
-    const jelly = new Shape().turned(line, (x, y, z) => (Math.hypot(x, z) < 0.86 && y > CUT - 0.2 ? pulp : { dye: own }), 56), start = TURN * random();
-    for (let i = 0; i < 19; i++) {
-      const out = 0.72 * Math.sqrt((i + 0.4) / 19), turn = i * 2.39996 + start;
-      jelly.ball([out * Math.cos(turn), CUT + 0.02, out * Math.sin(turn)], scaled(0.145, round), { rows: 8, round: 11, paint: (_x, y) => ({ dye: other?.dye ?? own, glow: glow * smooth(-0.4, 0.9, y) }) });
+  /** Half a dragon fruit: white flesh with fine seeds in a rosy skin, whose tips are green. */
+  dragonfruit: ({ own, random }) => {
+    const CUT = 0.14, FACE = 16, line: [number, number][] = [], jelly = new Shape(), plant = new Shape(), start = TURN * random();
+    for (let i = 0; i <= FACE; i++) line.push([(0.88 * i) / FACE, CUT + 0.05 * hill(i / FACE, 0.7)]);
+    line.push([0.97, CUT - 0.03]);
+    for (let i = 1; i <= 14; i++) line.push([Math.cos((i / 14) * (Math.PI / 2)), CUT - 0.03 - (0.97 + CUT) * Math.sin((i / 14) * (Math.PI / 2))]);
+    const pink = mixed(own, [255, 120, 190], 0.25), long = (z: number): number => 1.16 * z;
+    jelly.skin(line.length - 1, 80, (row, turn) => {
+      const [out, up] = line[Math.round(row * (line.length - 1))]!;
+      return [0.94 * out * Math.cos(TURN * turn), up, long(out * Math.sin(TURN * turn))];
+    }, (row) => {
+      const out = line[Math.round(row * (line.length - 1))]![0], isFace = row <= FACE / (line.length - 1);
+      return isFace && out < 0.86 ? { dye: mixed([255, 250, 250], pink, smooth(0.74, 0.84, out)), milk: 0.72, matt: 0.55 } : { dye: pink, milk: 0.25 };
+    }, { painted: (row) => [row, 0, 0] });
+    for (let i = 0; i < 46; i++) {
+      const out = 0.70 * Math.sqrt((i + 0.6) / 46), turn = i * 2.39996 + start + 0.3 * random();
+      jelly.ball([0.94 * out * Math.cos(turn), CUT + 0.055 * hill(out / 0.88, 0.7), long(out * Math.sin(turn))], scaled(0.020, round), { rows: 5, round: 6, paint: () => ({ dye: [70, 60, 74], milk: 1 }) });
+    }
+    for (let i = 0; i < 9; i++) {
+      const turn = (TURN * (i + 0.3 * random())) / 9 + start, x = 0.80 * Math.cos(turn), z = long(0.84 * Math.sin(turn));
+      plant.leaf([x, -0.14, z], turn + 0.35, 0.52, i % 2 ? [0.85, 0.20, 0.38] : [0.50, 0.62, 0.16], 0.34, { rise: 0.35, bend: 0.25 });
+    }
+    return { jelly, plant };
+  },
+  /** Half a passion fruit: golden pulp in soft hills, wet, with a few dark seeds half sunk in it. */
+  passionfruit: ({ other, random }) => {
+    const CUT = 0.05, FACE = 24, start = TURN * random(), line: [number, number][] = [], gold: Point = other?.dye ?? [255, 200, 48], pale = mixed(gold, [255, 244, 190], 0.5);
+    const seeds = Array.from({ length: 13 }, (_, i) => ((out, turn) => [out * Math.cos(turn), out * Math.sin(turn), turn + random()] as const)(0.60 * Math.sqrt((i + 0.4) / 13), i * 2.39996 + start));
+    const hills = (x: number, z: number): number => Math.max(...seeds.map(([a, b]) => hill(Math.hypot(x - a, z - b), 0.13)));
+    for (let i = 0; i <= FACE; i++) line.push([(0.84 * i) / FACE, CUT - 0.05 * Math.cos((i / FACE) * (Math.PI / 2))]);
+    line.push([0.90, CUT + 0.05], [0.99, CUT]);
+    for (let i = 1; i <= 14; i++) line.push([1.01 * Math.cos((i / 14) * (Math.PI / 2)), CUT - (1 + CUT) * Math.sin((i / 14) * (Math.PI / 2))]);
+    const jelly = new Shape().skin(line.length - 1, 96, (row, turn) => {
+      const [out, up] = line[Math.round(row * (line.length - 1))]!, x = out * Math.cos(TURN * turn), z = out * Math.sin(TURN * turn);
+      return [x, up + (out < 0.80 && row < 0.65 ? 0.085 * hills(x, z) : 0), z];
+    }, (x, y, z) => {
+      const out = Math.hypot(x, z);
+      if (y < CUT - 0.12 || out > 0.93) return {};
+      return out > 0.80 ? { dye: [254, 242, 218], milk: 0.75, matt: 0.6 } : { dye: mixed(gold, pale, hills(x, z)), milk: 0.30 };
+    });
+    for (const [x, z, way] of seeds) {
+      const cx = Math.cos(way), cz = Math.sin(way);
+      jelly.ball([x, CUT + 0.028, z], (a, b, c) => [0.075 * a * cx - 0.045 * (1 - 0.3 * a) * c * cz, 0.035 * b, 0.075 * a * cz + 0.045 * (1 - 0.3 * a) * c * cx], { rows: 10, round: 14, paint: () => ({ dye: [84, 54, 44], milk: 0.9, matt: 0.4 }) });
     }
     return { jelly, plant: new Shape() };
   },
@@ -311,10 +396,14 @@ const KINDS: Kinds = {
   },
   /** Baked, with icing and sprinkles on it. */
   doughnut: ({ own, milk = 0.75, random }) => {
-    const jelly = new Shape().skin(26, 60, (row, around) => {
+    const jelly = new Shape().skin(60, 96, (row, around) => {
       const a = TURN * row, b = TURN * around, out = 0.76 + 0.44 * Math.cos(a);
       return [out * Math.cos(b), -0.56 + 0.43 * Math.sin(a), out * Math.sin(b)];
-    }, (x, y, z) => (y > -0.50 + 0.07 * Math.sin(5 * Math.atan2(z, x)) + 0.04 * Math.sin(9 * Math.atan2(z, x) + 1) ? { dye: own, milk } : { dye: [252, 214, 142], milk: 0.9 }), { isRing: true });
+    }, (x, y, z) => {
+      // Icing that has run down in tongues.
+      const angle = Math.atan2(z, x), icing = smooth(-0.02, 0.02, y + 0.50 - 0.07 * Math.sin(5 * angle) - 0.04 * Math.sin(9 * angle + 1));
+      return icing === 1 ? { dye: own, milk } : { dye: mixed([252, 214, 142], own, icing), milk: 0.9 };
+    }, { isRing: true });
     const inks: Point[] = [[255, 255, 255], [255, 226, 70], [120, 226, 246], [255, 118, 160], [168, 240, 120]];
     for (let i = 0; i < 22; i++) {
       const b = i * 2.39996, a = 1.55 + 1.7 * (random() - 0.5), out = 0.76 + 0.45 * Math.cos(a), lean = TURN * random(), cx = Math.cos(lean), cz = Math.sin(lean);
@@ -323,11 +412,11 @@ const KINDS: Kinds = {
     return { jelly, plant: new Shape() };
   },
   /** A jelly bean. */
-  bean: ({ milk = 0.88, other, random }) => {
+  bean: ({ own, milk = 0.88, other, random }) => {
     const second = (other?.dye ?? CREAM) as Point, spots = Array.from({ length: 16 }, () => [random(), random() * 0.5, 0.03 + 0.03 * random()] as const), isSpotted = random() < 0.5;
     return {
       jelly: new Shape().roll([[-1.12, -0.42, 0.42], [-0.62, -0.42, -0.12], [0.12, -0.42, -0.26], [0.78, -0.42, -0.02], [1.14, -0.42, 0.50]], (t) => 0.60 * Math.max(0, 1 - Math.abs(2 * t - 1) ** 3.2) ** 0.5, {
-        rows: 60, round: 40, paint: (t, _up, turn) => (isSpotted && spots.some(([a, b, r]) => Math.hypot(t - a, 1.5 * (turn - b)) < r) ? { dye: second, milk: 1 } : { milk }),
+        rows: 96, round: 64, paint: (t, _up, turn) => ((part) => (part ? { dye: mixed(own, second, part), milk } : { milk }))(isSpotted ? Math.max(...spots.map(([a, b, r]) => smooth(r, 0.6 * r, Math.hypot(t - a, 1.5 * (turn - b))))) : 0),
       }),
       plant: new Shape(),
     };
@@ -375,7 +464,7 @@ export function build(recipe: FruitRecipe, own: Point, kinds: Kinds = {}): Built
     ...built,
     paintOf(point) {
       const paint = built.jelly.paint[point]!;
-      return { dye: paint.dye ?? own, isOwn: !paint.dye || paint.dye === own, sugar: paint.sugar ?? sugar, glow: paint.glow ?? (glow && 0.25 * glow), milk: paint.milk ?? milk, moon: paint.moon ?? 0, matt: paint.matt ?? 0 };
+      return { dye: paint.dye ?? own, isOwn: !paint.dye || paint.dye === own, sugar: paint.sugar ?? sugar, glow: paint.glow ?? (glow && 0.25 * glow), milk: paint.milk ?? milk, matt: paint.matt ?? 0 };
     },
   };
 }

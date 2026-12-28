@@ -38,6 +38,8 @@ export interface Look {
   /** How the snake is marked beside the juice that runs in it: at most two, the first one below. */
   readonly marks: readonly Mark[];
   readonly jelly: Stuff;
+  /** How much dew lies on what one eats, 0 to 1. */
+  readonly dew?: number;
   readonly lamp: Lamp;
   /** Of the page, for each mood. */
   readonly ink: readonly Ink[];
