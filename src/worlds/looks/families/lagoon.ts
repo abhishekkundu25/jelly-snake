@@ -37,9 +37,9 @@ const flesh = (L: number, C: number, hue: number) => (chance: Dice): Partial<Fru
 const MANGO: Squeezed = ["mangocut", blush(0.62, 0.23, 30)];
 /** Watermelon, mango and coconut by the sea, the dark of sea grapes, and water as clear as glass. No green but that of rinds and leaves. */
 const PLATES: readonly Plate[] = [
-  [[["watermelon", 0.51, 0.220, 24], ["watermelon"], ["cherry"]], [["mango", 0.79, 0.160, 67], MANGO, ["melon"]], [["coconut water", 0.75, 0.127, 204], ["coconut"]], [["guava", 0.73, 0.159, -5], ["guava"], ["dragonfruit"]], [["sea grape", 0.62, 0.220, 295], ["grape"], ["plum"]], [["pineapple", 0.82, 0.168, 101], ["pineapplering"], ["star"]], [["deep water", 0.70, 0.168, 243]]],
-  [[["melon", 0.79, 0.150, 57], ["melon"], MANGO], [["coconut water", 0.76, 0.124, 198], ["coconut"]], [["watermelon", 0.52, 0.218, 25], ["watermelon"], ["cherry"]], [["star fruit", 0.83, 0.174, 104], ["star"], ["pineapplering"]], [["pink guava", 0.72, 0.169, 351], ["guava"], ["dragonfruit"]], [["dark sea grape", 0.62, 0.224, 301], ["grape"], ["plum"]], [["bay", 0.72, 0.158, 249]]],
-  [[["guava", 0.81, 0.147, 1], ["guava"]], [["sea grape", 0.60, 0.224, 289], ["grape"], ["blueberries"]], [["passion gold", 0.80, 0.146, 85], ["pineapplering"], MANGO], [["coconut water", 0.76, 0.118, 209], ["coconut"]], [["blood orange", 0.63, 0.208, 36], ["half", flesh(0.58, 0.22, 26)], ["watermelon"]], [["dragon fruit", 0.48, 0.239, 11], ["dragonfruit", blush(0.60, 0.25, 352)], ["cherry"]], [["sea glass", 0.69, 0.181, 235]]],
+  [[["watermelon", 0.54, 0.221, 27], ["watermelon"], ["cherry"]], [["mango", 0.76, 0.165, 65], MANGO, ["melon"]], [["coconut water", 0.74, 0.123, 200], ["coconut"]], [["guava", 0.77, 0.162, 331], ["guava"], ["dragonfruit"]], [["sea grape", 0.62, 0.225, 294], ["grape"], ["plum"]], [["pineapple", 0.83, 0.169, 103], ["pineapplering"], ["star"]], [["deep water", 0.70, 0.168, 243]]],
+  [[["melon", 0.78, 0.151, 59], ["melon"], MANGO], [["coconut water", 0.76, 0.120, 196], ["coconut"]], [["watermelon", 0.55, 0.221, 28], ["watermelon"], ["cherry"]], [["star fruit", 0.83, 0.174, 102], ["star"], ["pineapplering"]], [["dragon fruit", 0.67, 0.187, 329], ["dragonfruit"], ["guava"]], [["dark sea grape", 0.61, 0.224, 291], ["grape"], ["plum"]], [["bay", 0.72, 0.155, 249]]],
+  [[["guava", 0.79, 0.148, 328], ["guava"], ["dragonfruit"]], [["sea grape", 0.59, 0.223, 284], ["grape"], ["blueberries"]], [["passion gold", 0.82, 0.165, 96], ["pineapplering"], ["star"]], [["coconut water", 0.76, 0.110, 204], ["coconut"]], [["blood orange", 0.55, 0.205, 31], ["half", flesh(0.58, 0.22, 26)], ["watermelon"]], [["papaya", 0.75, 0.164, 60], ["melon"], MANGO], [["sea glass", 0.69, 0.184, 235]]],
 ];
 const REST: readonly Squeezed[] = [["watermelon"], ["coconut"], ["guava"], MANGO, ["grape"], ["blueberries"], ["melon"], ["star"], ["cherry"]];
 const LEAF: Rgb = [0.09, 0.36, 0.07], TWIG: Rgb = [0.22, 0.13, 0.06];
@@ -59,7 +59,7 @@ export function lagoon(seed: number): Look {
   const opening: Mood = moodOf([L + chance.sway(0.01), C, hue + chance.sway(7)], start.lamp, start.room, rare ? 0.20 : 0.44);
   const moods: Mood[] = [rare ? { ...opening, below: [0.010, 0.150, 0.140] } : opening, ...HOURS.map((hours) => (seed === 0 ? hours[0]! : chance.pick(hours))).map(([[l, c, h], lamp, room, caught, below]) => ({ ...moodOf([l, c, h + chance.sway(8)], lamp, room, caught), below }))];
   const plate = seed === 0 ? PLATES[0]! : chance.pick(PLATES), wanted = plate.map(([[name, l, c, h]]): Tone => [name, l + chance.sway(0.008), c, h + chance.sway(3)]);
-  const fruits = fruitsOf(chance, plate, seed === 0), stuff = { deep: 1.7, murk: 0.6, cloud: chance.between(0.32, 0.46), glow: rare ? 0.16 : 0 };
+  const fruits = fruitsOf(chance, plate, seed === 0), stuff = { deep: 1.7, murk: 0.6, cloud: chance.between(0.32, 0.46), glow: rare ? 0.16 : 0, lit: 1 };
   const chains: Mark = { kind: "points", size: seed === 0 ? 0.20 : chance.between(0.16, 0.26), strength: rare ? 2.2 : 2.6, form: 1, ink: rare ? [0.5, 1.2, 1.1] : [1.0, 1.05, 1.05] };
   return {
     title: start.title, rare, moods, ink: inksOf(moods, LIGHTS), fruits, kinds: FRUITS, marks: [chains], jelly: stuff, dew: 0.6,

@@ -1,7 +1,7 @@
 import space from "../../../picture/grounds/galaxy.glsl?raw";
 import type { Mood } from "../../../picture/moods";
 import type { FruitRecipe, Look, Mark } from "../../world";
-import { juice, type Rgb } from "../colour";
+import { cut, juice, type Rgb } from "../colour";
 import { dice, type Dice } from "../dice";
 import { mended, type Tone } from "../mend";
 import { isRipe } from "../ripe";
@@ -38,9 +38,9 @@ const PLUM: Squeezed = ["nebulaplum", blush(0.70, 0.22, 350)], PEACH: Squeezed =
 const DUSTED: Squeezed = ["blueberries", () => ({ sugar: 0.35 })];
 /** The colours of a clear night, violet, plum and midnight blue, and among them peach and gold like suns. */
 const BASKETS: readonly Basket[] = [
-  [[["nebula plum", 0.65, 0.235, 330], PLUM], [["sun peach", 0.78, 0.158, 51], PEACH, MANGO, ["papaya"]], [["midnight blue", 0.57, 0.216, 269], DUSTED], [["star gold", 0.90, 0.150, 94], ["star"], ["pineapplering"]], [["deep violet", 0.69, 0.188, 302], ["grape"], ["plum"]], [["rose", 0.68, 0.184, 2], ["raspberry"], PITAYA], [["comet", 0.80, 0.088, 290]]],
-  [[["melon gold", 0.90, 0.157, 76], MELON, ["pineapplering"]], [["deep violet", 0.57, 0.261, 305], PLUM, ["grape"]], [["blueberry", 0.67, 0.147, 257], DUSTED], [["dragon fruit", 0.67, 0.212, 341], PITAYA, ["raspberry"]], [["white peach", 0.80, 0.101, 36], PEACH, ["guava"]], [["cherry", 0.62, 0.238, 22], ["cherry"], ["pomegranate"]], [["moonlight", 0.84, 0.070, 270]]],
-  [[["black cherry", 0.63, 0.225, 16], ["cherry"], ["pomegranate"]], [["midnight blue", 0.61, 0.192, 272], DUSTED, ["grape"]], [["star gold", 0.89, 0.160, 90], ["star"], ["pineapplering"]], [["plum", 0.62, 0.238, 316], PLUM], [["sun peach", 0.79, 0.167, 55], PEACH, MELON], [["lilac", 0.76, 0.118, 317], ["grape"], ["plum"]], [["halo", 0.80, 0.091, 250]]],
+  [[["nebula plum", 0.65, 0.235, 330], PLUM], [["sun peach", 0.80, 0.158, 52], PEACH, MANGO, ["papaya"]], [["midnight blue", 0.56, 0.228, 270], DUSTED], [["star gold", 0.90, 0.150, 94], ["star"], ["pineapplering"]], [["deep violet", 0.69, 0.188, 302], ["grape"], ["plum"]], [["cherry", 0.63, 0.233, 20], ["cherry"], ["pomegranate"]], [["comet", 0.80, 0.086, 290]]],
+  [[["melon gold", 0.90, 0.157, 76], MELON, ["pineapplering"]], [["deep violet", 0.57, 0.263, 306], PLUM, ["grape"]], [["blueberry", 0.68, 0.148, 257], DUSTED], [["dragon fruit", 0.67, 0.210, 341], PITAYA, ["raspberry"]], [["sun peach", 0.78, 0.158, 51], PEACH, ["papaya"]], [["aurora", 0.79, 0.164, 143], ["muscat"], ["kiwi", (chance) => ({ other: cut(0.72, 0.235, 136 + chance.sway(6)), milk: 0.6 })]], [["moonlight", 0.84, 0.070, 270]]],
+  [[["black cherry", 0.63, 0.231, 17], ["cherry"], ["pomegranate"]], [["midnight blue", 0.61, 0.192, 272], DUSTED, ["grape"]], [["star gold", 0.89, 0.160, 90], ["star"], ["pineapplering"]], [["plum", 0.62, 0.252, 317], PLUM], [["sun peach", 0.79, 0.164, 55], PEACH, MELON], [["lilac", 0.77, 0.118, 317], ["grape"], ["plum"]], [["halo", 0.80, 0.091, 250]]],
 ];
 const REST: readonly Squeezed[] = [PLUM, PEACH, ["star"], ["cherry"], MELON, DUSTED, PITAYA, MARACUJA, ["grape"], ["raspberry"]];
 
@@ -61,7 +61,7 @@ export function galaxy(seed: number): Look {
     return { ...moodOf([i ? l : L + chance.sway(0.01), i ? c : C, now], STAR, room(now), 0.19), below: rare ? hole.glow : below };
   });
   const lights = rare ? 0.03 : LIGHTS, basket = seed === 0 ? BASKETS[0]! : chance.pick(BASKETS), wanted = basket.map(([[name, l, c, h]]): Tone => [name, l + chance.sway(0.008), c, h + chance.sway(3)]);
-  const fruits = fruitsOf(chance, basket, seed === 0), stuff = { deep: 1.9, murk: 0.4, cloud: 0.28, glow: chance.between(0.16, 0.20) };
+  const fruits = fruitsOf(chance, basket, seed === 0), stuff = { deep: 1.9, murk: 0.4, cloud: 0.28, glow: chance.between(0.16, 0.20), lit: 1 };
   const gas: Mark = { kind: "clouds", size: seed === 0 ? 0.9 : chance.between(0.7, 1.2), strength: 0.30, form: 1, shine: 1, speed: 0.8, ink: [1.25, 0.72, 1.10], other: [0.50, 0.95, 1.25] }, stars: Mark = { kind: "points", size: 0.20, strength: 1.9, ink: [1.05, 1.02, 1.10] };
   return {
     title: start.title, rare, moods, ink: inksOf(moods, lights), fruits, kinds: FRUITS, marks: [gas, stars], jelly: stuff, dew: 0.5,

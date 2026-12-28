@@ -35,11 +35,11 @@ type Squeezed = readonly [kind: string, more?: (chance: Dice) => Partial<FruitRe
 type Basket = readonly (readonly [tone: Tone, ...from: Squeezed[]])[];
 const flesh = (L: number, C: number, hue: number) => (chance: Dice): Partial<FruitRecipe> => ({ other: cut(L, C, hue + chance.sway(6)), milk: 0.6 }), blush = (L: number, C: number, hue: number) => (chance: Dice): Partial<FruitRecipe> => ({ other: juice("", L, C, hue + chance.sway(6)) });
 const MANGO: Squeezed = ["mangocut", blush(0.66, 0.22, 34)], PITAYA: Squeezed = ["dragonfruit", blush(0.60, 0.25, 355)], MARACUJA: Squeezed = ["passionfruit", blush(0.84, 0.18, 82)], KIWI: Squeezed = ["kiwi", flesh(0.72, 0.235, 136)];
-/** Dragon fruit and passion fruit, papaya and gold, and one deep green as an accent. */
+/** Dragon fruit and passion fruit, papaya and gold, and one deep green as an accent. No guava: its pale pink would be flesh on the ground. */
 const BASKETS: readonly Basket[] = [
-  [[["dragon fruit", 0.63, 0.250, 347], PITAYA], [["papaya", 0.71, 0.183, 50], ["papaya"], MANGO], [["passion fruit", 0.61, 0.203, 312], MARACUJA, ["grape"]], [["banana", 0.88, 0.160, 93], ["banana"], ["star"]], [["leaf", 0.72, 0.171, 147], KIWI, ["muscat"]], [["guava", 0.86, 0.099, 9], ["guava"]], [["orchid", 0.78, 0.120, 323]]],
-  [[["passion gold", 0.83, 0.167, 86], ["pineapplering"], ["banana"]], [["passion fruit", 0.60, 0.213, 318], MARACUJA, ["plum"]], [["dragon fruit", 0.65, 0.219, 342], PITAYA], [["leaf", 0.72, 0.166, 152], ["half", flesh(0.72, 0.235, 136)], KIWI], [["papaya", 0.68, 0.185, 46], ["papaya"], MANGO], [["pale guava", 0.83, 0.115, 9], ["guava"]], [["vanilla", 0.95, 0.078, 88]]],
-  [[["papaya", 0.83, 0.174, 62], MANGO, ["papaya"]], [["dragon fruit", 0.60, 0.266, 340], PITAYA], [["star fruit", 0.89, 0.170, 100], ["star"], ["pineapple"]], [["dark plum", 0.59, 0.209, 306], ["grape"], MARACUJA], [["leaf", 0.73, 0.165, 144], ["muscat"], KIWI], [["guava", 0.87, 0.127, -4], ["guava"]], [["hibiscus", 0.70, 0.185, 11]]],
+  [[["dragon fruit", 0.65, 0.254, 345], PITAYA], [["papaya", 0.71, 0.185, 50], ["papaya"], MANGO], [["passion fruit", 0.63, 0.210, 313], MARACUJA, ["grape"]], [["banana", 0.88, 0.160, 93], ["banana"], ["star"]], [["leaf", 0.73, 0.174, 147], KIWI, ["muscat"]], [["açaí", 0.64, 0.177, 266], ["blueberries"], ["plum"]], [["orchid", 0.78, 0.130, 318]]],
+  [[["passion gold", 0.83, 0.167, 86], ["pineapplering"], ["banana"]], [["passion fruit", 0.62, 0.205, 315], MARACUJA, ["plum"]], [["dragon fruit", 0.65, 0.219, 342], PITAYA], [["leaf", 0.73, 0.169, 152], ["half", flesh(0.72, 0.235, 136)], KIWI], [["papaya", 0.68, 0.187, 46], ["papaya"], MANGO], [["açaí", 0.63, 0.169, 265], ["blueberries"], ["plum"]], [["dew", 0.88, 0.090, 188]]],
+  [[["papaya", 0.83, 0.174, 62], MANGO, ["papaya"]], [["dragon fruit", 0.61, 0.268, 338], PITAYA], [["star fruit", 0.89, 0.170, 100], ["star"], ["pineapple"]], [["dark plum", 0.65, 0.229, 307], ["grape"], MARACUJA], [["leaf", 0.73, 0.160, 144], ["muscat"], KIWI], [["açaí", 0.63, 0.155, 264], ["blueberries"], ["plum"]], [["orchid", 0.78, 0.138, 322]]],
 ];
 const REST: readonly Squeezed[] = [PITAYA, ["papaya"], MANGO, ["banana"], ["muscat"], ["grape"], ["cherry"], ["star"], ["guava"], ["blueberries"], ["plum"]];
 
@@ -58,7 +58,7 @@ export function jungle(seed: number): Look {
   const start = rare ? rain : first, [L, C, hue] = start.ground, opening: Mood = { ...moodOf([L + chance.sway(0.012), C, hue + chance.sway(6)], start.lamp, start.room, 0.24), ...(rare && { below: ORCHIDS }) };
   const moods: Mood[] = [opening, ...HOURS.map((hours) => (seed === 0 ? hours[0]! : chance.pick(hours))).map(([[l, c, h], lamp, room, caught, below]) => ({ ...moodOf([l, c, h + chance.sway(7)], lamp, room, caught), below: rare ? ORCHIDS : below }))];
   const basket = seed === 0 ? BASKETS[0]! : chance.pick(BASKETS), wanted = basket.map(([[name, l, c, h]]): Tone => [name, l + chance.sway(0.008), c, h + chance.sway(3)]);
-  const fruits = fruitsOf(chance, basket, [0.20, 0.52, 0.12], seed === 0), stuff = { deep: 1.8, murk: 0.5, cloud: 0.32, glow: chance.between(0.14, 0.18) };
+  const fruits = fruitsOf(chance, basket, [0.20, 0.52, 0.12], seed === 0), stuff = { deep: 1.8, murk: 0.5, cloud: 0.32, glow: chance.between(0.14, 0.18), lit: 1 };
   const swirl: Mark = { kind: "bands", size: seed === 0 ? 1.5 : chance.between(1.1, 1.9), strength: 0.5, turns: seed === 0 ? 1 : chance.pick([-1, 1, 2]), ink: rare ? [1.35, 1.05, 1.25] : [1.35, 1.18, 0.62] };
   return {
     title: start.title, rare, moods, ink: inksOf(moods, LIGHTS), fruits, kinds: FRUITS, marks: [swirl], jelly: stuff, dew: 0.8,

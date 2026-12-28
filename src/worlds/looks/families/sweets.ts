@@ -22,11 +22,11 @@ const DARK: readonly Counter[] = [
 /** Juices that belong together, and the head at the end. */
 const CHORDS: readonly (readonly Tone[])[] = [
   [["strawberry", 0.63, 0.25, 12], ["tangerine", 0.72, 0.19, 52], ["custard", 0.90, 0.18, 96], ["pistachio", 0.85, 0.17, 145], ["bubblegum", 0.72, 0.14, 235], ["violet", 0.62, 0.22, 305], ["fizz", 0.84, 0.10, 190]],
-  [["raspberry", 0.60, 0.25, 0], ["blueberry", 0.52, 0.19, 275], ["rose", 0.78, 0.15, 355], ["cassis", 0.54, 0.22, 325], ["lilac", 0.76, 0.13, 305], ["currant", 0.60, 0.24, 25], ["milkshake", 0.80, 0.12, 195]],
-  [["grapefruit", 0.70, 0.20, 18], ["orange", 0.76, 0.18, 58], ["lemon", 0.89, 0.19, 98], ["lime", 0.86, 0.235, 136], ["blood orange", 0.62, 0.23, 32], ["lemonade", 0.80, 0.12, 200], ["pink lemonade", 0.78, 0.15, 355]],
-  [["blue raspberry", 0.68, 0.16, 240], ["spearmint", 0.80, 0.15, 165], ["bubble", 0.78, 0.17, 350], ["grape soda", 0.58, 0.22, 300], ["sea", 0.76, 0.12, 205], ["banana", 0.89, 0.18, 93], ["peach drop", 0.76, 0.16, 38]],
-  [["mango", 0.78, 0.18, 66], ["kiwi", 0.85, 0.23, 138], ["guava", 0.70, 0.20, 15], ["dragonfruit", 0.62, 0.26, 345], ["passion fruit", 0.60, 0.22, 310], ["papaya", 0.74, 0.18, 45], ["ice", 0.76, 0.12, 225]],
-  [["cotton candy", 0.80, 0.14, 350], ["baby blue", 0.78, 0.11, 235], ["fondant", 0.88, 0.11, 160], ["parma violet", 0.68, 0.17, 300], ["butter", 0.89, 0.18, 93], ["red heart", 0.62, 0.24, 22], ["mulberry", 0.66, 0.20, 325]],
+  [["raspberry", 0.60, 0.25, 0], ["blueberry", 0.52, 0.19, 275], ["honeycomb", 0.86, 0.17, 88], ["cassis", 0.54, 0.22, 325], ["lilac", 0.76, 0.13, 305], ["currant", 0.60, 0.24, 25], ["milkshake", 0.80, 0.12, 195]],
+  [["grapefruit", 0.64, 0.22, 16], ["orange", 0.76, 0.18, 58], ["lemon", 0.89, 0.19, 98], ["lime", 0.86, 0.235, 136], ["blood orange", 0.62, 0.23, 32], ["lemonade", 0.80, 0.12, 200], ["lavender", 0.76, 0.13, 308]],
+  [["blue raspberry", 0.68, 0.16, 240], ["spearmint", 0.80, 0.15, 165], ["bubble", 0.78, 0.17, 350], ["grape soda", 0.58, 0.22, 300], ["sea", 0.76, 0.12, 205], ["banana", 0.89, 0.18, 93], ["peach drop", 0.79, 0.15, 58]],
+  [["mango", 0.78, 0.18, 66], ["kiwi", 0.85, 0.23, 138], ["cherry", 0.61, 0.24, 22], ["dragonfruit", 0.62, 0.26, 340], ["passion fruit", 0.60, 0.22, 310], ["papaya", 0.76, 0.18, 52], ["ice", 0.76, 0.12, 225]],
+  [["cotton candy", 0.80, 0.14, 326], ["baby blue", 0.78, 0.11, 235], ["fondant", 0.88, 0.11, 160], ["parma violet", 0.68, 0.17, 300], ["butter", 0.89, 0.18, 93], ["red heart", 0.62, 0.24, 22], ["mulberry", 0.52, 0.20, 320]],
 ];
 const CREAMS: readonly Tone[] = [["vanilla", 0.97, 0.03, 90], ["coconut", 0.98, 0.01, 90], ["rose cream", 0.92, 0.07, 0], ["lemon cream", 0.96, 0.08, 100]];
 

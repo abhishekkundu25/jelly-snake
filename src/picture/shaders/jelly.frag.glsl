@@ -487,7 +487,8 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
     // It is thick to its very edge, where it curves down: there runs a line of light, white towards the lamp.
     float curve = smoothstep(0.015, 0.05, vHeight) * smoothstep(0.13, 0.06, vHeight), towards = 0.5 - 0.5 * sidewards / max(length(normal.xz), 1e-3);
     vec3 syrup = ground_ * exp(-stain * (0.30 + 1.0 * thick)) * (0.88 + 1.6 * net * thick) * (1.0 + 0.55 * curve * (1.0 - towards) - 0.22 * curve * towards);
-    syrup += 0.48 * lampNow * curve * pow(towards, 6.0);
+    // Not where it is only thin and nearly flat, or red would be salmon there.
+    syrup += 0.48 * lampNow * curve * pow(towards, 6.0) * smoothstep(0.12, 0.30, length(normal.xz));
     light = mix(light, syrup, low * uLit * smoothstep(0.0, 0.10, thick));
   }
 #endif

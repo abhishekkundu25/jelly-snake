@@ -43,24 +43,24 @@ const BASKETS: readonly Basket[] = [
     [["lime", 0.875, 0.249, 137], ["half", flesh(0.72, 0.235, 136)], ["apple"], ["pear"]], [["blueberry", 0.52, 0.22, 268], ["blueberries"]], [["grape", 0.60, 0.26, 306], ["grape"], ["raspberry"]], [["mint", 0.83, 0.15, 178]],
   ] },
   { title: "berries", rare: [["grape"], ["cherry"]], juices: [
-    [["strawberry", 0.628, 0.249, 24], ["strawberry"]], [["raspberry", 0.56, 0.24, 350], ["raspberry"], ["cherry"]], [["wild rose", 0.77, 0.17, 358], ["cherry"], ["apple"], ["plum"]],
+    [["strawberry", 0.628, 0.249, 24], ["strawberry"]], [["raspberry", 0.56, 0.24, 350], ["raspberry"], ["cherry"]], [["gooseberry", 0.89, 0.19, 108], ["grape"], ["plum"]],
     [["blackberry", 0.465, 0.193, 306], ["raspberry"], ["plum"]], [["bilberry", 0.54, 0.19, 262], ["blueberries"]], [["mulberry", 0.70, 0.20, 315], ["grape"], ["plum"]], [["sorrel", 0.82, 0.21, 138]],
   ] },
   { title: "citrus", rare: [["lemon"], ["orange"]], juices: [
     [["blood orange", 0.55, 0.217, 22], ["half", flesh(0.54, 0.23, 22)], ["orange"]], [["tangerine", 0.688, 0.21, 50], ["orange"], ["plum"]], [["kumquat", 0.784, 0.158, 82], ["mango"], ["apple"]],
-    [["lemon", 0.881, 0.2, 104], ["lemon"]], [["lime", 0.72, 0.23, 126], ["half", flesh(0.72, 0.24, 137)], ["lemon"], ["apple"]], [["grapefruit", 0.73, 0.19, 6], ["half", flesh(0.62, 0.23, 8)], ["plum"], ["apple"]], [["leaf", 0.559, 0.146, 152]],
+    [["lemon", 0.881, 0.2, 104], ["lemon"]], [["lime", 0.72, 0.23, 126], ["half", flesh(0.72, 0.24, 137)], ["lemon"], ["apple"]], [["pomelo", 0.75, 0.17, 328], ["plum"], ["grape"]], [["leaf", 0.559, 0.146, 152]],
   ] },
   { title: "tropics", rare: [["pineapple"], ["star"]], juices: [
     [["dragonfruit", 0.616, 0.236, 350], ["dragonfruit", blush(0.60, 0.25, 352)]], [["mango", 0.752, 0.18, 65], ["mango", blush(0.62, 0.23, 25)]], [["pineapple", 0.856, 0.183, 93], ["pineapple"], ["star"]],
     [["kiwi", 0.86, 0.235, 137], ["kiwi", flesh(0.72, 0.235, 136)], ["star"]], [["açaí", 0.56, 0.19, 268], ["blueberries"]], [["passion fruit", 0.48, 0.23, 308], ["passionfruit", blush(0.84, 0.18, 80)]], [["surf", 0.80, 0.14, 190]],
   ] },
   { title: "stone fruit", rare: [["plum"], ["cherry"]], juices: [
-    [["cherry", 0.523, 0.223, 17], ["cherry"]], [["apricot", 0.767, 0.162, 71], ["peach"], ["plum", blush(0.66, 0.22, 34)], ["orange"]], [["peach", 0.77, 0.16, 20], ["peach"], ["apple"]],
+    [["cherry", 0.523, 0.223, 17], ["cherry"]], [["apricot", 0.767, 0.162, 71], ["peach"], ["plum", blush(0.66, 0.22, 34)], ["orange"]], [["greengage", 0.80, 0.19, 130], ["plum"], ["apple"], ["grape"]],
     [["nectarine", 0.648, 0.225, 35], ["apple"], ["plum", blush(0.86, 0.17, 85)]], [["plum", 0.441, 0.175, 323], ["plum"], ["blueberries"]], [["mirabelle", 0.903, 0.179, 94], ["grape"], ["plum"]], [["damson", 0.56, 0.17, 280]],
   ] },
   { title: "harvest", rare: [["cherry"], ["pear"]], juices: [
     [["pomegranate", 0.545, 0.215, 11], ["pomegranate"], ["apple"]], [["persimmon", 0.749, 0.17, 45], ["orange"], ["apple"]], [["quince", 0.837, 0.217, 89], ["pear"], ["apple"]],
-    [["fig", 0.419, 0.179, 323], ["fig"], ["plum"]], [["sloe", 0.507, 0.159, 268], ["blueberries"], ["plum"]], [["heather", 0.771, 0.147, 330], ["grape"], ["plum"]], [["muscat", 0.852, 0.214, 132]],
+    [["fig", 0.419, 0.179, 323], ["fig"], ["plum"]], [["sloe", 0.507, 0.159, 268], ["blueberries"], ["plum"]], [["heather", 0.771, 0.147, 318], ["grape"], ["plum"]], [["muscat", 0.852, 0.214, 132]],
   ] },
 ];
 /** When all that a juice could come from are taken. */

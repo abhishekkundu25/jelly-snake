@@ -18,6 +18,16 @@ export const isRipe = (kind: string, hue: number): boolean => RIPE[kind]?.some((
 
 /** Red ones that are paler than this are not ripe yet, however right their hue is. */
 const PALEST: Readonly<Record<string, number>> = { cherry: 0.67, pomegranate: 0.67, watermelon: 0.70, strawberry: 0.70 };
+/** Red beside pale pink, or a pale salmon alone, is raw meat when it lies on the ground, however good each fruit looks. */
+export function isRaw(colours: Look["colours"]): boolean {
+  const all = colours.map(({ absorb: [r, g, b] }) => {
+    const [light, x, y] = even([Math.exp(-r), Math.exp(-g), Math.exp(-b)]);
+    return { light, strong: Math.hypot(x, y), hue: (Math.atan2(y, x) * 180) / Math.PI };
+  });
+  const isRed = all.some(({ light, strong, hue }) => hue > -8 && hue < 38 && strong > 0.17 && light < 0.70);
+  return all.some(({ light, strong, hue }) => light >= 0.70 && strong > 0.03 && ((isRed && hue > -28 && hue < 40) || (hue > -5 && hue < 45 && strong < 0.13)));
+}
+
 /** How far a juice may move from where its fruit was chosen, to be told from the others. */
 const STEP = 20;
 /** Whether all fruits still look ripe after their juices were moved apart. The last one has all colours. */

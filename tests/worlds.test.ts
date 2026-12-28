@@ -4,7 +4,7 @@ import { FRUITS } from "../src/picture/colours";
 import { fetchLook, isThere, lookOf } from "../src/worlds/looks";
 import { faults } from "../src/worlds/looks/mend";
 import { even, type Rgb } from "../src/worlds/looks/colour";
-import { isRipe } from "../src/worlds/looks/ripe";
+import { isRaw, isRipe } from "../src/worlds/looks/ripe";
 import type { FamilyId } from "../src/worlds/world";
 
 /** Those that have a look by now. */
@@ -54,6 +54,11 @@ test("no fruit has a colour that it cannot have when it is ripe", () => {
     });
   }
 });
+
+test("no juices lie there like raw meat: red beside pale pink, or salmon", () => {
+  for (const family of ["orchard", "midnight", "sweets", "lagoon", "jungle", "ice", "lava", "galaxy"] as const) for (const seed of [0, ...SEEDS.slice(0, 300)])
+    expect(isRaw(lookOf(family, seed).colours), `${family} ${seed}`).toBe(false);
+}, 60_000);
 
 test("every fruit is a closed skin of about its size", { timeout: 60_000 }, () => {
   const seen = new Set<string>();
