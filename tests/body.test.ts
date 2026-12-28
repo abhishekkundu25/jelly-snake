@@ -18,10 +18,10 @@ test("never explodes, whatever the way does", () => {
     for (let t = 0, round = seed; t < 40; t += dt) {
       const events = rules.step(dt, hand(t));
       body.step(dt, rules.truth, rules.lumps, events);
-      if (rules.truth.phase === "over") rules.restart((round += 10), true);
       const { skin, spine, spineCount } = body;
       for (let i = 0; i < 3 * skin.vertices; i++) if (!(Math.abs(skin.position[i]!) < 40)) throw new Error(`point ${i} at ${skin.position[i]} after ${t} s, seed ${seed}`);
       if (rules.truth.phase === "running" && spineCount) expect(Math.hypot(spine[0]! - rules.truth.head.x, spine[2]! - rules.truth.head.z)).toBeLessThan(0.2);
+      if (rules.truth.phase === "over") rules.restart((round += 10), true);
     }
   }
 });
