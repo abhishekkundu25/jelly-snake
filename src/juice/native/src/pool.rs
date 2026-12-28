@@ -35,6 +35,9 @@ const RIPPLE_LASTS: f32 = 0.35;
 /// How fast the colours are stirred at first, and for how long.
 const STIRS: f32 = 2.6;
 const STIR_LASTS: f32 = 0.5;
+/// How fast colours part again, and how much of one goes to its neighbours in a second.
+const PARTS: f32 = 0.36;
+const ROUNDS: f32 = 1.2;
 const NOBODY: u32 = u32::MAX;
 
 pub struct Pool {
@@ -613,23 +616,35 @@ impl Pool {
         }
     }
 
-    /// Lets colours that lie beside each other keep to themselves.
+    /// Lets colours that lie beside each other keep to themselves. A little of each goes to its neighbours first, or the line
+    /// between them would in time lie along the grid: like this its corners get round.
     #[inline(never)]
     pub fn part(&mut self, dt: f32) {
         let me = addr_of_mut!(*self);
+        let gives = (ROUNDS * dt).min(0.5);
         unsafe {
+            (*me).cells(|c| (*me).was[c] = (*me).share[c]);
             (*me).cells(|c| {
-                if (*me).depth[c] == 0.0 {
+                if (*me).depth[c] == 0.0 || c < WIDE + 1 || c > ALL - WIDE - 2 {
                     return;
                 }
-                let share = (*me).share[c];
+                let mut near = NONE;
+                let mut all = 0.0;
+                for (n, m) in [(c - 1, 2.0), (c + 1, 2.0), (c - WIDE, 2.0), (c + WIDE, 2.0), (c - WIDE - 1, 1.0), (c - WIDE + 1, 1.0), (c + WIDE - 1, 1.0), (c + WIDE + 1, 1.0)] {
+                    if (*me).depth[n] > 0.0 {
+                        near = [near[0] + (*me).was[n][0] * m, near[1] + (*me).was[n][1] * m];
+                        all += m;
+                    }
+                }
+                let kept = (*me).was[c];
+                let share = if all > 0.0 { [kept[0] * (1.0 - gives) + near[0] * (gives / all), kept[1] * (1.0 - gives) + near[1] * (gives / all)] } else { kept };
                 let square = [share[0].by(share[0]), share[1].by(share[1])];
                 let whole = |s: Shares| {
                     let a = s[0] + s[1];
                     a.x() + a.y() + a.z() + a.w()
                 };
                 let mean = whole(square);
-                let next = [share[0] + (square[0] - share[0] * mean) * (1.5 * dt), share[1] + (square[1] - share[1] * mean) * (1.5 * dt)];
+                let next = [share[0] + (square[0] - share[0] * mean) * (PARTS * dt), share[1] + (square[1] - share[1] * mean) * (PARTS * dt)];
                 let sum = 1.0 / whole(next).max(1e-6);
                 (*me).share[c] = [next[0] * sum, next[1] * sum];
             });

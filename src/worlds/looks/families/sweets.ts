@@ -4,6 +4,7 @@ import type { FruitRecipe, Look, Mark } from "../../world";
 import { even, juice, light, type Rgb } from "../colour";
 import { dice, type Dice } from "../dice";
 import { mended, type Tone } from "../mend";
+import { isRipe } from "../ripe";
 import { apart, bare, inksOf, moodOf, shown } from "../seen";
 
 /** What the counter is covered with, and the light on it. */
@@ -32,13 +33,13 @@ const CREAMS: readonly Tone[] = [["vanilla", 0.97, 0.03, 90], ["coconut", 0.98, 
 type Maker = (chance: Dice, other: FruitRecipe["other"]) => Partial<FruitRecipe>;
 const GREEN: Rgb = [0.10, 0.42, 0.14];
 const KINDS: Readonly<Record<string, Maker>> = {
-  wrapped: (chance, other) => ({ other, milk: 0.15, leaf: chance.pick<Rgb>([[1.15, 1.10, 1.04], [1.15, 0.86, 0.90], [0.86, 1.10, 1.12], [1.18, 1.05, 0.66]]) }),
+  wrapped: (chance, other) => ({ other, milk: 0.15, leaf: chance.pick<Rgb>([[1.30, 0.98, 1.04], [1.28, 0.86, 0.92], [0.90, 1.22, 1.24], [1.32, 1.16, 0.70]]) }),
   drop: (chance) => ({ sugar: chance.next() < 0.6 ? 0.6 : 0, milk: 0.1 }),
   lolly: (_, other) => ({ other, milk: 0.35 }),
   slice: () => ({ sugar: 0.75 }),
   ring: (_, other) => ({ other, sugar: 0.7 }),
   doughnut: () => ({ milk: 0.75 }),
-  bean: (_, other) => ({ other, milk: 0.88 }),
+  bean: () => ({ milk: 0.88 }),
   heart: (chance) => (chance.next() < 0.5 ? { sugar: 0.6, milk: 0.1 } : { milk: 0.3 }),
   cube: (_, other) => ({ other, sugar: 0.35, milk: 0.85 }),
   cane: (_, other) => ({ other, milk: 0.3 }),
@@ -59,7 +60,9 @@ export function sweets(seed: number): Look {
     const all = [...CREAMS, ...[2, 3].map((k): Tone => ((tone) => [tone[0], Math.min(0.93, tone[1] + 0.12), 0.7 * tone[2], tone[3]])(wanted[(i + k) % 6]!))], good = all.filter((tone) => stands(tone) > 0.11);
     return juice(...(seed === 0 ? CREAMS[0]! : chance.pick(good.length ? good : [all.sort((a, b) => stands(b) - stands(a))[0]!])));
   };
-  const kinds = seed === 0 ? ["wrapped", "slice", "drop", "bean", "lolly", "heart", "ring"] : chance.mixed(Object.keys(KINDS)).slice(0, 7);
+  const shelf = seed === 0 ? ["wrapped", "slice", "drop", "bean", "lolly", "heart", "ring"] : chance.mixed(Object.keys(KINDS));
+  // Real fruit under sugar only in a colour it has.
+  const kinds = Array.from({ length: 7 }, (_, i) => shelf.splice(shelf.findIndex((kind) => i === 6 || isRipe(kind, wanted[i]![3])), 1)[0]!);
   const fruits = kinds.map((kind, i): FruitRecipe => ({ kind, seed: chance.whole(), ...KINDS[kind]!(chance, beside(i)) })).map((recipe, i) => ({ ...recipe, sugar: (recipe.sugar ?? 0) * (i < 6 && wanted[i]![1] > 0.75 ? 0.3 : 1) }));
   const stuff = { deep: 1.5, murk: 0.7, cloud: chance.between(0.8, 1.15), glow: 0 }, ink = chance.pick<Rgb>([[1.00, 0.95, 0.88], [1.02, 1.00, 0.97], [1.05, 0.84, 0.88], [1.05, 0.98, 0.76]]);
   const mark: Mark = seed === 0 ? { kind: "bands", size: 0.95, strength: 1, turns: 1, ink: [1, 0.95, 0.88] }

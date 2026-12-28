@@ -57,9 +57,9 @@ export function createJourney(kept: Kept) {
       worlds.splice(worlds.indexOf(family), 1);
       worlds.push(family);
     },
-    /** Another world than the last, if there is one: the newest most often, and rather one that was not seen for long. */
-    next(last: FamilyId, random: () => number): FamilyId {
-      const newest = this.open.at(-1), others = worlds.filter((family): family is FamilyId => isThere(family) && family !== last);
+    /** Another world than the last, if there is one that one can go to: the newest most often, and rather one that was not seen for long. */
+    next(last: FamilyId, random: () => number, isReady: (family: FamilyId) => boolean = () => true): FamilyId {
+      const newest = this.open.at(-1), others = worlds.filter((family): family is FamilyId => isThere(family) && family !== last && isReady(family));
       const shares = others.map((_, place) => 1 + (MISSED - 1) * (1 - place / Math.max(1, others.length - 1)) ** 2), at = others.indexOf(newest!);
       const mean = shares.reduce((all, share) => all + share, 0) / shares.length;
       if (at >= 0) shares[at] = Math.max(shares[at]!, NEWEST * mean);

@@ -157,7 +157,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   const mapHalf = [1, 1], field = [1, 1], screen = [1, 1], flood: Triple = [0, 0, 0], gush = [-9, 0], lumpAt: number[] = Array(4 * LUMPS).fill(0), lumpDye: number[] = Array(3 * LUMPS).fill(0);
   const shared = {
     uEye: { value: eye.place }, uViewProjection: { value: eye.viewProjection }, uClock: { value: 0 }, uHeat: { value: 0 }, uFine: { value: true as boolean },
-    uRoom: { value: room.texture }, uToLamp: { value: [0, 1, 0] as Triple }, uSpill: { value: 0 }, uGround: { value: [0, 0, 0, 0] as readonly number[] }, uGroundInk: { value: [0, 0, 0, 0, 0, 0] as readonly number[] }, uFloorMap: { value: floorMap.texture }, uMapped: { value: 0 }, uBelow: { value: light.now.below }, uSheen: { value: 0 }, uGroundAt: { value: [0, 0] as readonly number[] }, uStuff: { value: [0, 0, 0, 0] }, uMarks: { value: Array<number>(8).fill(0) }, uMarkForms: { value: Array<number>(8).fill(0) }, uMarkInks: { value: Array<number>(12).fill(1) }, uShell: { value: [0, 0, 0] as Readonly<Triple> }, uLampColor: { value: light.now.lamp }, uRoomColor: { value: light.now.room }, uFloor: { value: light.now.floor }, uCaught: { value: light.now.caught },
+    uRoom: { value: room.texture }, uToLamp: { value: [0, 1, 0] as Triple }, uSpill: { value: 0 }, uGround: { value: [0, 0, 0, 0] as readonly number[] }, uGroundInk: { value: [0, 0, 0, 0, 0, 0] as readonly number[] }, uFloorMap: { value: floorMap.texture }, uMapped: { value: 0 }, uBelow: { value: light.now.below }, uSheen: { value: 0 }, uGroundAt: { value: [0, 0] as readonly number[] }, uStuff: { value: [0, 0, 0, 0] }, uMarks: { value: Array<number>(8).fill(0) }, uMarkForms: { value: Array<number>(8).fill(0) }, uMarkInks: { value: Array<number>(12).fill(1) }, uShell: { value: [0, 0, 0] as Readonly<Triple> }, uDew: { value: 0 }, uLampColor: { value: light.now.lamp }, uRoomColor: { value: light.now.room }, uFloor: { value: light.now.floor }, uCaught: { value: light.now.caught },
     uKeyMap: { value: key.texture }, uGlowMap: { value: glow[1]!.texture }, uMapHalf: { value: mapHalf }, uMapMiddle: { value: eye.middle }, uField: { value: field }, uMapSize: { value: [1, 1] }, uGrid: { value: [1, 1] },
     uNear: { value: near.texture }, uDepth: { value: depth.texture }, uPhotons: { value: photons.texture }, uBusy: { value: busy.texture }, uNoise: { value: gpu.texture(32, 32, { format: BYTES, data: noise(32), filter: "linear", layers: 32 }) },
     uBack: { value: back.texture }, uScreen: { value: screen }, uMirror: { value: mirrorSoft.texture },
@@ -295,7 +295,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     shared.uGround.value = [grain, gloss, ...more], shared.uGroundAt.value = at, shared.uSheen.value = sheen, shared.uMapped.value = ground.maps ? 1 : 0;
     if (inks) shared.uGroundInk.value = inks.flat();
     shared.uStuff.value = [stuff.deep, stuff.murk, stuff.cloud, stuff.glow];
-    shared.uShell.value = stuff.shell ?? [0, 0, 0];
+    shared.uShell.value = stuff.shell ?? [0, 0, 0], shared.uDew.value = look.dew ?? 0;
     const own = [0, 1].map((i): Mark => marks[i] ?? { kind: "points", size: 1, strength: 0 });
     shared.uMarks.value = own.flatMap(({ kind, size, strength, turns = 0 }) => [strength ? MARKS[kind][0] : 0, size, strength, turns]);
     shared.uMarkForms.value = own.flatMap(({ kind, form = MARKS[kind][1], shine = 0, speed = MARKS[kind][2] }) => [form, shine, speed, 0]);
