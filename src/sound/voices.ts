@@ -1,4 +1,5 @@
 import type { Melody } from "../worlds/world";
+import { instrument } from "./instruments";
 import { HOLD } from "../body/gulp";
 
 // Make the short pull and the two bubbles on either side of the pop before the first bite.
@@ -32,56 +33,17 @@ function suction(ctx: BaseAudioContext) {
   return clip;
 }
 
-function rebound(ctx: BaseAudioContext, hz: number) {
-  const rate = 16000, clip = ctx.createBuffer(1, rate * .6, rate);
-  const samples = clip.getChannelData(0);
-  let phase = 0;
-  for (let i = 0; i < samples.length; i++) {
-    const t = i / rate;
-    const wobble = .049 * Math.sin(2 * Math.PI * 11 * t) * Math.exp(-t / .054);
-    phase += 2 * Math.PI * hz / rate * (1 - .27 * Math.exp(-t / .009) + wobble);
-    const envelope = Math.min(t / .007, 1, (.6 - t) / .012) * Math.exp(-t / .12);
-    samples[i] = envelope * (Math.sin(phase) + .29 * Math.exp(-t / .09) * Math.sin(phase * 2.004));
-  }
-  return clip;
-}
-
-type Voice = Melody["voice"];
-
-function mallet(ctx: BaseAudioContext, hz: number, glass: boolean) {
-  const rate = 16000, duration = glass ? 1.1 : .45;
-  const clip = ctx.createBuffer(glass ? 2 : 1, rate * duration, rate);
-  const left = clip.getChannelData(0), right = glass && clip.getChannelData(1);
-  for (let i = 0; i < left.length; i++) {
-    const t = i / rate, phase = 2 * Math.PI * hz * t;
-    const fade = Math.min(1, t / (glass ? .012 : .003), (duration - t) / .018);
-    if (right) {
-      // The centre holds pitch while two slightly different rims ring out to the sides.
-      const body = .385 * Math.sin(phase) * Math.exp(-t / .214);
-      const rim = .15 * Math.exp(-t / .132);
-      const strike = .105 * Math.sin(phase * 3.96) * Math.exp(-t / .044);
-      left[i] = fade * (body + strike + rim * Math.sin(phase * 1.991));
-      right[i] = fade * (body + strike + rim * Math.sin(phase * 2.009));
-    } else {
-      const string = Math.sin(phase + .13 * (1 - Math.exp(-t / .008)));
-      const pick = .27 * Math.sin(phase * 2) + .18 * Math.sin(phase * 3.005) + .08 * Math.sin(phase * 5);
-      left[i] = fade * (.93 * string * Math.exp(-t / .111) + pick * Math.exp(-t / .031));
-    }
-  }
-  return clip;
-}
-
 export function voices(ctx: BaseAudioContext) {
   const ceiling = ctx.createWaveShaper();
   ceiling.curve = Float32Array.from({ length: 1025 }, (_, i) => .65 * Math.tanh((i - 512) / 170));
   ceiling.connect(ctx.destination);
 
   const pull = suction(ctx);
-  const instruments = {
-    drop: { base: 294, low: rebound(ctx, 294), high: rebound(ctx, 588) },
-    bell: { base: 196, low: mallet(ctx, 196, true), high: mallet(ctx, 392, true) },
-    pluck: { base: 330, low: mallet(ctx, 330, false), high: mallet(ctx, 660, false) },
-  };
+  let current: ReturnType<typeof instrument> | undefined;
+  function prepare(name: Melody["instrument"]) {
+    if (current?.name !== name) current = instrument(ctx, name);
+    return current;
+  }
   const air = ctx.createBuffer(1, 16000, 16000);
   const data = air.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -142,15 +104,22 @@ export function voices(ctx: BaseAudioContext) {
     tone(out, at, f * 1.55, gain, .002, decay, f, 1.5 * decay);
   }
 
-  function strike(voice: Voice, at: number, x: number, f: number, gain: number, short = false) {
+  function strike(melody: Melody, at: number, x: number, f: number, gain: number, short = false) {
     const note = ctx.createBufferSource(), amp = ctx.createGain();
-    const { base, low, high } = instruments[voice];
+    const { base, low, high } = prepare(melody.instrument);
     const upper = f > base * 1.44;
     const rate = f / (upper ? 2 * base : base);
     note.buffer = upper ? high : low;
-    note.playbackRate.value = rate;
+    const name = melody.instrument;
+    const bend = name === "drum" ? 1.85 : name === "gourd" ? 1.32 : name === "marimba" ? .92 :
+      name === "zither" ? 1.04 : name === "synth" ? .5 : 1;
+    note.playbackRate.value = rate * bend;
+    if (bend !== 1) note.playbackRate.setTargetAtTime(rate, at, name === "zither" ? .063 : .015);
     amp.gain.value = gain;
-    if (short) amp.gain.setTargetAtTime(0, at + .011, .083);
+    if (short) {
+      const damp = melody.voice === "bell" ? .105 : melody.voice === "drop" ? .065 : .083;
+      amp.gain.setTargetAtTime(0, at + .011, damp);
+    }
     note.connect(amp).connect(pan(x));
     note.start(at);
     const end = at + (short ? .4 : note.buffer.duration / rate);
@@ -159,6 +128,7 @@ export function voices(ctx: BaseAudioContext) {
   }
 
   return {
+    prepare,
     get until() { return until; },
     stop(at: number, immediate: boolean) {
       if (immediate) bus?.disconnect();
@@ -166,10 +136,10 @@ export function voices(ctx: BaseAudioContext) {
       bus = undefined;
       until = 0;
     },
-    answer(voice: Voice, at: number, x: number, f: number, level: number) {
-      strike(voice, at, x, f, level, true);
+    answer(melody: Melody, at: number, x: number, f: number, level: number, sustain = false) {
+      strike(melody, at, x, f, level, !sustain);
     },
-    bite(voice: Voice, at: number, x: number, f: number, big: boolean) {
+    bite(melody: Melody, at: number, x: number, f: number, big: boolean, fullness: number) {
       const out = pan(x), size = .89 + Math.random() * .22;
       const pop = at + (big ? HOLD : .029 * size);
       const wet = ctx.createBufferSource();
@@ -178,7 +148,7 @@ export function voices(ctx: BaseAudioContext) {
       wet.connect(out);
       if (big) wet.start(pop, .029);
       else wet.start(at);
-      strike(voice, pop + .004, x, f, .424 * Math.min(1, 530 / f));
+      strike(melody, pop + .004, x, f, .424 * Math.min(1, 530 / f) * fullness);
       if (big) {
         // Silence the tails already ringing and let the pop land on the crown.
         output().gain.setValueAtTime(1, Math.max(0, at - .004)).linearRampToValueAtTime(0, at)
@@ -214,8 +184,8 @@ export function voices(ctx: BaseAudioContext) {
       tone(out, at, f, gain, .009, .029, f * 1.7);
       bubble(out, at + .017, f * 1.83, gain * .78);
     },
-    tail(voice: Voice, at: number, x: number, f: number, big: boolean) {
-      strike(voice, at, x, f, big ? .211 : .161, true);
+    tail(melody: Melody, at: number, x: number, f: number, big: boolean) {
+      strike(melody, at, x, f, big ? .211 : .161, true);
       bubble(pan(x), at + .023, 1.35 * f, .075);
     },
     rub(at: number, x: number, force: number) {

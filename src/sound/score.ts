@@ -13,11 +13,13 @@ function pitch(melody: Melody, place: number, degree: number) {
   return melody.roots[place] * 2 ** (semitones / 12);
 }
 
-export function score(ctx: BaseAudioContext, melody = melodyOf("orchard", 0)) {
+export function score(ctx: BaseAudioContext, initial?: Melody) {
   const band = voices(ctx);
+  let melody = initial ?? melodyOf("orchard", 0);
+  if (initial) band.prepare(initial.instrument);
   let bite = 0;
-  let reply: { time: number; x: number; degree: number } | undefined;
-  let from: Melody["voice"] | undefined;
+  const replies: { time: number; x: number; degree: number; level: number }[] = [];
+  let entered = false;
   let place = -1, time = 0, nextRub = 0, nextBubble = 0, deepest = 0;
   let coil = false, pressedX = 0;
   let wave: { start: number; next: number; best: boolean; place: number } | undefined;
@@ -26,15 +28,17 @@ export function score(ctx: BaseAudioContext, melody = melodyOf("orchard", 0)) {
   const chords: { time: number; x: number; f: number; gain: number; attack: number; decay: number }[] = [];
 
   function enter(next: Melody, audible = true) {
-    from = audible ? melody.voice : undefined;
+    band.prepare(next.instrument);
+    entered = audible;
     melody = next;
     bite = 0;
   }
 
   function clear(at: number, immediate = false) {
     band.stop(at, immediate);
-    from = undefined;
-    wave = release = ending = reply = undefined;
+    entered = false;
+    replies.length = 0;
+    wave = release = ending = undefined;
     coil = false;
     place = -1;
     nextBubble = nextRub = deepest = chords.length = 0;
@@ -49,13 +53,21 @@ export function score(ctx: BaseAudioContext, melody = melodyOf("orchard", 0)) {
 
   function hear(at: number, dt: number, truth: Truth, lumps: readonly Lump[], body: SnakeBody, events: readonly GameEvent[], previous: Truth["phase"]) {
     // An entry over the end picture reveals an unlock. An entry with start washes into play.
-    const previousVoice = from;
-    from = undefined;
-    if (previousVoice && previous === "over" && truth.phase === "over") {
+    const changed = entered;
+    entered = false;
+    if (changed && previous === "over" && truth.phase === "over") {
       clear(at);
-      [0, 3, 5, 8].forEach((d, i) => {
-        band.answer(melody.voice, at + [0, .066, .122, .23][i], -.48 + i * .32, pitch(melody, 0, d), .16);
-      });
+      if (melody.instrument === "halo") {
+        // Two arms turn in from the sides and settle on the octave.
+        [0, 8, 2, 7, 3, 5, 7, 3, 8, 0, 5].forEach((d, i) => {
+          const x = Math.cos(i * 2.63) * (1 - i / 10);
+          band.answer(melody, at + i * .211, x, pitch(melody, 0, d), .196, true);
+        });
+      } else {
+        [0, 3, 5, 8].forEach((d, i) => {
+          band.answer(melody, at + [0, .066, .122, .23][i], -.48 + i * .32, pitch(melody, 0, d), .16);
+        });
+      }
     }
     time += dt;
     const width = truth.dish.halfWidth;
@@ -73,21 +85,30 @@ export function score(ctx: BaseAudioContext, melody = melodyOf("orchard", 0)) {
           place = Math.min(4, Math.floor(truth.length / 25));
           bite = 0;
           if (previous === "bitten" || previous === "over") {
-            band.again(at, head, melody.roots[place], !!previousVoice && previousVoice !== melody.voice);
+            band.again(at, head, melody.roots[place], changed);
           }
           break;
         case "gulp": {
           const degree = Math.round(truth.heat * 8);
-          const { voice, tune } = melody;
-          band.bite(voice, at, head, pitch(melody, place, degree), event.fruit.big);
-          const step = tune[bite++ % tune.length];
-          reply = undefined;
+          const { instrument, tune, delays } = melody;
+          const i = bite++ % tune.length;
+          const colour = instrument === "felt" ? 1 - Math.exp((1 - bite) / 6) : 1;
+          band.bite(melody, at, head, pitch(melody, place, degree), event.fruit.big, .35 + .65 * colour);
+          replies.length = 0;
           if (!event.fruit.big && !event.fruit.rare) {
-            // Leap early, linger on repeated notes. Leave the feast and rainbow to their own runs.
-            const beat = voice === "bell" ? .091 : voice === "pluck" ? .053 : .074;
-            const leap = Math.abs(tune[bite % tune.length] - step);
-            const delay = beat * (leap === 0 ? 4 : leap <= 2 ? 3 : 2);
-            reply = { time: time + delay, x: -.65 * head, degree: step };
+            const delay = delays[i], step = tune[i];
+            if (colour) replies.push({ time: time + delay, x: -.65 * head, degree: step, level: (instrument === "spring" ? .086 : .122) * colour });
+            if (instrument === "gourd" && i % 2 === 0)
+              replies.push({ time: time + delay + .084, x: .48, degree: 0, level: .11 });
+            if (instrument === "synth")
+              replies.push({ time: time + delay + .072, x: head, degree: step < 4 ? step + 5 : step - 3, level: .097 });
+            if (instrument === "felt" && bite > 4)
+              replies.push({ time: time + delay + .041, x: .36, degree: -5, level: .133 * colour });
+            if (instrument === "harp" || instrument === "halo") {
+              const wide = instrument === "halo";
+              replies.push({ time: time + delay * (wide ? 1.67 : 1.46), x: (i % 2 ? 1 : -1) * (wide ? .91 : .42),
+                degree: step === 5 ? 8 : 5, level: wide ? .157 : .113 });
+            }
           }
           if (event.fruit.big) wave = { start: time + HOLD, next: 0, best: false, place };
           if (event.fruit.rare) chord([0, 1, 2, 3, 4, 5, 6, 7, 8], .084, .066, .095, .009, .094);
@@ -97,7 +118,7 @@ export function score(ctx: BaseAudioContext, melody = melodyOf("orchard", 0)) {
         case "grown": {
           // When the head reaches the top note, let the colour answer at the tail.
           const answer = truth.heat < .95 ? 0 : melody.tune[event.colour] ?? 0;
-          band.tail(melody.voice, at, along(truth.length), pitch(melody, place, answer), event.big);
+          band.tail(melody, at, along(truth.length), pitch(melody, place, answer), event.big);
           break;
         }
         case "best":
@@ -120,7 +141,8 @@ export function score(ctx: BaseAudioContext, melody = melodyOf("orchard", 0)) {
         case "bitten": {
           release?.(at);
           release = undefined;
-          wave = reply = undefined;
+          wave = undefined;
+          replies.length = 0;
           chords.length = 0;
           // The spine disappears as the jellies break away. Keep the whole path for the count.
           const count = Math.max(4, truth.score + 1);
@@ -154,10 +176,9 @@ export function score(ctx: BaseAudioContext, melody = melodyOf("orchard", 0)) {
         coil = false;
       }
 
-      if (reply && reply.time <= time + .033) {
-        band.answer(melody.voice, at + Math.max(0, reply.time - time), reply.x, pitch(melody, place, reply.degree),
-          melody.voice === "drop" ? .086 : .122);
-        reply = undefined;
+      while (replies.length && replies[0].time <= time + .033) {
+        const reply = replies.shift()!;
+        band.answer(melody, at + Math.max(0, reply.time - time), reply.x, pitch(melody, place, reply.degree), reply.level);
       }
       if (wave) {
         const distance = (time - wave.start) * FEEL.best.speed - 1;
