@@ -17,6 +17,7 @@ The snake game everybody knows, and the snake is real jelly. It swings in every 
 | Finger | Drag anywhere, the way it should swim |
 | Again | Click, tap or press a key |
 | Sound | M |
+| Keep the picture at the end | The small arrow in the corner |
 
 Brushing past yourself is free. Driving into yourself, or into the edge, is not.
 
