@@ -1,5 +1,5 @@
 # How a world looks
-`lookOf(family, seed)` in `src/worlds/looks` makes a `Look` (`src/worlds/world.ts`), and `picture.enter(look)` shows it from the next picture on. The picture knows no families, only the numbers in that record. The juice gets its colours from whoever calls `enter`.
+`lookOf(family, seed)` in `src/worlds/looks` makes a `Look` (`src/worlds/world.ts`), and `picture.enter(look)` shows it from the next picture on. Before that a late family is loaded with `fetchLook(family)`, and `picture.prepare(look)` in idle time sends off its ground until `picture.isPrepared(look)`. The picture knows no families, only the numbers in that record. The juice gets its colours from whoever calls `enter`.
 
 **Hand for the character, chance for the variety.** Each family has lists made by hand: grounds with their lamp, sets of juices that belong together, kinds of fruits, marks. The seed picks from each and moves the numbers a little. Seed 0 is the first world of a family; the first orchard is the one from before there were worlds. `title` and `rare` are part of the look ("blue moon"; one in fifty is an eclipse, chocolate, or golden hour).
 
@@ -10,7 +10,7 @@
 | Marks | none | stars that drift in the juice | bands of cream, or pearls |
 | Fruits | 17 kinds in 6 baskets (garden, berries, citrus, tropics, stone fruit, harvest), each with juices of its own | 10 kinds that shine | 13 kinds, sugared, creamy or in paper |
 
-**Everything is a uniform.** There is one set of shaders for all worlds, so nothing is compiled when a world opens. A fruit is built when it is first seen, since all seven at once would take longer than a picture may.
+**One jelly for all.** The jelly has one set of shaders, and worlds only differ in its numbers. Only the ground is a program of its own for each material, compiled in idle time. A fruit is built when it is first seen, since all seven at once would take longer than a picture may.
 
 **Fruits** (`src/picture/kinds.ts`): each kind is a function that puts skins and leaves together (`shape.ts`). A point of a skin says its dye and how much sugar, light and cream it has. Stripes run along the lines of the mesh, which is twisted for that, so their edges are sharp.
 
@@ -24,4 +24,25 @@
 That model was compared with drawn snakes in six cases: middle colours are off by 0.07 on average (OKLab, where the least distance asked for is 0.16), more where a highlight lies. So the picture itself is measured too: `WHAT=contrast node scripts/picture.mjs scripts/worlds.mjs`. `WHAT=sheet` puts 60 worlds side by side, `WHAT=fruits` shows every kind, `WHAT=still` one world.
 
 ## A new family
-Write `src/worlds/looks/<name>.ts`, add it to `FAMILIES` in `index.ts` and to `FamilyId`, and look at the sheet. New kinds of fruits go into `kinds.ts`, a new material into `ground.frag.glsl`, and a new mark into `jelly.frag.glsl`.
+Everything of a family is in files of its own, so that several people can add families at the same time. **Nothing in a shared file has to change.** If something shared is really missing, say so before you build it.
+
+1. **`src/worlds/looks/families/<id>.ts`** exports a function with the name of the family: `export function lagoon(seed: number): Look`. That is all it takes to be found by the game, the tests and the sheets. `midnight.ts` is the best one to copy from. It is loaded when somebody may soon come to it, with all that it imports.
+2. **The ground, `src/picture/grounds/<name>.glsl`**, imported with `?raw` as `ground.material`. One or both of
+   - `vec4 groundMap(vec2 xz)`: what does not move. It is drawn once into a map, and the jelly looks through to it, so wood, sand or paper is bent by the snake. rgb: how much more the floor (`Mood.floor`) throws back here, 0 to 2, 1 = as it is. Alpha: how much of `Mood.below`, the light that the ground has by itself, comes from here. It may be dear, but the map has only about 2000 points across.
+   - `vec3 groundLight(vec3 light, vec2 xz, vec4 key, vec3 view)`: in every picture, for what moves or glints. `key.a` is 1 where jelly is in the way of the lamp. Keep it to two or three reads of `uNoise`.
+
+   Both can use `uGround.x` (`grain`), `uGround.zw` (`more`), `uGroundInk[0..1]` (`inks`), `uGroundAt` (`at`), `uClock`, `uNoise` (smooth, without a seam, four different channels), `hash12`, and what is in `light.glsl`. If the ground lights by itself, tell its mean alpha as `ground.lights`, to `inksOf` as well, and give `ground` to `mended`, or the test of contrast does not know.
+3. **Marks**: at most two of `points`, `bands`, `balls`, `flakes`, `cells`, `clouds`, with numbers (see `Mark`). `node scripts/picture.mjs` with a few of them is the quickest way to find out.
+4. **Jelly and light**: `jelly` (`deep`, `murk`, `cloud`, `glow`, `shell`) and `lamp` (`from`, `window`, `wall`, `round`, `other`). With `glow` above 0 pools are drawn as wet stained glass. `Mood.below` is light from below.
+5. **What one eats**: the kinds in `src/picture/kinds.ts` are for everybody. Own ones go into `look.kinds`, in a file beside the family (`<id>-fruits.ts`), made of `Shape` (`src/picture/shape.ts`) and the helpers that `kinds.ts` exports. Points of a skin have `dye`, `sugar`, `glow`, `milk`, `matt` (for cut faces, which would only mirror the window). A `shy` fruit shows its own colour only when the head comes near.
+6. **Juices**: sets of seven (`Tone`: how light, how strong, which hue) through `mended`, which moves them apart. Keep the strength at 0.12 or more on dark ground, or they get grey.
+7. At least six named variations and a rare one (`rare`, one in fifty). Seed 0 is what everybody sees first.
+
+Look at it, each with its own `--port`:
+```
+WHAT=still WORLDS=lagoon:0 node scripts/picture.mjs scripts/worlds.mjs --port 5231 --query length=30 --out .builds/lagoon
+WHAT=sheet FAMILIES=lagoon ... --size 720x450      WHAT=fruits FAMILIES=lagoon ...      WHAT=contrast FAMILIES=lagoon ... --size 720x450 --ratio 1
+npx vitest run --dir tests tests/worlds.test.ts
+node scripts/perf-build.mjs new only=moments && node scripts/perf-picture.mjs new new world=lagoon:0 cost only=longest,feast,over port=5232
+```
+`MOOD=1` to `4` shows a still at 25, 50, 75 and 100.

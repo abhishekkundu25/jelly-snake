@@ -1,9 +1,10 @@
-import type { Mood } from "../../picture/moods";
-import type { FruitRecipe, Look, Pattern } from "../world";
-import { even, juice, light, type Rgb } from "./colour";
-import { dice, type Dice } from "./dice";
-import { mended, type Tone } from "./mend";
-import { apart, bare, inksOf, moodOf, shown } from "./seen";
+import pearl from "../../../picture/grounds/pearl.glsl?raw";
+import type { Mood } from "../../../picture/moods";
+import type { FruitRecipe, Look, Mark } from "../../world";
+import { even, juice, light, type Rgb } from "../colour";
+import { dice, type Dice } from "../dice";
+import { mended, type Tone } from "../mend";
+import { apart, bare, inksOf, moodOf, shown } from "../seen";
 
 /** What the counter is covered with, and the light on it. */
 interface Counter { readonly title: string; readonly ground: Rgb; readonly lamp: Rgb; readonly room: Rgb }
@@ -61,12 +62,12 @@ export function sweets(seed: number): Look {
   const kinds = seed === 0 ? ["wrapped", "slice", "drop", "bean", "lolly", "heart", "ring"] : chance.mixed(Object.keys(KINDS)).slice(0, 7);
   const fruits = kinds.map((kind, i): FruitRecipe => ({ kind, seed: chance.whole(), ...KINDS[kind]!(chance, beside(i)) })).map((recipe, i) => ({ ...recipe, sugar: (recipe.sugar ?? 0) * (i < 6 && wanted[i]![1] > 0.75 ? 0.3 : 1) }));
   const stuff = { deep: 1.5, murk: 0.7, cloud: chance.between(0.8, 1.15), glow: 0 }, ink = chance.pick<Rgb>([[1.00, 0.95, 0.88], [1.02, 1.00, 0.97], [1.05, 0.84, 0.88], [1.05, 0.98, 0.76]]);
-  const pattern: Pattern = seed === 0 ? { kind: "bands", size: 0.95, strength: 1, turns: 1, ink: [1, 0.95, 0.88] }
-    : chance.next() < 0.62 ? { kind: "bands", size: chance.between(0.55, 1.5), strength: 1, turns: chance.pick([-2, -1, 0, 1, 1, 2]), ink } : { kind: "pearls", size: chance.between(0.30, 0.55), strength: 1, ink };
+  const mark: Mark = seed === 0 ? { kind: "bands", size: 0.95, strength: 1, turns: 1, ink: [1, 0.95, 0.88] }
+    : chance.next() < 0.62 ? { kind: "bands", size: chance.between(0.55, 1.5), strength: 1, turns: chance.pick([-2, -1, 0, 1, 1, 2]), ink } : { kind: "balls", size: chance.between(0.30, 0.55), strength: 1, ink };
   return {
-    title: first.title, rare, moods, ink: inksOf(moods), fruits, pattern, jelly: stuff,
+    title: first.title, rare, moods, ink: inksOf(moods), fruits, marks: [mark], jelly: stuff,
     colours: mended(wanted, { moods, fruits, jelly: stuff }),
-    ground: { material: "pearl", grain: rare ? 0.05 : chance.between(0.05, 0.10), gloss: 0, at: [chance.between(0, 30), chance.between(0, 30)] },
+    ground: { material: pearl, grain: rare ? 0.05 : chance.between(0.05, 0.10), gloss: 0, at: [chance.between(0, 30), chance.between(0, 30)] },
     lamp: { from: [(chance.next() < 0.3 && seed !== 0 ? 1 : -1) * 0.62, 0.62, -0.60], window: [18, 17.5, 17.5], wall: [0.18, 0.15, 0.17], round: 0 },
   };
 }

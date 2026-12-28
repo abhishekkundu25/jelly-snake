@@ -207,7 +207,8 @@ export function createGpu(canvas: HTMLCanvasElement) {
       gl.bindBuffer(kind, (part.buffer ??= gl.createBuffer()));
       // With room to spare, since a new one costs much more than to write into one that is there.
       if (part.room < count) gl.bufferData(kind, (part.room = Math.ceil(1.5 * count)) * array.BYTES_PER_ELEMENT, gl.DYNAMIC_DRAW);
-      gl.bufferSubData(kind, 0, array, 0, count);
+      // A count of 0 would mean all of the array.
+      if (count) gl.bufferSubData(kind, 0, array, 0, count);
       if (isFirst && name !== "index") {
         const place = NAMES.indexOf(name), isBytes = array instanceof Uint8Array;
         gl.enableVertexAttribArray(place);

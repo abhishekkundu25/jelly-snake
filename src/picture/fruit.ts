@@ -2,7 +2,7 @@ import type { SnakeBody } from "../contract";
 import type { FruitRecipe } from "../worlds/world";
 import type { Colour } from "./colours";
 import { Mesh } from "./gl";
-import { build } from "./kinds";
+import { build, type Kinds } from "./kinds";
 import { cross, dot } from "./vector";
 
 type Piece = SnakeBody["pieces"][number];
@@ -24,8 +24,8 @@ interface Model {
 /** A little larger than what the rules count, so that nobody misses a fruit that they seem to touch. */
 const LARGER = 1.22;
 
-function model(recipe: FruitRecipe, { dye: own }: Colour): Model {
-  const { jelly, plant, paintOf } = build(recipe, own), count = jelly.position.length / 3, dye = new Uint8Array(4 * count), finish = new Uint8Array(4 * count);
+function model(recipe: FruitRecipe, { dye: own }: Colour, kinds?: Kinds): Model {
+  const { jelly, plant, paintOf } = build(recipe, own, kinds), count = jelly.position.length / 3, dye = new Uint8Array(4 * count), finish = new Uint8Array(4 * count);
   for (let i = 0; i < count; i++) {
     const paint = paintOf(i);
     dye.set(paint.dye, 4 * i), dye[4 * i + 3] = paint.isOwn ? 255 : 0;
@@ -44,6 +44,7 @@ export type Dressed = Piece & { readonly model?: Model; /** How it is turned, sq
 export class Fruits {
   private recipes: readonly FruitRecipe[] = [];
   private colours: readonly Colour[] = [];
+  private kinds: Kinds | undefined;
   /** Made when they are seen for the first time, since all of them at once would take longer than a picture may. */
   private models: (Model | undefined)[] = [];
   /** Where each point of the ball is at rest, and how much there is of that in each direction. */
@@ -51,12 +52,17 @@ export class Fruits {
   private readonly weight = [1, 1, 1];
 
   /** One for each colour, and the rainbow at the end. */
-  enter(recipes: readonly FruitRecipe[], colours: readonly Colour[]): void {
-    this.recipes = recipes, this.colours = colours, this.models = [];
+  enter(recipes: readonly FruitRecipe[], colours: readonly Colour[], kinds?: Kinds): void {
+    this.recipes = recipes, this.colours = colours, this.kinds = kinds, this.models = [];
+  }
+
+  /** What it is dyed with while nobody is near, if that is another colour. */
+  shyOf(colour: number, rare: boolean): Colour | undefined {
+    return this.recipes[rare ? this.recipes.length - 1 : colour]?.shy;
   }
 
   dress({ id, colour, position }: Piece, rare: boolean): Dressed {
-    const kind = rare ? this.recipes.length - 1 : colour, own = (this.models[kind] ??= model(this.recipes[kind]!, this.colours[colour]!)), to = own.made, count = position.length / 3;
+    const kind = rare ? this.recipes.length - 1 : colour, own = (this.models[kind] ??= model(this.recipes[kind]!, this.colours[colour]!, this.kinds)), to = own.made, count = position.length / 3;
     if (this.rest.length !== position.length) this.learn(position);
     const { rest, weight } = this, m: number[] = Array(9).fill(0), c = [0, 0, 0, 1];
     for (let i = 0; i < 3 * count; i++) c[i % 3]! += position[i]! / count;

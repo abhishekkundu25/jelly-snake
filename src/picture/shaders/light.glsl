@@ -11,6 +11,9 @@ uniform vec2 uMapHalf; // half of what the maps show
 uniform vec2 uMapMiddle; // and the middle of it
 uniform sampler3D uNoise;
 uniform float uSpill; // how much of the light around the jelly lies on the ground
+uniform sampler2D uFloorMap; // what does not move of it: half of how much more the floor throws back, and where it lights by itself
+uniform float uMapped; // whether there is such a map
+uniform vec3 uBelow; // the light it has by itself
 
 vec3 roomAt(vec3 dir, float lod) { return textureLod(uRoom, dir, lod).rgb * uRoomColor; }
 
@@ -37,9 +40,9 @@ float poolAt(vec2 xz) {
 }
 
 // Light that comes back from the ground where so much of the lamp's gets to.
-vec3 lit(vec2 xz, vec4 key) {
+vec3 lit(vec2 xz, vec4 key, vec3 floor_) {
   vec3 dyed = key.rgb - min(key.r, min(key.g, key.b));
-  return uLampColor * poolAt(xz) * (uFloor * key.rgb + (uCaught - uFloor) * dyed) + uFloor * 0.40 * uRoomColor * (1.0 - 0.5 * key.a) + uCaught * uSpill * glowAt(xz);
+  return uLampColor * poolAt(xz) * (floor_ * key.rgb + (uCaught - floor_) * dyed) + floor_ * 0.40 * uRoomColor * (1.0 - 0.5 * key.a) + uCaught * uSpill * glowAt(xz);
 }
 
 // Wet stone by night: the moon lies on it on one side, and on the other it is darker.
@@ -48,4 +51,12 @@ vec3 moonlit(vec3 light, vec2 xz) {
   return light * (1.0 - 0.25 * smoothstep(0.6, 2.4, length(away))) + (uFloor + 0.003) * uLampColor * 1.5 * exp(-2.2 * dot(away, away));
 }
 
-vec3 floorAt(vec2 xz, float lod) { return lit(xz, keyAt(xz, lod)); }
+vec4 mapped(vec2 xz, float lod) { return textureLod(uFloorMap, mapUv(xz), lod) * vec4(vec3(2.0), 1.0); }
+
+vec3 floorAt(vec2 xz, float lod) {
+  vec4 key = keyAt(xz, lod);
+  if (uMapped == 0.0) return lit(xz, key, uFloor) + uBelow;
+  // The map is finer than the one of the light.
+  vec4 own = mapped(xz, lod + 1.0);
+  return lit(xz, key, uFloor * own.rgb) + uBelow * own.a;
+}

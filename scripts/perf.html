@@ -8,6 +8,7 @@
   import { createJuice } from "../src/juice";
   import { COLOURS, createPicture } from "../src/picture";
   import { createRules } from "../src/rules";
+  import * as looks from "../src/worlds/looks";
   import { person, SKILLS } from "../tests/players.ts";
 
   const canvas = document.querySelector("canvas"), STEP = 1 / 60;
@@ -88,6 +89,12 @@
 
   Object.assign(window, {
     names: Object.keys(scenes),
+    /** Another world for all that is shown from now on. */
+    async enter(family, seed) {
+      await looks.fetchLook?.(family);
+      const look = looks.lookOf(family, seed);
+      picture.enter(look), juice.paint(look.colours.map(({ dye: [r, g, b] }) => [r / 255, g / 255, b / 255]), true);
+    },
     size(width, height, ratio) {
       shape = [width, height];
       picture.resize(width, height, ratio);

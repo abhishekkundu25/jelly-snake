@@ -4,7 +4,7 @@ import { createBody } from "../../body";
 import { createJuice } from "../../juice";
 import { createRules } from "../../rules";
 import { createPicture } from "..";
-import { lookOf } from "../../worlds/looks";
+import { fetchLook, isThere, lookOf } from "../../worlds/looks";
 import { even, juice as mix } from "../../worlds/looks/colour";
 import * as seen from "../../worlds/looks/seen";
 import type { Colour } from "../colours";
@@ -13,7 +13,9 @@ import type { FamilyId, FruitRecipe, Look } from "../../worlds/world";
 const query = new URLSearchParams(location.search), number = (name: string, usual: number): number => Number(query.get(name) ?? usual);
 const picture = createPicture(document.getElementById("scene") as HTMLCanvasElement);
 const rules = createRules({ seed: number("seed", 3), aspect: innerWidth / innerHeight, best: number("best", 0), length: number("length", 30) });
-let look = lookOf((query.get("family") ?? "orchard") as FamilyId, number("world", 0));
+const first = (query.get("family") ?? "orchard") as FamilyId, families = ["orchard", "midnight", "sweets", "lagoon", "tea", "jungle", "ice", "lava", "ink", "arcade", "treasure", "galaxy"].filter(isThere);
+await Promise.all(families.map(fetchLook));
+let look = lookOf(first, number("world", 0));
 picture.enter(look);
 const juice = createJuice(look.colours.map(({ dye: [r, g, b] }) => [r / 255, g / 255, b / 255] as const));
 const body = createBody(), second = createBody();
@@ -108,9 +110,9 @@ function basket(world: Look, fruits: readonly { recipe: FruitRecipe; colour: Col
 }
 
 declare global {
-  interface Window { look: { enter: typeof enter; basket: typeof basket; worlds: { lookOf: typeof lookOf; juice: typeof mix; even: typeof even } & typeof seen; juice: typeof juice; step: typeof step; pose: typeof pose; draw: typeof draw; picture: typeof picture; rules: typeof rules; body: typeof body; truth: Truth | null; /** Of the snake that lies still. */ worn: number[] | null; /** Steers in the place of the one that finds fruit. */ hand: ((truth: Truth) => Wish) | null } }
+  interface Window { look: { enter: typeof enter; basket: typeof basket; worlds: { families: FamilyId[]; lookOf: typeof lookOf; juice: typeof mix; even: typeof even } & typeof seen; juice: typeof juice; step: typeof step; pose: typeof pose; draw: typeof draw; picture: typeof picture; rules: typeof rules; body: typeof body; truth: Truth | null; /** Of the snake that lies still. */ worn: number[] | null; /** Steers in the place of the one that finds fruit. */ hand: ((truth: Truth) => Wish) | null } }
 }
-window.look = { enter, basket, worlds: { lookOf, juice: mix, even, ...seen }, juice, step, pose, draw, picture, rules, body, truth: null, worn: null, hand: null };
+window.look = { enter, basket, worlds: { families, lookOf, juice: mix, even, ...seen }, juice, step, pose, draw, picture, rules, body, truth: null, worn: null, hand: null };
 picture.resize(innerWidth, innerHeight, devicePixelRatio);
 rules.restart(number("seed", 3), true);
 // Nothing moves until there is something to see.

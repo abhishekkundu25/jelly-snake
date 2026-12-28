@@ -3,28 +3,30 @@
 import type { FruitRecipe } from "../worlds/world";
 import { Shape, type Paint, type Point } from "./shape";
 
+/** How a fruit is put together, from what a recipe says of it. */
+export type Kinds = Readonly<Record<string, (asked: Asked) => Built>>;
 export interface Built { readonly jelly: Shape; readonly plant: Shape }
-interface Asked extends FruitRecipe { readonly own: Point; readonly random: () => number }
+export interface Asked extends FruitRecipe { readonly own: Point; readonly random: () => number }
 
-const LEAF: Point = [0.07, 0.30, 0.035], STALK: Point = [0.20, 0.10, 0.045], PAPER: Point = [1.15, 1.10, 1.04];
-const CREAM: Point = [250, 246, 232];
-const TURN = 2 * Math.PI;
+export const LEAF: Point = [0.07, 0.30, 0.035], STALK: Point = [0.20, 0.10, 0.045], PAPER: Point = [1.15, 1.10, 1.04];
+export const CREAM: Point = [250, 246, 232];
+export const TURN = 2 * Math.PI;
 
-const angleFromTop = (y: number): number => Math.acos(Math.min(1, Math.max(-1, y)));
-const hill = (x: number, wide: number): number => Math.exp(-((x / wide) ** 2));
-const smooth = (from: number, to: number, x: number): number => ((t) => t * t * (3 - 2 * t))(Math.max(0, Math.min(1, (x - from) / (to - from))));
-const round = (x: number, y: number, z: number): Point => [x, y, z];
-const scaled = (size: number, at: (x: number, y: number, z: number) => Point) => (x: number, y: number, z: number): Point => at(x, y, z).map((v) => size * v) as unknown as Point;
+export const angleFromTop = (y: number): number => Math.acos(Math.min(1, Math.max(-1, y)));
+export const hill = (x: number, wide: number): number => Math.exp(-((x / wide) ** 2));
+export const smooth = (from: number, to: number, x: number): number => ((t) => t * t * (3 - 2 * t))(Math.max(0, Math.min(1, (x - from) / (to - from))));
+export const round = (x: number, y: number, z: number): Point => [x, y, z];
+export const scaled = (size: number, at: (x: number, y: number, z: number) => Point) => (x: number, y: number, z: number): Point => at(x, y, z).map((v) => size * v) as unknown as Point;
 /** Presses the top of a ball in, as where a stalk grows. */
-const dimple = (deep: number, wide: number) => (x: number, y: number, z: number): Point => {
+export const dimple = (deep: number, wide: number) => (x: number, y: number, z: number): Point => {
   const out = 1 - deep * hill(angleFromTop(y), wide);
   return [x * out, y * out, z * out];
 };
 /** Longer along x, with a nipple at each end. */
 const citrus = (long: number, thin: number, tip: number) => (x: number, y: number, z: number): Point => [long * x + tip * Math.sign(x) * Math.abs(x) ** 14, thin * y, thin * z];
-const mixed = (a: Point, b: Point, part: number): Point => [0, 1, 2].map((k) => a[k]! + (b[k]! - a[k]!) * part) as unknown as Point;
+export const mixed = (a: Point, b: Point, part: number): Point => [0, 1, 2].map((k) => a[k]! + (b[k]! - a[k]!) * part) as unknown as Point;
 
-const KINDS = {
+const KINDS: Kinds = {
   /* The orchard */
   cherry: ({ leaf = LEAF, stalk = STALK }) => ({
     jelly: new Shape().ball([-0.56, -0.34, 0.18], scaled(0.68, dimple(0.20, 0.42))).ball([0.56, -0.34, -0.10], scaled(0.68, dimple(0.20, 0.42))),
@@ -361,16 +363,14 @@ const KINDS = {
     for (let i = 0; i < jelly.paint.length; i++) jelly.paint[i] = i % (ROUND + 1) >= ROUND / 2 ? { dye: second, milk: 1 } : { dye: own, milk };
     return { jelly, plant: new Shape() };
   },
-} satisfies Record<string, (asked: Asked) => Built>;
-
-export type Kind = keyof typeof KINDS;
+};
 
 /** Builds one. What the recipe says of sugar, light and cream goes for all points that say nothing of it themselves. */
-export function build(recipe: FruitRecipe, own: Point): Built & { paintOf(point: number): Required<Paint> & { isOwn: boolean } } {
+export function build(recipe: FruitRecipe, own: Point, kinds: Kinds = {}): Built & { paintOf(point: number): Required<Paint> & { isOwn: boolean } } {
   let seed = (recipe.seed % 2147483646) + 1;
   const random = (): number => (seed = (seed * 48271) % 2147483647) / 2147483647;
   random();
-  const { sugar = 0, glow = 0, milk = 0 } = recipe, make = KINDS[recipe.kind as Kind] as (asked: Asked) => Built, built = make({ ...recipe, own, random });
+  const { sugar = 0, glow = 0, milk = 0 } = recipe, make = kinds[recipe.kind] ?? KINDS[recipe.kind], built = make!({ ...recipe, own, random });
   return {
     ...built,
     paintOf(point) {

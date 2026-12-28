@@ -1,10 +1,10 @@
-import { colour, COLOURS } from "../../picture/colours";
-import { MOODS, TO_LAMP, WALL, WINDOW, type Mood } from "../../picture/moods";
-import type { FruitRecipe, Look, Pattern } from "../world";
-import { juice, type Rgb } from "./colour";
-import { dice, type Dice } from "./dice";
-import { mended, type Tone } from "./mend";
-import { inksOf, moodOf } from "./seen";
+import { colour, COLOURS } from "../../../picture/colours";
+import { MOODS, TO_LAMP, WALL, WINDOW, type Mood } from "../../../picture/moods";
+import type { FruitRecipe, Look } from "../../world";
+import { juice, type Rgb } from "../colour";
+import { dice, type Dice } from "../dice";
+import { mended, type Tone } from "../mend";
+import { inksOf, moodOf } from "../seen";
 
 /** Porcelain at an hour of the day. */
 interface Hour { readonly title: string; /** The same behind the name of a basket. */ readonly when: string; readonly ground: Rgb; readonly lamp: Rgb; readonly room: Rgb; readonly high: number }
@@ -82,11 +82,11 @@ function fruitsOf(chance: Dice, { juices, rare }: Basket): FruitRecipe[] {
 }
 
 export function orchard(seed: number): Look {
-  const jelly = { deep: 1.8, murk: 0.8, cloud: 0.42, glow: 0 }, clear: Pattern = { kind: "clear", size: 1, strength: 0 };
+  const jelly = { deep: 1.8, murk: 0.8, cloud: 0.42, glow: 0 };
   // As it was before there were worlds.
   if (seed === 0) return {
-    title: "", rare: false, colours: COLOURS, moods: MOODS, ink: inksOf(MOODS), jelly, pattern: clear,
-    ground: { material: "porcelain", grain: 0, gloss: 0, at: [0, 0] }, lamp: { from: TO_LAMP, window: WINDOW, wall: WALL, round: 0 },
+    title: "", rare: false, colours: COLOURS, moods: MOODS, ink: inksOf(MOODS), jelly, marks: [],
+    ground: { material: "", grain: 0, gloss: 0, at: [0, 0] }, lamp: { from: TO_LAMP, window: WINDOW, wall: WALL, round: 0 },
     fruits: ["cherry", "orange", "lemon", "half", "blueberry", "grape", "apple"].map((kind) => ({ kind, seed: 1 })),
   };
   const chance = dice(seed + 3), rare = chance.next() < 0.02, first = chance.pick(HOURS), [L, C, hue] = first.ground;
@@ -96,8 +96,8 @@ export function orchard(seed: number): Look {
   return {
     title: rare ? "golden hour" : basket.title ? `${basket.title} ${first.when}` : first.title, rare, moods, ink: inksOf(moods), fruits, jelly: stuff,
     colours: mended(wanted, { moods, fruits, jelly: stuff }),
-    ground: { material: "porcelain", grain: 0, gloss: 0, at: [0, 0] },
-    pattern: rare ? { kind: "pearls", size: 0.40, strength: 1, ink: [1.25, 0.95, 0.42] } : clear,
+    ground: { material: "", grain: 0, gloss: 0, at: [0, 0] },
+    marks: rare ? [{ kind: "balls", size: 0.40, strength: 1, ink: [1.25, 0.95, 0.42] }] : [],
     lamp: { from: [TO_LAMP[0] + chance.sway(0.08), first.high, TO_LAMP[2] + chance.sway(0.08)], window: WINDOW, wall: WALL, round: 0 },
   };
 }

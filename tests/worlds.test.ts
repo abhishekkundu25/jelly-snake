@@ -1,10 +1,14 @@
 import { expect, test } from "vitest";
 import { build } from "../src/picture/kinds";
 import { FRUITS } from "../src/picture/colours";
-import { lookOf } from "../src/worlds/looks";
+import { fetchLook, isThere, lookOf } from "../src/worlds/looks";
 import { faults } from "../src/worlds/looks/mend";
+import type { FamilyId } from "../src/worlds/world";
 
-const FAMILIES = ["orchard", "midnight", "sweets"] as const, SEEDS = Array.from({ length: 1000 }, (_, i) => i + 1);
+/** Those that have a look by now. */
+const FAMILIES = (["orchard", "midnight", "sweets", "lagoon", "tea", "jungle", "ice", "lava", "ink", "arcade", "treasure", "galaxy"] satisfies FamilyId[]).filter(isThere);
+await Promise.all(FAMILIES.map(fetchLook));
+const SEEDS = Array.from({ length: 1000 }, (_, i) => i + 1);
 
 test.each(FAMILIES)("a thousand worlds of %s: fruits and snake stand out from the ground, and no two juices look alike", { timeout: 60_000 }, (family) => {
   for (const seed of SEEDS) {
@@ -12,6 +16,12 @@ test.each(FAMILIES)("a thousand worlds of %s: fruits and snake stand out from th
     expect(faults(look), `seed ${seed}`).toEqual([]);
     expect(look.moods, `seed ${seed}`).toHaveLength(5);
   }
+});
+
+test.each(FAMILIES)("%s has a rare one, marks that can be drawn and at least six names", (family) => {
+  const looks = SEEDS.map((seed) => lookOf(family, seed));
+  expect(looks.every(({ marks }) => marks.length <= 2)).toBe(true);
+  expect(new Set(looks.map(({ title }) => title)).size).toBeGreaterThanOrEqual(7);
 });
 
 test.each(FAMILIES)("%s is whole, and the same again for the same seed", (family) => {
@@ -35,11 +45,12 @@ test.each(FAMILIES)("about one in fifty of %s is rare, and the rest are of many 
 test("every fruit is a closed skin of about its size", () => {
   const seen = new Set<string>();
   for (const family of FAMILIES) for (const seed of SEEDS.slice(0, 60)) {
-    const { fruits, colours } = lookOf(family, seed);
+    const { fruits, colours, kinds } = lookOf(family, seed);
     fruits.forEach((recipe, i) => {
-      if (seen.has(recipe.kind)) return;
-      seen.add(recipe.kind);
-      const { jelly: { position, index, seams } } = build(recipe, colours[i]!.dye), edges = new Map<string, number>();
+      const name = kinds?.[recipe.kind] ? `${family} ${recipe.kind}` : recipe.kind;
+      if (seen.has(name)) return;
+      seen.add(name);
+      const { jelly: { position, index, seams } } = build(recipe, colours[i]!.dye, kinds), edges = new Map<string, number>();
       expect(position.every(Number.isFinite), recipe.kind).toBe(true);
       const most = Math.max(...position.filter((_, k) => k % 3 !== 1).map(Math.abs)), low = Math.min(...position.filter((_, k) => k % 3 === 1));
       expect(most, recipe.kind).toBeGreaterThan(0.75);

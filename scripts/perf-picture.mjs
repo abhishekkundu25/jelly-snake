@@ -1,5 +1,5 @@
 // Compares two builds (scripts/perf-build.mjs) on the same frozen moments, pixel by pixel, then their cost in turns.
-// node scripts/perf-picture.mjs <old> <new> [webkit] [cost] [look] [same] [only=long,feast] [size=phone] [detail=0] [rounds=7] [walk=200]
+// node scripts/perf-picture.mjs <old> <new> [webkit] [cost] [look] [same] [only=long,feast] [size=phone] [detail=0] [world=midnight:0] [rounds=7] [walk=200]
 // `cost` measures the graphics chip, one picture after the other, and `same` leaves out the pixels.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium, webkit } from "./silent.mjs";
@@ -31,6 +31,8 @@ try {
       }
       return sides[0].names;
     }, { builds: [old, now], shape, detail: Number(option("detail", 0)) });
+    const world = option("world")?.split(":");
+    if (world) await page.evaluate(([family, seed]) => Promise.all(sides.map((side) => side.enter?.(family, Number(seed)))), world);
     const total = [0, 0];
     let most = 0;
     for (const [at, name] of [...names.filter((name) => (only ? only.includes(name) : true)), ...Array(walk).fill("walk")].entries()) {

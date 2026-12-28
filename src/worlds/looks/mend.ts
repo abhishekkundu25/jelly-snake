@@ -19,16 +19,19 @@ const THIN: Readonly<Record<string, number>> = { cane: 0.35, lolly: 0.35, ring: 
 const CUT: ReadonlySet<string> = new Set(["half", "kiwi"]);
 const finish = ({ kind, milk = 0, sugar = 0, glow = 0 }: FruitRecipe) => ({ milk, sugar, light: 0.4 * glow, thick: THIN[kind] ?? 0.78 });
 
+/** What decides about contrast beside the juices. The ground only counts if it lights by itself. */
+type Judged = Pick<Look, "fruits" | "jelly" | "moods"> & { readonly ground?: Pick<Look["ground"], "lights"> };
+
 export interface Fault { /** `dim` is a juice or a fruit against the ground for whoever is colour blind. `head` is the snake's own juice, which is all of it when a round begins, on the first ground. `flesh` is that of a cut fruit, against the ground. */ readonly kind: keyof typeof LEAST; readonly by: number; readonly one: number; /** The other juice, or -1 for the ground. */ readonly other: number; /** Whether it is lighter than that. */ readonly isLight: boolean }
 
 /** All that cannot be told apart well enough in it. */
-export function faults({ colours, fruits, jelly: stuff, moods }: Pick<Look, "colours" | "fruits" | "jelly" | "moods">): Fault[] {
-  const all: Fault[] = [], last = colours.length - 1;
+export function faults({ colours, fruits, jelly: stuff, moods, ground }: Judged & Pick<Look, "colours">): Fault[] {
+  const all: Fault[] = [], last = colours.length - 1, lights = ground?.lights ?? 0;
   moods.forEach((mood, m) => {
-    const shines = shown(bare(mood)), ground = even(shines), dark = blind(shines), look = (kind: Fault["kind"], one: number, colour: Colour, recipe?: FruitRecipe): void => {
-      const light = jelly(colour, stuff, mood, recipe && finish(recipe)), seen = even(light), by = apart(seen, ground), dim = Math.min(...blind(light).map((one, k) => apart(one, dark[k]!)));
-      if (dim < LEAST.dim) all.push({ kind: kind === "flesh" ? "flesh" : "dim", by: dim, one, other: -1, isLight: seen[0] > ground[0] });
-      if (by < LEAST[kind]) all.push({ kind, by, one, other: -1, isLight: seen[0] > ground[0] });
+    const shines = shown(bare(mood, lights)), under = even(shines), dark = blind(shines), look = (kind: Fault["kind"], one: number, colour: Colour, recipe?: FruitRecipe): void => {
+      const light = jelly(colour, stuff, mood, { ...(recipe && finish(recipe)), lights }), seen = even(light), by = apart(seen, under), dim = Math.min(...blind(light).map((one, k) => apart(one, dark[k]!)));
+      if (dim < LEAST.dim) all.push({ kind: kind === "flesh" ? "flesh" : "dim", by: dim, one, other: -1, isLight: seen[0] > under[0] });
+      if (by < LEAST[kind]) all.push({ kind, by, one, other: -1, isLight: seen[0] > under[0] });
     };
     colours.forEach((colour, one) => {
       look(m === 0 && one === last ? "head" : "ground", one, colour);
@@ -39,7 +42,7 @@ export function faults({ colours, fruits, jelly: stuff, moods }: Pick<Look, "col
     });
   });
   // The jelly keeps its colours in every mood, so the first one stands for all.
-  const first = colours.map((colour) => jelly(colour, stuff, moods[0]!)), whole = first.map(even), weak = first.map(blind);
+  const first = colours.map((colour) => jelly(colour, stuff, moods[0]!, { lights })), whole = first.map(even), weak = first.map(blind);
   for (let one = 0; one <= last; one++) for (let other = 0; other < one; other++) {
     const by = apart(whole[one]!, whole[other]!), least = Math.min(...weak[one]!.map((seen, k) => apart(seen, weak[other]![k]!))), isLight = whole[one]![0] > whole[other]![0];
     if (by < LEAST.juices) all.push({ kind: "juices", by, one, other, isLight });
@@ -56,7 +59,7 @@ const darkest = (hue: number): number => {
 };
 
 /** Moves the juices apart, a little at a time, until each can be told from the ground and from the others. */
-export function mended(wanted: readonly Tone[], rest: Pick<Look, "fruits" | "jelly" | "moods">): Colour[] {
+export function mended(wanted: readonly Tone[], rest: Judged): Colour[] {
   const now = wanted.map((tone) => [...tone] as [string, number, number, number]);
   for (let round = 0; round < ROUNDS; round++) {
     const colours = now.map(tones), wrong = faults({ ...rest, colours }).filter(({ kind }) => kind !== "flesh");

@@ -72,33 +72,36 @@ uniform vec3 uLumpDye[LUMPS];
 uniform int uLumpCount;
 uniform vec2 uGush; // a wave of light: where it is, and how strong
 uniform float uLength;
-uniform vec4 uPattern; // what it is marked with: 1 stars, 2 bands, 3 pearls, from one to the next, how strong, and how often a band goes round
-uniform vec3 uPatternInk;
+// Marks of the world: at most two, each a few numbers (Mark in src/worlds/world.ts).
+uniform vec4 uMarks[2]; // which one, from one to the next, how strong, and how often a band goes round
+uniform vec4 uMarkForms[2]; // form, shine and speed
+uniform vec3 uMarkInks[4]; // two colours for each
+uniform vec3 uShell; // what the skin takes from light besides
 
-// A swarm of small lights that drifts along in the juice, in three depths.
-vec3 starsAt(vec3 q, vec3 d, float enter, float thick, float pixel) {
-  float sum = 0.0;
+// A swarm of small lights that drifts along in the juice, in three depths, or chains of them.
+vec3 pointsAt(int m, vec3 q, vec3 d, float enter, float thick, float pixel) {
+  float sum = 0.0, form = uMarkForms[m].x, time = uClock * uMarkForms[m].z;
   for (int i = 0; i < 3; i++) {
-    float k = float(i), size = uPattern.y * (1.0 + 0.45 * k);
+    float k = float(i), size = uMarks[m].y * (1.0 + 0.45 * k);
     vec3 at = q + d * (enter + thick * (0.10 + 0.30 * k));
     // Where the skin bends the view most, they would be drawn out to lines.
     float stretched = smoothstep(3.0, 1.6, length(fwidth(at.xy)) / pixel);
-    vec3 drift = textureLod(uNoise, vec3(0.10 * at.x - 0.03 * uClock, 0.25 * at.y, 0.3 * k + 0.02 * uClock), 0.0).rgb - 0.5;
-    vec2 p = (at.xy + 0.5 * drift.xy - vec2((0.16 + 0.07 * k) * uClock, 0.0)) / size + 17.3 * k, cell = floor(p);
-    float a = hash12(cell), b = hash12(cell + 31.7), c = hash12(cell + 77.1);
+    vec3 drift = textureLod(uNoise, vec3(0.10 * at.x - 0.03 * time, 0.25 * at.y, 0.3 * k + 0.02 * time), 0.0).rgb - 0.5;
+    vec2 p = (at.xy + 0.5 * drift.xy - vec2((0.16 + 0.07 * k) * time, 0.0)) / size + 17.3 * k, cell = floor(p);
+    float a = hash12(cell), b = mix(hash12(cell + 31.7), 0.5, form), c = hash12(cell + 77.1), line = mix(1.0, step(0.62, hash12(cell.yy + 5.3)), form);
     vec2 in_ = p - cell, border = smoothstep(0.0, 0.22, 0.5 - abs(in_ - 0.5)), off = (in_ - 0.18 - 0.64 * vec2(a, b)) * size;
     float own = mix(0.008, 0.034, c * c * c * c), r = max(own, 0.55 * pixel), far = dot(off, off) / (r * r);
-    sum += (0.6 + 0.4 * sin((1.0 + 2.0 * a) * uClock + 40.0 * b)) * (own * own) / (r * r) * smoothstep(0.45, 0.95, 0.5 + 1.8 * drift.z + 0.25 * c) * border.x * border.y * stretched * (exp(-far) + 0.12 * exp(-0.10 * far)) * (1.0 - 0.22 * k);
+    sum += line * (0.6 + 0.4 * sin((1.0 + 2.0 * a) * time + 40.0 * b)) * (own * own) / (r * r) * mix(smoothstep(0.45, 0.95, 0.5 + 1.8 * drift.z + 0.25 * c), 1.0, form) * border.x * border.y * stretched * (exp(-far) + 0.12 * exp(-0.10 * far)) * (1.0 - 0.22 * k);
   }
-  return uPattern.z * sum * uPatternInk;
+  return uMarks[m].z * sum * uMarkInks[2 * m];
 }
 
 // Balls of nacre in the juice.
-vec4 pearlsAt(vec3 q, vec3 d, vec3 t, vec3 side, vec3 u, vec2 room, vec3 lamp, vec3 lampNow, vec3 under, vec3 takes, float enter, float pixel) {
+vec4 ballsAt(int m, vec3 q, vec3 d, vec3 t, vec3 side, vec3 u, vec2 room, vec3 lamp, vec3 lampNow, vec3 under, vec3 takes, float enter, float pixel) {
   vec4 seen = vec4(0.0);
   if (d.z > -0.15) return seen;
   for (int i = 0; i < 2; i++) {
-    float high = (i == 0 ? -0.30 : 0.36) * room.y, size = uPattern.y * (i == 0 ? 1.0 : 1.18);
+    float high = (i == 0 ? -0.30 : 0.36) * room.y, size = uMarks[m].y * (i == 0 ? 1.0 : 1.18);
     vec2 p = (q.xy + d.xy * (high - q.z) / d.z) / size + 9.7 * float(i), cell = floor(p);
     float a = hash12(cell), b = hash12(cell + 31.7), c = hash12(cell + 77.1), r = size * mix(0.17, 0.30, c);
     vec3 middle = vec3((cell + 0.32 + 0.36 * vec2(a, b) - 9.7 * float(i)) * size, high);
@@ -108,12 +111,64 @@ vec4 pearlsAt(vec3 q, vec3 d, vec3 t, vec3 side, vec3 u, vec2 room, vec3 lamp, v
     if (is_ <= 0.0) continue;
     float meet = along - r * sqrt(max(1.0 - off * off, 0.0));
     vec3 n = normalize(o + d * meet), out3 = n.x * t + n.y * side + n.z * u;
-    vec3 nacre = uPatternInk * (0.90 + 0.10 * cos(6.2832 * (0.55 * n.z + 0.4 * n.x + c + vec3(0.0, 0.33, 0.67))));
+    vec3 nacre = uMarkInks[2 * m] * (0.90 + 0.10 * cos(6.2832 * (0.55 * n.z + 0.4 * n.x + c + vec3(0.0, 0.33, 0.67))));
     vec3 light = nacre * (lampNow * (0.10 + 0.42 * smoothstep(-0.5, 1.0, dot(n, lamp))) + 0.35 * under) + 0.06 * min(roomAt(reflect(d.x * t + d.y * side + d.z * u, out3), 1.0), vec3(9.0));
     light *= 1.0 - 0.45 * smoothstep(0.6, 1.0, off);
     seen = mix(seen, vec4(light * exp(-0.55 * takes * max(meet - enter, 0.0)), 1.0), is_);
   }
   return seen;
+}
+
+// Thin leaves in two depths, each turning about an axis of its own.
+vec4 flakesAt(int m, vec3 q, vec3 d, vec3 lamp, vec3 lampNow, vec3 under, vec3 takes, float enter, float thick, float pixel) {
+  vec4 seen = vec4(0.0);
+  vec3 form = uMarkForms[m].xyz;
+  for (int i = 0; i < 2; i++) {
+    float k = float(1 - i), size = uMarks[m].y * (1.0 + 0.3 * k), deep = thick * (0.22 + 0.42 * k);
+    vec2 p = ((q + d * (enter + deep)).xy - vec2((0.10 + 0.05 * k) * form.z * uClock, 0.0)) / size + 23.1 * k, cell = floor(p);
+    float a = hash12(cell), b = hash12(cell + 31.7), c = hash12(cell + 77.1), way = 6.2832 * b, tilt = 6.2832 * c + (0.5 + a) * form.z * uClock;
+    vec2 axis = vec2(cos(way), sin(way)), off = p - cell - 0.32 - 0.36 * vec2(a, b);
+    // Seen from the edge it is a line.
+    vec2 on = vec2(dot(off, axis), dot(off, vec2(-axis.y, axis.x)) / max(abs(cos(tilt)), 0.12));
+    float r = mix(0.16, 0.32, c), far = length(on) / (r * (0.86 + 0.14 * form.y * cos(3.0 * atan(on.y, on.x) + way) + 0.14 * cos(atan(on.y, on.x)))), blur = clamp(1.5 * pixel / (r * size), 0.04, 0.6), is_ = step(0.30, a) * (1.0 - smoothstep(1.0 - blur, 1.0 + blur, far));
+    vec3 n = vec3(axis.yx * vec2(-1.0, 1.0) * sin(tilt), abs(cos(tilt)));
+    float flash = pow(max(dot(n, normalize(lamp - d)), 0.0), 24.0);
+    vec3 light = uMarkInks[2 * m] * (lampNow * (0.12 + 0.34 * abs(dot(n, lamp)) + form.y * 5.0 * flash) + 0.35 * under);
+    seen = mix(seen, vec4(light * exp(-0.35 * takes * deep), 1.0), is_ * mix(1.0, 0.22 + 0.7 * smoothstep(0.55, 0.95, far) + flash, form.x));
+  }
+  return seen;
+}
+
+// Spots on the skin, or the lines between them: how much of the first colour and of the second.
+vec2 cellsAt(int m, float s, vec2 on, float wide, float pixel) {
+  vec2 p = vec2(s, atan(on.x, on.y) * wide) / uMarks[m].y;
+  p += 0.7 * (textureLod(uNoise, vec3(0.16 * p, 0.7), 0.0).rg - 0.5);
+  vec2 cell = floor(p);
+  float near = 9.0, next = 9.0, own = 0.0;
+  for (int i = 0; i < 9; i++) {
+    vec2 one = cell + vec2(i % 3, i / 3) - 1.0, off = one + 0.15 + 0.7 * vec2(hash12(one), hash12(one + 17.0)) - p;
+    float far = length(off);
+    if (far < near) next = near, near = far, own = hash12(one + 41.0);
+    else next = min(next, far);
+  }
+  float edge = next - near, soft = 0.03 + 2.0 * pixel / uMarks[m].y, spot = 1.0 - smoothstep(0.0, soft, near - 0.20 - 0.18 * fract(7.0 * own));
+  return mix(spot * vec2(step(own, 0.55), step(0.72, own)), vec2(1.0 - smoothstep(0.02, 0.05 + soft, edge), 0.35 * exp(-7.0 * edge)), uMarkForms[m].x);
+}
+
+// Clouds in the juice, or fine threads, that turn slowly as they drift.
+vec3 cloudsAt(int m, vec3 q, vec3 d, vec2 room, float enter, float thick) {
+  vec4 form = uMarkForms[m];
+  float turn = 0.12 * form.z * uClock, co = cos(turn), si = sin(turn);
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < 2; i++) {
+    vec3 at = q + d * (enter + thick * (0.25 + 0.45 * float(i)));
+    at = vec3(at.x - 0.10 * form.z * uClock, co * at.y - si * at.z, si * at.y + co * at.z) * 0.12 / uMarks[m].y;
+    vec4 a = textureLod(uNoise, at, 0.0);
+    vec4 b = textureLod(uNoise, 2.3 * at.yzx + 0.35 * a.xyz, 0.0);
+    float cloud = smoothstep(0.38, 0.85, 0.6 * a.r + 0.4 * b.g), thread = pow(max(1.0 - 3.2 * abs(0.6 * a.r + 0.4 * b.g - 0.5), 0.0), 5.0);
+    sum += mix(cloud, thread, form.x) * mix(uMarkInks[2 * m], uMarkInks[2 * m + 1], smoothstep(0.35, 0.65, 0.5 * (a.b + b.b)));
+  }
+  return uMarks[m].z * sum;
 }
 
 vec4 between(sampler2D list, float x, int row) {
@@ -159,7 +214,7 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
     vec3 leaving = refract(inward, -farNormal, BEND);
     beyond = leaving == vec3(0.0) ? floorAt(far.xz, 2.0) : outside(far, leaving);
   }
-  vec3 skin = 0.50 * absorbOf(textureLod(uSkin, vec2(s / uSkinWidths, 0.5), 0.0).rgb);
+  vec3 skin = 0.50 * absorbOf(textureLod(uSkin, vec2(s / uSkinWidths, 0.5), 0.0).rgb) + uShell;
   vec3 lampNow = uLampColor * poolAt(vWorld.xz), under = floorAt(vWorld.xz, 3.0);
 
   // The channel in which the juice runs. It ends round at both ends.
@@ -221,9 +276,13 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
     caught += left * isBefore * clear * CLOUD * slice * lightIn(takes, toWall(at.yz / room, lamp.yz / room), max(at.z + high, 0.0), lampNow, under);
   }
 #ifndef PLAIN
-  if (uPattern.x == 3.0) {
-    vec4 pearl = pearlsAt(q, d, t, side, u, room, lamp, lampNow, under, mean, enter, pixel) * cover * (1.0 - hasLump);
-    caught = mix(caught, pearl.rgb / max(pearl.a, 1e-3) * uPattern.z, pearl.a * uPattern.z), left *= 1.0 - pearl.a * uPattern.z;
+  for (int m = 0; m < 2; m++) {
+    vec4 own = vec4(0.0);
+    if (uMarks[m].x == 3.0) own = ballsAt(m, q, d, t, side, u, room, lamp, lampNow, under, mean, enter, pixel);
+    else if (uMarks[m].x == 4.0) own = flakesAt(m, q, d, lamp, lampNow, under, mean, enter, thick, pixel);
+    else continue;
+    own *= cover * (1.0 - hasLump);
+    caught = mix(caught, own.rgb / max(own.a, 1e-3) * uMarks[m].z, own.a * uMarks[m].z), left *= 1.0 - own.a * uMarks[m].z;
   }
 #endif
   left *= through;
@@ -237,13 +296,23 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   // Light of its own, most of it in the middle.
   light += GLOW * glowing(exp(-0.55 * mean)) * (1.0 - exp(-2.2 * thick)) * (0.35 + 0.65 * (1.0 - nearest * nearest)) * (1.0 - 0.6 * hasLump) * (1.0 + 0.8 * fresh);
 #ifndef PLAIN
-  if (uPattern.x == 1.0) light += cover * starsAt(q, d, enter, thick, pixel) * (1.0 - 0.8 * hasLump) * (1.0 + 1.5 * uHeat + 1.2 * fresh);
-  else if (uPattern.x == 2.0) {
-    // Cream that was pulled round the juice: near one sees it, and what is on the far side only shimmers.
-    vec2 on = q0.yz / room;
-    float bend = textureLod(uNoise, vec3(0.09 * s, 0.5, 0.2), 0.0).r - 0.5, phase = s / uPattern.y + uPattern.w * atan(on.x, on.y) / 6.2832 + 0.5 * bend, far3 = abs(fract(phase) - 0.5) * 2.0, soft3 = clamp(3.0 * pixel / uPattern.y, 0.02, 0.4);
-    float is_ = cover * smoothstep(0.34 + soft3, 0.34 - soft3, far3) * uPattern.z;
-    light = mix(light, uPatternInk * (lampNow * (0.10 + 0.40 * smoothstep(-0.6, 1.0, dot(normal, uToLamp))) + 0.40 * under) * mix(vec3(1.0), exp(-0.25 * mean), 0.5), is_ * (1.0 - 0.35 * hasLump));
+  for (int m = 0; m < 2; m++) {
+    vec4 mark = uMarks[m];
+    if (mark.x == 0.0) break;
+    float shine = uMarkForms[m].y;
+    vec3 matt = lampNow * (0.10 + 0.40 * smoothstep(-0.6, 1.0, dot(normal, uToLamp))) + 0.40 * under, dyed = mix(vec3(1.0), exp(-0.25 * mean), 0.5);
+    if (mark.x == 1.0) light += cover * pointsAt(m, q, d, enter, thick, pixel) * (1.0 - 0.8 * hasLump) * (1.0 + 1.5 * uHeat + 1.2 * fresh);
+    else if (mark.x == 2.0) {
+      // Cream that was pulled round the juice: near one sees it, and what is on the far side only shimmers. Or light that runs in it.
+      vec2 on = q0.yz / room;
+      float bend = textureLod(uNoise, vec3(0.09 * s, 0.5, 0.2), 0.0).r - 0.5, phase = s / mark.y + mark.w * atan(on.x, on.y) / 6.2832 + 0.5 * bend - uMarkForms[m].z * uClock, far3 = abs(fract(phase) - 0.5) * 2.0, soft3 = clamp(3.0 * pixel / mark.y, 0.02, 0.4), edge3 = uMarkForms[m].x;
+      float is_ = cover * smoothstep(edge3 + soft3, edge3 - soft3, far3) * mark.z;
+      light = mix(light, uMarkInks[2 * m] * matt * dyed, is_ * (1.0 - 0.35 * hasLump) * (1.0 - shine)) + shine * is_ * uMarkInks[2 * m] * (1.0 + uHeat + fresh);
+    } else if (mark.x == 5.0) {
+      vec2 much = cellsAt(m, s, q0.yz / room, room.x, pixel) * cover * mark.z;
+      light = mix(light, (uMarkInks[2 * m] * much.x + uMarkInks[2 * m + 1] * much.y) / max(much.x + much.y, 1e-3) * matt, min(much.x + much.y, 1.0) * (1.0 - 0.35 * hasLump) * (1.0 - shine));
+      light += shine * (uMarkInks[2 * m] * much.x + uMarkInks[2 * m + 1] * much.y) * (0.6 + 1.6 * uHeat + fresh);
+    } else if (mark.x == 6.0) light += cover * cloudsAt(m, q, d, room, enter, thick) * mix(0.5 * lampNow * exp(-0.8 * mean), vec3(1.0 + uHeat + 0.6 * fresh), shine) * (1.0 - exp(-3.0 * thick)) * (1.0 - 0.7 * hasLump);
   }
 #endif
 #ifndef PLAIN
@@ -298,6 +367,7 @@ uniform vec2 uScreen;
 uniform float uWet; // 1 while juice is fresh and once the snake has let go, 0 when it has settled to a film
 uniform sampler2D uStain; // which juices lie in the cells of the ground, how much of the first there is, and how much of both
 uniform float uCell;
+uniform float uSheen; // whether the moon lies on the ground
 uniform vec3 uPalette[PALETTE];
 
 // The dye of what lies here. The cells are far larger than a point of the picture, so the share of each juice is read softly
@@ -386,7 +456,7 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
     float net = pow(max(1.0 - 2.6 * abs(a.r - b.g), 0.0), 3.0), broad = smoothstep(0.30, 0.75, a.b);
     // Only its dye takes light here, no murk: clear glass.
     vec3 stain = takes - MURK;
-    vec3 glass = moonlit(floorAt(far.xz, 0.5), far.xz) * exp(-stain * 0.30 * there) + lampNow * there * glowing(exp(-stain * (0.30 + 0.50 * there))) * (0.12 + 0.22 * broad + 0.50 * net + 0.55 * rim * (0.9 + 0.5 * dot(normal, -uToLamp)));
+    vec3 ground_ = floorAt(far.xz, 0.5), glass = (uSheen > 0.0 ? moonlit(ground_, far.xz) : ground_) * exp(-stain * 0.30 * there) + lampNow * there * glowing(exp(-stain * (0.30 + 0.50 * there))) * (0.12 + 0.22 * broad + 0.50 * net + 0.55 * rim * (0.9 + 0.5 * dot(normal, -uToLamp)));
     light = mix(light, glass, low);
   }
 #endif

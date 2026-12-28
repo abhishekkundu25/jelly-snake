@@ -1,4 +1,5 @@
 import type { Colour } from "../picture/colours";
+import type { Kinds } from "../picture/kinds";
 import type { Mood } from "../picture/moods";
 
 /**
@@ -16,7 +17,8 @@ export interface World {
   readonly melody: Melody;
 }
 
-export type FamilyId = "orchard" | "midnight" | "sweets";
+/** All that there will be. Which of them have a look by now says `isThere` (looks/index.ts). */
+export type FamilyId = "orchard" | "midnight" | "sweets" | "lagoon" | "tea" | "jungle" | "ice" | "lava" | "ink" | "arcade" | "treasure" | "galaxy";
 
 /** Owned by whoever builds the picture. */
 export interface Look {
@@ -31,7 +33,10 @@ export interface Look {
   readonly ground: Ground;
   /** One for each colour that is a fruit, and that of the rainbow at the end. */
   readonly fruits: readonly FruitRecipe[];
-  readonly pattern: Pattern;
+  /** Fruits of its own, beside those in src/picture/kinds.ts. */
+  readonly kinds?: Kinds;
+  /** How the snake is marked beside the juice that runs in it: at most two, the first one below. */
+  readonly marks: readonly Mark[];
   readonly jelly: Stuff;
   readonly lamp: Lamp;
   /** Of the page, for each mood. */
@@ -42,7 +47,23 @@ export interface Look {
 export interface Ink { readonly letters: string; readonly halo: string; readonly bar: string }
 
 /** What it lies on. Quiet: one material, seen at a glance, never in the way of snake and fruit. */
-export interface Ground { readonly material: "porcelain" | "slate" | "pearl"; /** 0 to 1: how much of its grain one sees. */ readonly grain: number; /** 0 = matt, 1 = a mirror. */ readonly gloss: number; /** Which piece of it lies there. */ readonly at: readonly [number, number] }
+export interface Ground {
+  /** The shader text of the material (src/picture/grounds), "" for bare porcelain. */
+  readonly material: string;
+  /** 0 to 1: how much of its grain one sees. */
+  readonly grain: number;
+  /** 0 = matt, 1 = a mirror. */
+  readonly gloss: number;
+  /** Which piece of it lies there. */
+  readonly at: readonly [number, number];
+  /** Whatever else the material wants: `uGround.zw` and `uGroundInk`. */
+  readonly more?: readonly [number, number];
+  readonly inks?: readonly [Rgb, Rgb];
+  /** 1 where the moon lies on it, as on wet slate by night. */
+  readonly sheen?: number;
+  /** What part of `Mood.below` comes from it on the whole, for the test of contrast: 1 if it lights evenly. */
+  readonly lights?: number;
+}
 
 type Rgb = readonly [number, number, number];
 
@@ -55,6 +76,8 @@ export interface Stuff {
   readonly cloud: number;
   /** How much light of its own it has, 0 in daylight. */
   readonly glow: number;
+  /** What the skin of the snake takes from light besides, for one that is darker than its juice. */
+  readonly shell?: Rgb;
 }
 
 /** The one lamp: a window or a moon. */
@@ -65,6 +88,8 @@ export interface Lamp {
   readonly wall: Rgb;
   /** 0 = a window with corners, 1 = a round moon. */
   readonly round: number;
+  /** A second light on the other side. Without it a window has a smaller one there and a moon has none. */
+  readonly other?: Rgb;
 }
 
 /** A fruit by a small grammar: `kind` is how it is built (src/picture/kinds.ts), and all the rest is how this one looks. */
@@ -81,17 +106,33 @@ export interface FruitRecipe {
   /** What it throws back of plain light: its leaves, or the paper around it, and its stalk or stick. */
   readonly leaf?: Rgb;
   readonly stalk?: Rgb;
+  /** What it is dyed with until the head comes near. */
+  readonly shy?: Colour;
 }
 
-/** How the snake is marked beside the juice that runs in it. */
-export interface Pattern {
-  readonly kind: "clear" | "stars" | "bands" | "pearls";
+/**
+ * A mark in the snake. There are only these few, each with numbers, and all worlds make do with them:
+ * - `points`: small lights that drift in the juice. `form` 0 = a swarm, 1 = chains, as of bubbles.
+ * - `bands`: pulled round the juice, `turns` times within their size.
+ * - `balls`: pearls in the juice.
+ * - `flakes`: thin leaves that turn. `form` 0 = solid, 1 = clear with a bright edge, `shine` 0 = a petal, 1 = metal that flashes.
+ * - `cells`: on the skin. `form` 0 = spots, 1 = the lines between them.
+ * - `clouds`: in the juice, turning slowly. `form` 0 = soft, 1 = fine threads.
+ */
+export interface Mark {
+  readonly kind: "points" | "bands" | "balls" | "flakes" | "cells" | "clouds";
   /** In widths, from one to the next. */
   readonly size: number;
   readonly strength: number;
-  /** How often a band goes round within its size. */
   readonly turns?: number;
+  readonly form?: number;
+  /** 0 = matt, lit by the lamp, 1 = a light of its own (flakes: a mirror). */
+  readonly shine?: number;
+  /** How fast it moves, 1 as usual. */
+  readonly speed?: number;
   readonly ink?: Rgb;
+  /** A second colour, for clouds and cells. Otherwise the same. */
+  readonly other?: Rgb;
 }
 
 /** Owned by whoever builds the sound. */

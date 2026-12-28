@@ -8,7 +8,7 @@ const palette = [[1, 0, 0], [1, 0.5, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [0.6, 
 /** A body that lies just where the way goes, and bursts one piece after the other at the end. */
 function stiff(actor: Actor) {
   const spine = new Float32Array(4 * 520), pieces: { id: number; colour: number; position: Float32Array; normal: Float32Array; index: Uint32Array }[] = [];
-  const body = { spine, spineCount: 0, spineSway: new Float32Array(520), spineStretch: new Float32Array(520).fill(1), pieces } as unknown as SnakeBody & { spineCount: number };
+  const body = { spine, spineCount: 0, spineSway: new Float32Array(520), spineStretch: new Float32Array(520).fill(1), pieces, skin: { indices: 3 } } as unknown as SnakeBody & { spineCount: number };
   return {
     body,
     step() {

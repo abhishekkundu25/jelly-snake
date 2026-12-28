@@ -1,9 +1,10 @@
-import type { Mood } from "../../picture/moods";
-import type { FruitRecipe, Look, Pattern } from "../world";
-import { juice, type Rgb } from "./colour";
-import { dice, type Dice } from "./dice";
-import { mended, type Tone } from "./mend";
-import { inksOf, moodOf } from "./seen";
+import slate from "../../../picture/grounds/slate.glsl?raw";
+import type { Mood } from "../../../picture/moods";
+import type { FruitRecipe, Look, Mark } from "../../world";
+import { juice, type Rgb } from "../colour";
+import { dice, type Dice } from "../dice";
+import { mended, type Tone } from "../mend";
+import { inksOf, moodOf } from "../seen";
 
 /** The light of a night: how the ground looks, and the colour of the moon and of the room. */
 interface Night { readonly title: string; readonly ground: Rgb; readonly lamp: Rgb; readonly room: Rgb; readonly leaf: Rgb }
@@ -57,13 +58,13 @@ export function midnight(seed: number): Look {
   const moods: Mood[] = [start, ...others, LAST].map(({ ground: [L, C, hue], lamp, room }) => moodOf([L + chance.sway(0.015), C, hue + chance.sway(9)], lamp, room, 0.17));
   const wanted = (seed === 0 ? CHORDS[0]! : chance.pick(CHORDS)).map(([name, L, C, hue]): Tone => [name, L + chance.sway(0.02), C, hue + chance.sway(9)]);
   const fruits = fruitsOf(chance, wanted, start.leaf), stuff = { deep: 2.0, murk: 0.5, cloud: 0.28, glow: chance.between(0.14, 0.20) };
-  const pattern: Pattern = rare ? { kind: "stars", size: 0.17, strength: 2.4, ink: [1.3, 1.05, 0.6] }
-    : seed === 0 ? { kind: "stars", size: 0.24, strength: 1.5, ink: [0.85, 0.95, 1.10] }
-    : { kind: "stars", ...chance.pick([{ size: 0.15, strength: 1.3 }, { size: 0.22, strength: 1.5 }, { size: 0.24, strength: 1.6 }, { size: 0.36, strength: 2.2 }]), ink: chance.pick<Rgb>([[0.85, 0.95, 1.10], [1.15, 1.00, 0.70], [1.10, 0.85, 1.05]]) };
+  const stars: Mark = rare ? { kind: "points", size: 0.17, strength: 2.4, ink: [1.3, 1.05, 0.6] }
+    : seed === 0 ? { kind: "points", size: 0.24, strength: 1.5, ink: [0.85, 0.95, 1.10] }
+    : { kind: "points", ...chance.pick([{ size: 0.15, strength: 1.3 }, { size: 0.22, strength: 1.5 }, { size: 0.24, strength: 1.6 }, { size: 0.36, strength: 2.2 }]), ink: chance.pick<Rgb>([[0.85, 0.95, 1.10], [1.15, 1.00, 0.70], [1.10, 0.85, 1.05]]) };
   return {
-    title: start.title, rare, moods, ink: inksOf(moods), fruits, pattern, jelly: stuff,
+    title: start.title, rare, moods, ink: inksOf(moods), fruits, marks: [stars], jelly: stuff,
     colours: mended(wanted, { moods, fruits, jelly: stuff }),
-    ground: { material: "slate", grain: chance.between(0.5, 1), gloss: chance.between(0.20, 0.32), at: [chance.between(0, 30), chance.between(0, 30)] },
+    ground: { material: slate, sheen: 1, grain: chance.between(0.5, 1), gloss: chance.between(0.20, 0.32), at: [chance.between(0, 30), chance.between(0, 30)] },
     lamp: { from: [side * (0.62 + slant), 0.62, -0.60 + slant], window: start.lamp.map((v) => 7.6 * v) as unknown as Rgb, wall: start.room.map((v) => 0.06 * v) as unknown as Rgb, round: 1 },
   };
 }

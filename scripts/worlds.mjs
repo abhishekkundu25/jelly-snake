@@ -5,14 +5,8 @@
 //   contrast  how far the fruits of 20 worlds of each family are from the ground, in every mood, as it is drawn
 //   still     one picture of each world in WORLDS, such as midnight:0,sweets:12
 // FAMILIES, FROM and COUNT say which.
-const { WHAT = "sheet", FAMILIES = "orchard,midnight,sweets", FROM = "3000", COUNT = "20", WORLDS = "orchard:0,midnight:0,sweets:0", MOOD = "0" } = process.env;
-const families = FAMILIES.split(","), seeds = Array.from({ length: Number(COUNT) }, (_, i) => Number(FROM) + 37 * i);
-const KINDS = {
-  orchard: ["cherry", "strawberry", "raspberry", "apple", "orange", "half", "plum", "lemon", "pear", "blueberry", "grape"],
-  midnight: ["thorn", "lantern", "star", "raspberry", "moonplum", "grape", "crescent", "ringed", "seeds", "pear"],
-  sweets: ["wrapped", "drop", "lolly", "slice", "ring", "doughnut", "bean", "heart", "cube", "cane", "cherry", "strawberry"],
-};
-
+const { WHAT = "sheet", FAMILIES = "", FROM = "3000", COUNT = "20", WORLDS = "orchard:0,midnight:0,sweets:0", MOOD = "0" } = process.env;
+const seeds = Array.from({ length: Number(COUNT) }, (_, i) => Number(FROM) + 37 * i);
 /** Lets the snake lie there. Only sets of colours that follow each other show what a world is like. */
 const pose = (page, family, seed, fruit, big, mood = 0) => page.evaluate(([family, seed, fruit, big, mood]) => {
   const { look } = window, order = [0, 3, 1, 4, 2, 5].map((k) => (k + fruit) % 6);
@@ -24,6 +18,7 @@ const pose = (page, family, seed, fruit, big, mood = 0) => page.evaluate(([famil
 }, [family, seed, fruit, big, mood]);
 
 export default async ({ page, width, shoot, sheet }) => {
+  const families = FAMILIES ? FAMILIES.split(",") : await page.evaluate(() => window.look.worlds.families);
   const settle = () => page.waitForTimeout(40);
   if (WHAT === "still") for (const [i, world] of WORLDS.split(",").entries()) {
     const [family, seed] = world.split(":");
@@ -39,11 +34,18 @@ export default async ({ page, width, shoot, sheet }) => {
     await sheet(`sheet-${family}`, shots, { columns: 4, wide: 720 });
   }
   if (WHAT === "fruits") for (const family of families) {
-    await page.evaluate(([family, kinds]) => {
-      const { lookOf, juice } = window.look.worlds, world = lookOf(family, 0), cream = juice("cream", 0.97, 0.03, 90), leaf = family === "sweets" ? [0.10, 0.42, 0.14] : world.fruits[0].leaf;
-      const own = { orchard: () => ({}), midnight: (i) => ({ glow: 0.9, other: world.colours[(i + 2) % 6], leaf }), sweets: (i, kind) => ({ other: cream, sugar: ["slice", "ring", "cube", "cherry", "strawberry"].includes(kind) ? 0.7 : 0, leaf: kind === "wrapped" ? undefined : leaf }) }[family];
-      window.look.basket(world, kinds.map((kind, i) => ({ colour: world.colours[i % 6], recipe: { kind, seed: i + 3, ...own(i, kind) } })), 4, 4.6, 1.4);
-    }, [family, KINDS[family]]);
+    await page.evaluate((family) => {
+      const { lookOf } = window.look.worlds, found = new Map();
+      let first;
+      // The first of each kind that chance brings, in the juice it has there.
+      for (let seed = 1; seed < 400; seed++) {
+        const { fruits, colours, title } = lookOf(family, seed);
+        fruits.forEach((recipe, i) => i < 6 && !found.has(recipe.kind) && found.set(recipe.kind, { recipe, colour: colours[i] }));
+      }
+      first = lookOf(family, 0);
+      const all = [...found.values()], columns = Math.ceil(Math.sqrt(all.length * 1.7));
+      window.look.basket(first, all, columns, 24 / columns, 7 / columns);
+    }, family);
     await settle(), await shoot(`fruits-${family}`);
   }
   if (WHAT === "contrast") for (const family of families) {

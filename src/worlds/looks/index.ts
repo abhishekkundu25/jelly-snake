@@ -1,18 +1,37 @@
 import type { FamilyId, Look } from "../world";
+import { midnight } from "./families/midnight";
+import { orchard } from "./families/orchard";
+import { sweets } from "./families/sweets";
 import { faults } from "./mend";
-import { midnight } from "./midnight";
-import { orchard } from "./orchard";
-import { sweets } from "./sweets";
 
-const FAMILIES: Record<FamilyId, (seed: number) => Look> = { orchard, midnight, sweets };
+/** Makes a look from a seed. Each file in ./families exports one, under the name of the file and of its family. */
+type Family = (seed: number) => Look;
+/** Those that open late are files of their own, which are loaded when somebody may soon come to them. */
+const LATER = import.meta.glob<Record<string, Family>>(["./families/*.ts", "!./families/orchard.ts", "!./families/midnight.ts", "!./families/sweets.ts"]);
+const HERE: Partial<Record<FamilyId, Family>> = { orchard, midnight, sweets };
+const fileOf = (family: string): string => `./families/${family}.ts`;
+
 /** Whether a world has a look by now. */
-export const isThere = (family: string): family is FamilyId => family in FAMILIES;
+export const isThere = (family: string): family is FamilyId => family in HERE || fileOf(family) in LATER;
+
+/** Loads what `lookOf` needs for a family. */
+export async function fetchLook(family: FamilyId): Promise<void> {
+  if (HERE[family]) return;
+  const file = LATER[fileOf(family)];
+  if (!file) throw new Error(`There is no look for ${family}`);
+  HERE[family] = (await file())[family]!;
+}
+/** Whether `lookOf` can be asked. */
+export const isFetched = (family: FamilyId): boolean => family in HERE;
+
 /** So often another one is thrown when the juices of a world cannot be mended. */
 const THROWS = 20;
 
 /** What a world looks like. The same seed gives the same look, and 0 the first one of its family. */
 export function lookOf(family: FamilyId, seed: number): Look {
-  let look = FAMILIES[family](seed);
-  if (seed !== 0) for (let i = 1; i < THROWS && faults(look).length; i++) look = FAMILIES[family]((seed + Math.imul(i, 0x5bd1e995)) | 0);
+  const make = HERE[family];
+  if (!make) throw new Error(`The look of ${family} has not been fetched`);
+  let look = make(seed);
+  if (seed !== 0) for (let i = 1; i < THROWS && faults(look).length; i++) look = make((seed + Math.imul(i, 0x5bd1e995)) | 0);
   return look;
 }
