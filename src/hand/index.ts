@@ -11,10 +11,15 @@ const HAND = {
   lead: 0.08,
   /** Seconds over which its speed is smoothed. */
   smooth: 0.03,
-  /** The pointer lies on the head. */
+  /** The pointer lies on the head: nearer than this it gives no direction. */
   on: 0.35,
-  /** So many points a pointer at rest may tremble without being one that moves. */
-  tremble: 6,
+  /** So near the head has got to a pointer that goes slower than `slow` widths a second. */
+  there: 1,
+  slow: 3,
+  /** From there it goes on straight until the pointer is moved on by so many widths. Smaller ones would be a circle on the spot. */
+  leave: 0.5,
+  /** A pointer behind the head and nearer than this is not turned to in one go, or the head would come round into its own neck. */
+  behind: 2.4,
   /** So far it has to go, in points, to take over from the keys or to start the game. */
   clear: 24,
   /** What it went is forgotten over so many seconds. */
@@ -79,25 +84,34 @@ export function createHand(): Hand {
   function followMouse(now: number, truth: Truth, toTable: ToTable): void {
     if (!mouse.isKnown) return;
     moveMouse(now);
+    const rest = toTable(mouse.restX, mouse.restY), here = toTable(mouse.x, mouse.y);
     if (mouse.isThere) {
-      if (Math.hypot(mouse.x - mouse.restX, mouse.y - mouse.restY) < HAND.tremble) return;
+      if (Math.hypot(here.x - rest.x, here.z - rest.z) < HAND.leave) return;
       mouse.isThere = false;
     }
     const place = toTable(mouse.x + mouse.speedX * HAND.lead, mouse.y + mouse.speedY * HAND.lead);
     const aim = clampInto(truth.dish, place.x, place.z, 0.5);
-    const dx = aim.x - truth.head.x, dz = aim.z - truth.head.z, far = Math.hypot(dx, dz);
-    // Places inside the tightest turn cannot be reached: who goes on turning towards them goes round them for ever.
-    const side = Math.abs(dz * Math.cos(truth.head.heading) - dx * Math.sin(truth.head.heading));
-    const isOn = far < HAND.on || far * far < 2 * NUMBERS.turn * side;
-    if (far > HAND.on) hold(dx, dz);
-    // On the head it holds its course, and lets itself be led along a rim.
+    const { head } = truth, dx = aim.x - head.x, dz = aim.z - head.z, far = Math.hypot(dx, dz);
+    const ahead = dx * Math.cos(head.heading) + dz * Math.sin(head.heading), side = dz * Math.cos(head.heading) - dx * Math.sin(head.heading);
     if (far < HAND.on) hasWish = false;
-    if (isOn && Math.hypot(mouse.speedX, mouse.speedY) < 30) {
-      mouse.isThere = true;
-      mouse.restX = mouse.x;
-      mouse.restY = mouse.y;
+    else if (far < HAND.behind && ahead < -0.3 * far) {
+      const turn = Math.sign(side) || 1;
+      if (!isAside) hold(-Math.sin(head.heading) * turn, Math.cos(head.heading) * turn);
+      isAside = true;
+    } else {
+      hold(dx, dz);
+      isAside = false;
     }
+    // Places inside the tightest turn cannot be reached: who goes on turning towards them goes round them for ever.
+    const isOn = far < HAND.there || far * far < 2 * NUMBERS.turn * Math.abs(side);
+    const soon = toTable(mouse.x + mouse.speedX / 20, mouse.y + mouse.speedY / 20);
+    if (!isOn || Math.hypot(soon.x - here.x, soon.z - here.z) * 20 > HAND.slow) return;
+    mouse.isThere = true;
+    mouse.restX = mouse.x;
+    mouse.restY = mouse.y;
   }
+  /** On the way round to a pointer close behind: first to the side. */
+  let isAside = false;
 
   const down = new Map<string, number>();
   /** The head has got where the last key sent it, and none is held: from here on it goes as it goes. */
@@ -181,6 +195,7 @@ export function createHand(): Hand {
     },
     fresh(since) {
       hasWish = charge === "keys" && pressed >= since;
+      isAside = false;
       mouse.isThere = false;
       finger.pullX = finger.x;
       finger.pullY = finger.y;

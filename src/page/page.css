@@ -23,7 +23,7 @@ body {
 .running #line, .bitten #line { opacity: 0; transition-duration: .2s }
 
 .bitten #score, .over #score { inset: 0 0 auto; top: 34%; text-align: center; transition: none }
-.bitten #score b, .over #score b { font-size: clamp(110px, 26vmin, 230px); color: var(--ink); text-shadow: 0 0 .12em #fffc, 0 0 .4em #fff8 }
+.bitten #score b, .over #score b { transition: none; font-size: clamp(110px, 26vmin, 230px); color: var(--ink); text-shadow: 0 0 .12em #fffc, 0 0 .4em #fff8 }
 /* Upright the dish ends higher up. */
 @media (orientation: portrait) { #line { bottom: 27% } }
 .bitten #score i, .over #score i { display: none }

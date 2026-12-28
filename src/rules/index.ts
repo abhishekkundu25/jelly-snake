@@ -162,7 +162,7 @@ export function createRules(options: RulesOptions): Rules {
   function yieldAt(place: number, byX: number, byZ: number): void {
     // The rim holds it.
     if (fromRim(dish, trail.x(place) + byX, trail.z(place) + byZ, held).inside < 0.5) return;
-    trail.shove(place, Math.round(PRESS.yieldsOver / FINE), byX, byZ);
+    trail.shove(place, Math.round(PRESS.yieldsOver / FINE), PRESS.yieldsMost, byX, byZ);
   }
 
   /** Whoever does not steer is led along by what the head slides on. */
@@ -204,7 +204,10 @@ export function createRules(options: RulesOptions): Rules {
     movedZ = (z - beforeZ) / TICK;
     trail.go(x, z);
 
-    deepFor = deepest >= PRESS.deep ? deepFor + TICK : Math.max(0, deepFor - 2 * TICK);
+    const isStuck = deepest > 0 && Math.hypot(movedX, movedZ) < PRESS.stuck * speed;
+    if (deepest >= PRESS.deep) deepFor += TICK;
+    else if (isStuck) deepFor += (TICK * PRESS.long) / PRESS.stuckLong;
+    else deepFor = Math.max(0, deepFor - 2 * TICK);
     press.depth = Math.min(1, 0.75 * Math.min(1, deepest / PRESS.deep) + 0.25 * Math.min(1, deepFor / PRESS.long));
     const { against } = press;
     if (against !== "none" && !isPressed && press.depth > PRESS.told) {

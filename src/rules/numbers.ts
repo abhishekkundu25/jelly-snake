@@ -39,9 +39,13 @@ export const NUMBERS = {
     stop: 0.44,
     /** Sine of the steepest angle at which the head slides off by itself. */
     slides: 0.75,
-    /** This part of the push goes into the body that is pressed: it gives way, so that the head never gets stuck. */
+    /** This part of the push goes into the body that is pressed: it gives way, but no further than `yieldsMost`. */
     yields: 0.4,
+    yieldsMost: 0.4,
     yieldsOver: 1.6,
+    /** Whoever pushes so hard that less than `stuck` of the speed is left is bitten after a while too. */
+    stuck: 0.4,
+    stuckLong: 0.45,
     /** So quickly the head is led along by what it slides on, if nobody steers. Radians a second. */
     leads: 4,
     /** The snake cannot touch what lies less than this behind its head. */
