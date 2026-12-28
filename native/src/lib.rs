@@ -338,8 +338,8 @@ unsafe fn coils(found: usize) {
             let u = (a as f32 + t).min((n - 1) as f32 - a as f32 - t);
             let kind = if u < 0.3 { 2 } else if u < 0.7 { 1 } else { 0 };
             let other = Section { a: first + 9 * a, b: first + 9 * (a + 1), t, kind };
-            // Coils lie beside each other, so what is between them stands rather upright.
-            let d = (other.middle(X.as_ptr()) - c) * V::new(1.0, 0.4, 1.0, 0.0);
+            // What is between two coils stands upright, so that none climbs on top of the other.
+            let d = (other.middle(X.as_ptr()) - c) * V::new(1.0, 0.0, 1.0, 0.0);
             let far = length(d);
             if far > 1e-4 {
                 between(&[own], &[other], d * (1.0 / far), 2.0);
@@ -402,6 +402,10 @@ unsafe fn ground(chain: &Chain) {
     }
 }
 
+/// The snake stays on the table: above this height it is pulled down the harder the higher.
+const HIGH: f32 = 0.9;
+const DOWN: f32 = 260.0;
+
 unsafe fn lead(slice: usize, part: f32, dt: f32, fall: f32) {
     unsafe {
         let g = &GUIDES[slice];
@@ -425,7 +429,7 @@ unsafe fn lead(slice: usize, part: f32, dt: f32, fall: f32) {
         let ahead = [off[0] - sideways * ax, off[1] - sideways * az];
         let push = V::new(
             sideways * ax * side + ahead[0] * along - speed.x() * g.damp + g.push[0],
-            g.up - fall,
+            g.up - fall - if g.upright > 0.0 { DOWN * (at.y() - HIGH).max(0.0) } else { 0.0 },
             sideways * az * side + ahead[1] * along - speed.z() * g.damp + g.push[1],
             0.0,
         );
@@ -471,8 +475,11 @@ unsafe fn hold_head(part: f32) {
                 X[n + k] += V::new(ahead * ax - aside * az, 0.0, ahead * az + aside * ax, 0.0);
             }
         }
-        let c = mean(first + 1);
-        shift(first + 1, cx - c.x(), cz - c.z());
+        // What one sees of the middle of the head is this blend, see `smooth` in src/body/shape.ts.
+        let c = (mean(first) + mean(first + 1) * 4.0 + mean(first + 2)) * (1.0 / 6.0);
+        for slice in 0..3 {
+            shift(first + slice, cx - c.x(), cz - c.z());
+        }
     }
 }
 
