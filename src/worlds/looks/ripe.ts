@@ -1,10 +1,22 @@
+import type { Look } from "../world";
+import { even } from "./colour";
+
 /** Which hues (OKLCH, in degrees, below 0 for what lies before red) a real fruit can have. Nobody wants to eat a blue pear. */
 const RIPE: Readonly<Record<string, readonly (readonly [from: number, to: number])[]>> = {
   cherry: [[-20, 36]], strawberry: [[2, 36]], raspberry: [[-78, 26]], apple: [[-18, 48], [98, 152]], pear: [[-2, 32], [72, 148]], plum: [[-85, 40], [55, 148]], grape: [[-96, 0], [84, 152]],
   blueberry: [[238, 302]], blueberries: [[238, 302]], orange: [[30, 78]], lemon: [[84, 138]], half: [[-25, 152]], star: [[72, 136]], mango: [[0, 92]], pineapple: [[68, 108]], kiwi: [[112, 152]],
+  watermelon: [[-12, 36]], melon: [[20, 100], [120, 150]], guava: [[-32, 30]], mangocut: [[40, 95]], pineapplering: [[76, 108]],
   muscat: [[84, 152]], mikan: [[14, 78]], yuzu: [[70, 116]], persimmon: [[14, 62]], plumhalf: [[-85, 92]],
   dragonfruit: [[-40, 20]], fig: [[-80, -8]], pomegranate: [[-12, 34]], peach: [[-15, 78]], passionfruit: [[-80, -20]],
 };
 
 /** Whether a fruit of this kind looks ripe in a juice of this hue. Sweets may have any. */
 export const isRipe = (kind: string, hue: number): boolean => RIPE[kind]?.some(([from, to]) => ((((hue - from) % 360) + 360) % 360) <= to - from) ?? true;
+
+/** How far a juice may move from where its fruit was chosen, to be told from the others. */
+const STEP = 20;
+/** Whether all fruits still look ripe after their juices were moved apart. The last one has all colours. */
+export const staysRipe = ({ fruits, colours }: Look): boolean => fruits.slice(0, colours.length - 1).every(({ kind }, i) => {
+  const [r, g, b] = colours[i]!.absorb, [, x, y] = even([Math.exp(-r), Math.exp(-g), Math.exp(-b)]), hue = (Math.atan2(y, x) * 180) / Math.PI;
+  return [-STEP, 0, STEP].some((off) => isRipe(kind, hue + off));
+});

@@ -12,12 +12,13 @@ function three(colours: readonly Colour[]): Colour[] {
 }
 
 /** The worlds as small drops at the end. Those one has can be entered. The next one is dark and fills up, and of the others one sees only that they are there. */
-export function createRow(root: HTMLElement, journey: Journey, on: { readonly pick: (family: FamilyId, at: number) => void; readonly closed: (missing: number) => void }) {
+export function createRow(root: HTMLElement, journey: Journey, on: { /** Somebody is about to. */ readonly near: (family: FamilyId) => void; readonly pick: (family: FamilyId, at: number) => void; readonly closed: (missing: number) => void }) {
   const drops = WAY.map(({ family }) => {
     const drop = document.createElement("button"), jelly = document.createElement("i");
     drop.type = "button";
     drop.append(jelly);
     root.append(drop);
+    drop.addEventListener("pointerdown", () => journey.isOpen(family) && isFetched(family) && on.near(family));
     drop.addEventListener("click", ({ timeStamp }) => {
       drop.blur();
       if (journey.isOpen(family) && isFetched(family)) on.pick(family, timeStamp);

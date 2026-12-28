@@ -73,6 +73,7 @@ const kind = query.get("hand") === "b" ? "b" : "a";
 document.documentElement.dataset.hand = kind;
 const hand = createHand(kind), signs = createSigns(field), sound = createSound();
 const row = createRow(document.getElementById("row")!, journey, {
+  near: prepare,
   pick(family, at) {
     coming = picked = family;
     comeBack(), sound.unlock();
@@ -118,9 +119,9 @@ function washOver(into: World, isClean: boolean): void {
   areLettersOld = true;
   enter(into, isClean);
 }
-/** Makes the world that comes next, once the last pieces have burst. */
-function prepare(): void {
-  if (!ready.has(coming)) ready.set(coming, worldOf(coming, newSeed()));
+/** Makes a world that may come next. */
+function prepare(family: FamilyId): void {
+  if (!ready.has(family)) ready.set(family, worldOf(family, newSeed()));
 }
 function take(family: FamilyId): World {
   const taken = ready.get(family) ?? worldOf(family, newSeed());
@@ -222,7 +223,7 @@ function frame(now: number): void {
     means.fetch(soon, now);
   }
   if (phase === "over" && opensAt && now > opensAt && (means.isReady(coming) || now > opensAt + 1000 * PAGE.waits)) open();
-  else if (phase === "over" && isIdle) prepare();
+  else if (phase === "over" && isIdle) prepare(coming);
   const isQuiet = phase === "waiting" || (phase === "over" && now - bittenAt > PAGE.settle * 1000);
   if (!isQuiet) quietSince = now;
   const pause = isQuiet && !isFirst ? 1000 / (now - quietSince > PAGE.calm * 1000 ? PAGE.deepRest : PAGE.rest) : 0;
@@ -362,4 +363,4 @@ idleAt = fetchAt = performance.now() + 2 * PAGE.prepares;
 requestAnimationFrame(frame);
 window.loading?.done();
 
-Object.defineProperty(window, "jellysnake", { value: { get world() { return world; }, get truth() { return rules.truth; }, get lumps() { return rules.lumps; }, body, juice, picture, wash, times } });
+Object.defineProperty(window, "jellysnake", { value: { way: WAY, get world() { return world; }, get truth() { return rules.truth; }, get lumps() { return rules.lumps; }, body, juice, picture, wash, times } });
