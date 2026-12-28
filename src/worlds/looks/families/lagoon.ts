@@ -34,12 +34,13 @@ const LIGHTS = 0.35;
 type Squeezed = readonly [kind: string, more?: (chance: Dice) => Partial<FruitRecipe>];
 type Plate = readonly (readonly [tone: Tone, ...from: Squeezed[]])[];
 const flesh = (L: number, C: number, hue: number) => (chance: Dice): Partial<FruitRecipe> => ({ other: cut(L, C, hue + chance.sway(6)), milk: 0.6 }), blush = (L: number, C: number, hue: number) => (chance: Dice): Partial<FruitRecipe> => ({ other: juice("", L, C, hue + chance.sway(8)) });
-const MANGO: Squeezed = ["mangocut", blush(0.62, 0.23, 30)];
+/** With red flesh: the white one is lost on pale sand. */
+const PITAYA: Squeezed = ["dragonfruit", blush(0.60, 0.25, 352)], MANGO: Squeezed = ["mangocut", blush(0.62, 0.23, 30)];
 /** Watermelon, mango and coconut by the sea, the dark of sea grapes, and water as clear as glass. No green but that of rinds and leaves. */
 const PLATES: readonly Plate[] = [
-  [[["watermelon", 0.54, 0.221, 27], ["watermelon"], ["cherry"]], [["mango", 0.76, 0.165, 65], MANGO, ["melon"]], [["coconut water", 0.74, 0.123, 200], ["coconut"]], [["guava", 0.77, 0.162, 331], ["guava"], ["dragonfruit"]], [["sea grape", 0.62, 0.225, 294], ["grape"], ["plum"]], [["pineapple", 0.83, 0.169, 103], ["pineapplering"], ["star"]], [["deep water", 0.70, 0.168, 243]]],
-  [[["melon", 0.78, 0.151, 59], ["melon"], MANGO], [["coconut water", 0.76, 0.120, 196], ["coconut"]], [["watermelon", 0.55, 0.221, 28], ["watermelon"], ["cherry"]], [["star fruit", 0.83, 0.174, 102], ["star"], ["pineapplering"]], [["dragon fruit", 0.67, 0.187, 329], ["dragonfruit"], ["guava"]], [["dark sea grape", 0.61, 0.224, 291], ["grape"], ["plum"]], [["bay", 0.72, 0.155, 249]]],
-  [[["guava", 0.79, 0.148, 328], ["guava"], ["dragonfruit"]], [["sea grape", 0.59, 0.223, 284], ["grape"], ["blueberries"]], [["passion gold", 0.82, 0.165, 96], ["pineapplering"], ["star"]], [["coconut water", 0.76, 0.110, 204], ["coconut"]], [["blood orange", 0.55, 0.205, 31], ["half", flesh(0.58, 0.22, 26)], ["watermelon"]], [["papaya", 0.75, 0.164, 60], ["melon"], MANGO], [["sea glass", 0.69, 0.184, 235]]],
+  [[["watermelon", 0.54, 0.221, 27], ["watermelon"], ["cherry"]], [["mango", 0.76, 0.165, 65], MANGO, ["melon"]], [["coconut water", 0.74, 0.123, 200], ["coconut"]], [["guava", 0.77, 0.162, 331], ["guava"], PITAYA], [["sea grape", 0.62, 0.225, 294], ["grape"], ["plum"]], [["pineapple", 0.83, 0.169, 103], ["pineapplering"], ["star"]], [["deep water", 0.70, 0.168, 243]]],
+  [[["melon", 0.78, 0.151, 59], ["melon"], MANGO], [["coconut water", 0.76, 0.120, 196], ["coconut"]], [["watermelon", 0.55, 0.221, 28], ["watermelon"], ["cherry"]], [["star fruit", 0.83, 0.174, 102], ["star"], ["pineapplering"]], [["dragon fruit", 0.67, 0.187, 329], PITAYA, ["guava"]], [["dark sea grape", 0.61, 0.224, 291], ["grape"], ["plum"]], [["bay", 0.72, 0.155, 249]]],
+  [[["guava", 0.79, 0.148, 328], ["guava"], PITAYA], [["sea grape", 0.59, 0.223, 284], ["grape"], ["blueberries"]], [["passion gold", 0.82, 0.165, 96], ["pineapplering"], ["star"]], [["coconut water", 0.76, 0.110, 204], ["coconut"]], [["blood orange", 0.55, 0.205, 31], ["half", flesh(0.58, 0.22, 26)], ["watermelon"]], [["papaya", 0.75, 0.164, 60], ["melon"], MANGO], [["sea glass", 0.69, 0.184, 235]]],
 ];
 const REST: readonly Squeezed[] = [["watermelon"], ["coconut"], ["guava"], MANGO, ["grape"], ["blueberries"], ["melon"], ["star"], ["cherry"]];
 const LEAF: Rgb = [0.09, 0.36, 0.07], TWIG: Rgb = [0.22, 0.13, 0.06];
