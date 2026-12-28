@@ -80,7 +80,7 @@ const SOON = 500;
 const SETTLES = { from: 0.6, to: 2.1 };
 const CROWDED = 0.3;
 /** So many places at most from which a picture is washed away, and how softly they run into each other, as a part of the rim. */
-export const SPRINGS = 24, SOFT = 1.3;
+export const SPRINGS = 40, SOFT = 1.3;
 /** How far the old picture is washed away. All places are in points of the page. */
 export interface Washed {
   /** Middle and radius of each place where the new one comes through, and the juice there. */

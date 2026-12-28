@@ -1,6 +1,6 @@
 import type { Kept } from "../worlds/journey";
 
-const BEST = "jelly-snake.best", FRUITS = "jelly-snake.fruits", OPENED = "jelly-snake.opened";
+const BEST = "jelly-snake.best", FRUITS = "jelly-snake.fruits", OPENED = "jelly-snake.opened", WORLDS = "jelly-snake.worlds";
 
 /** A whole number from 0 on, whatever is written there. */
 function read(key: string): number {
@@ -23,8 +23,24 @@ function raise(key: string, value: number): void {
 export const readBest = (): number => read(BEST);
 export const writeBest = (best: number): void => raise(BEST, best);
 
-export const readJourney = (): Kept => ({ fruits: read(FRUITS), opened: read(OPENED) });
-export const writeOpened = (opened: number): void => raise(OPENED, opened);
+/** Before there were twelve worlds only their number was kept. */
+const FIRST = ["orchard", "midnight", "sweets"];
+function readWorlds(): string[] {
+  try {
+    return localStorage.getItem(WORLDS)?.split(",").filter((name) => /^[a-z]{1,20}$/.test(name)).slice(-40) ?? FIRST.slice(0, read(OPENED));
+  } catch {
+    return [];
+  }
+}
+export const readJourney = (): Kept => ({ fruits: read(FRUITS), worlds: readWorlds() });
+/** What another tab has opened in the meantime stays. */
+export function writeWorlds(worlds: readonly string[]): void {
+  try {
+    localStorage.setItem(WORLDS, [...readWorlds().filter((name) => !worlds.includes(name)), ...worlds].join());
+  } catch {
+    // Then it is only as long as the page.
+  }
+}
 /** Adds to what was eaten, also by another tab, and tells how many it are now. `known` is what counts without a memory. */
 export function addFruits(more: number, known: number): number {
   const all = Math.max(known, read(FRUITS)) + more;

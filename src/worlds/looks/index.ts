@@ -5,6 +5,8 @@ import { orchard } from "./orchard";
 import { sweets } from "./sweets";
 
 const FAMILIES: Record<FamilyId, (seed: number) => Look> = { orchard, midnight, sweets };
+/** Whether a world has a look by now. */
+export const isThere = (family: string): family is FamilyId => family in FAMILIES;
 /** So often another one is thrown when the juices of a world cannot be mended. */
 const THROWS = 20;
 

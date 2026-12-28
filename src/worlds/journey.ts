@@ -1,43 +1,73 @@
-import type { FamilyId } from "./world.ts";
+import { isThere } from "./looks";
+import type { FamilyId } from "./world";
 
-/** In the order in which they open, and how many fruits somebody has eaten by then, in all rounds together. */
-export const WAY: readonly { readonly family: FamilyId; readonly after: number }[] = [
-  { family: "orchard", after: 0 },
-  { family: "midnight", after: 40 },
-  { family: "sweets", after: 110 },
-];
-/** The world that came last is played so many times as often as another one. */
-const NEWEST = 2;
+/** All worlds in the order in which they open, how many fruits somebody has eaten by then in all rounds together, and what they are called. */
+const ALL = [
+  ["orchard", 0, "Orchard"], ["midnight", 40, "Midnight"], ["sweets", 110, "Sweet shop"], ["lagoon", 200, "Lagoon"], ["tea", 320, "Tea house"], ["jungle", 480, "Jungle"],
+  ["ice", 700, "Ice bar"], ["lava", 1000, "Lava"], ["ink", 1400, "Ink and paper"], ["arcade", 1950, "Neon arcade"], ["treasure", 2700, "Treasure"], ["galaxy", 3800, "Galaxy"],
+] as const;
+/** One that this build has no look for is left out, and opens at the next end once it has one. */
+export const WAY: readonly { readonly family: FamilyId; readonly after: number; readonly name: string }[] = ALL.flatMap(([family, after, name]) => (isThere(family) ? [{ family, after, name }] : []));
+export const nameOf = (family: FamilyId): string => WAY.find((one) => one.family === family)!.name;
+/** The end of the way. */
+export const LAST: string = "galaxy";
+
+/** What came last is played so many times as often as the others are on the whole, and what one has not seen for longest up to so many times as often as what one has just seen. */
+const NEWEST = 2, MISSED = 4;
 
 /** What somebody has in the browser. Fruits are never taken away, and neither are worlds. */
-export interface Kept { readonly fruits: number; /** So many worlds have opened, the first one included. */ readonly opened: number }
+export interface Kept {
+  readonly fruits: number;
+  /** The worlds that are open, and the longer ago one was played, the further to the front it stands. Also such as this build does not know. */
+  readonly worlds: readonly string[];
+}
 
 /** Which worlds are open and which comes next. */
 export function createJourney(kept: Kept) {
-  let { fruits } = kept, opened = Math.max(1, Math.min(WAY.length, kept.opened));
+  let { fruits } = kept;
+  const worlds = [...new Set(["orchard", ...kept.worlds])];
+  const isOpen = (family: FamilyId): boolean => worlds.includes(family);
+  const following = () => WAY.find(({ family }) => !isOpen(family));
   return {
     get fruits() { return fruits; },
-    get opened() { return opened; },
-    /** What is open, in the order in which it opened. */
-    get open(): FamilyId[] { return WAY.slice(0, opened).map(({ family }) => family); },
-    /** How many more fruits the world at this place of the way takes. */
-    missing: (place: number) => Math.max(0, WAY[place]!.after - fruits),
-    /** How many more it takes until something new opens, Infinity if there is nothing left. */
-    get toNext() { return opened < WAY.length ? Math.max(0, WAY[opened]!.after - fruits) : Infinity; },
+    get worlds(): readonly string[] { return worlds; },
+    isOpen,
+    /** What is open, in the order of the way. */
+    get open(): FamilyId[] { return WAY.map(({ family }) => family).filter(isOpen); },
+    /** What opens next, and null once there is nothing left. */
+    get following(): FamilyId | null { return following()?.family ?? null; },
+    /** How many more fruits it takes until then, Infinity if there is nothing left. */
+    get toNext() { return Math.max(0, (following()?.after ?? Infinity) - fruits); },
+    /** How far one has come from the world before it to that one, from 0 to 1. */
+    get part() {
+      const next = following(), before = next ? WAY[WAY.indexOf(next) - 1]!.after : 0;
+      return next ? Math.max(0, Math.min(1, (fruits - before) / (next.after - before))) : 1;
+    },
     /** All that was eaten so far. */
     eaten(all: number): void { fruits = Math.max(fruits, all); },
     /** Opens the next world if there was enough for it, at most one at each end. */
     arrive(): FamilyId | null {
-      return opened < WAY.length && fruits >= WAY[opened]!.after ? WAY[opened++]!.family : null;
+      const next = following();
+      if (!next || fruits < next.after) return null;
+      worlds.unshift(next.family);
+      return next.family;
     },
-    /** Another world than the last, if there is one. */
+    /** A round begins there. */
+    played(family: FamilyId): void {
+      worlds.splice(worlds.indexOf(family), 1);
+      worlds.push(family);
+    },
+    /** Another world than the last, if there is one: the newest most often, and rather one that was not seen for long. */
     next(last: FamilyId, random: () => number): FamilyId {
-      const others = WAY.slice(0, opened).map(({ family }, place) => ({ family, share: opened > 1 && place === opened - 1 ? NEWEST : 1 })).filter(({ family }) => family !== last);
-      let at = random() * others.reduce((all, { share }) => all + share, 0);
-      return others.find(({ share }) => (at -= share) < 0)?.family ?? others.at(-1)?.family ?? last;
+      const newest = this.open.at(-1), others = worlds.filter((family): family is FamilyId => isThere(family) && family !== last);
+      const shares = others.map((_, place) => 1 + (MISSED - 1) * (1 - place / Math.max(1, others.length - 1)) ** 2), at = others.indexOf(newest!);
+      const mean = shares.reduce((all, share) => all + share, 0) / shares.length;
+      if (at >= 0) shares[at] = Math.max(shares[at]!, NEWEST * mean);
+      let left = random() * shares.reduce((all, share) => all + share, 0);
+      return others.find((_, i) => (left -= shares[i]!) < 0) ?? others.at(-1) ?? last;
     },
   };
 }
 export type Journey = ReturnType<typeof createJourney>;
-/** Whoever has eaten so many has opened so many. */
-export const openedBy = (fruits: number): number => WAY.filter(({ after }) => fruits >= after).length;
+/** Whoever has eaten so many has opened these. */
+export const openedBy = (fruits: number): FamilyId[] => WAY.filter(({ after }) => fruits >= after).map(({ family }) => family);

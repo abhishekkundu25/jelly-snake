@@ -1,6 +1,7 @@
 import type { GameEvent, Truth } from "../contract";
 import type { Taken } from "../rules";
-import { NAMES, type World } from "../worlds";
+import type { World } from "../worlds";
+import { LAST, nameOf } from "../worlds/journey";
 import { isCalm } from "./calm";
 import { createSouvenir } from "./souvenir";
 
@@ -8,7 +9,7 @@ import { createSouvenir } from "./souvenir";
 const NEAR = 5;
 /** So few fruits before it a new world is told of. */
 const SOON = 15;
-export const toWorld = (missing: number): string => `${missing} ${missing === 1 ? "fruit" : "fruits"} to a new world`;
+export const toWorld = (missing: number): string => (missing ? `${missing} ${missing === 1 ? "fruit" : "fruits"} to a new world` : "One more round to a new world");
 
 /** What the page tells of the worlds at the end of a round. */
 export interface Ending { /** Not told while there is only one. */ readonly name: string; /** Fruits until the next one opens. */ readonly toNext: number }
@@ -73,7 +74,7 @@ export function createSigns(field: HTMLElement) {
     open({ family }: World): void {
       go(0);
       name.textContent = "";
-      line.textContent = `New world: ${NAMES[family]}`;
+      line.textContent = `${family === LAST ? "The last world" : "New world"}: ${nameOf(family)}`;
       goes = "to go there";
       isTouched(press === "Tap");
       // Told a little later, as at the end.
@@ -93,7 +94,7 @@ export function createSigns(field: HTMLElement) {
         if (event.kind === "place") go(event.step);
         if (event.kind === "bitten") counted = 0, counting = event.time;
         if (event.kind === "over") {
-          const isNear = !event.isBest && event.missing > NEAR && !!ending && ending.toNext <= SOON;
+          const isNear = !event.isBest && event.missing > NEAR && !!ending && ending.toNext > 0 && ending.toNext <= SOON;
           line.textContent = event.isBest ? "New best" : isNear ? toWorld(ending.toNext) : `${event.missing} more for your best`;
           name.textContent = ending?.name ?? "";
         }

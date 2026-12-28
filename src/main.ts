@@ -3,7 +3,7 @@ import type { GameEvent } from "./contract";
 import { createHand } from "./hand";
 import { createJuice } from "./juice";
 import { forJuice, forPicture } from "./page/calm";
-import { addFruits, readBest, readJourney, writeBest, writeOpened } from "./page/keep";
+import { addFruits, readBest, readJourney, writeBest, writeWorlds } from "./page/keep";
 import { createRow } from "./page/row";
 import { createSigns, toWorld, type Ending } from "./page/signs";
 import { nextPicture, warmUp } from "./page/warm";
@@ -12,11 +12,13 @@ import { createPicture } from "./picture";
 import { createRules } from "./rules";
 import { createSound } from "./sound";
 import { worldOf, type FamilyId, type World } from "./worlds";
-import { createJourney, openedBy, WAY } from "./worlds/journey";
+import { createJourney, LAST, openedBy, WAY } from "./worlds/journey";
 
 const PAGE = {
   /** After a bite nobody starts a new round for so many milliseconds: whoever still steers does not mean that. */
   guard: 400,
+  /** So many milliseconds after the end the next world is made. */
+  prepares: 350,
   /** Longest time one picture may stand for, in seconds. */
   longest: 0.05,
   /** Back from another tab: so long everything stands still, then it gets going until `going`. In seconds. */
@@ -30,6 +32,7 @@ const PAGE = {
   settle: 6,
   /** A new world opens so many seconds after the end, when the number and what was said about it have been seen. */
   opens: 1.3,
+  opensLast: 1.9,
 };
 /** The new picture comes through at every so many widths of the old snake, and is so large around the new one from the start. */
 const SPRINGS = 3.5, AROUND = 1.7;
@@ -45,12 +48,12 @@ const aspectNow = () => field.clientWidth / Math.max(1, field.clientHeight);
 const newRules = () => createRules({ seed: roundSeed(), aspect: (aspect = aspectNow()), taken: signs.places(), best: Math.max(best, readBest(), Number(query.get("best")) || 0), length: Number(query.get("length")) || undefined });
 
 const wanted = WAY.find(({ family }) => family === query.get("world"))?.family;
-const fruits = Number(query.get("fruits")) || 0, journey = createJourney(query.has("fruits") ? { fruits, opened: openedBy(fruits) } : readJourney());
+const fruits = Number(query.get("fruits")) || 0, journey = createJourney(query.has("fruits") ? { fruits, worlds: openedBy(fruits) } : readJourney());
 /** One number makes the world and the round in it. The first of each family is world 0, so its round needs a number of its own. */
 const firstSeed = newSeed(), roundSeed = () => world.seed || firstSeed;
 let world: World = worldOf(wanted ?? "orchard", wanted || query.has("seed") ? firstSeed : 0);
-/** Eaten in this round and not yet counted. Where the next round is played, and which world somebody has chosen for it, if any. */
-let eaten = 0, coming: FamilyId = world.family, chosen: FamilyId | null = null;
+/** Eaten in this round and not yet counted. Where the next round is played, and where somebody wants to stay, if anywhere. */
+let eaten = 0, coming: FamilyId = world.family, picked: FamilyId | null = null;
 /** Worlds to go to next, made while the end is seen: some of them take a while to come out well. */
 const ready = new Map<FamilyId, World>();
 /** When a new world opens, or 0, and whether the next round is to be played in the one that lies there. */
@@ -62,9 +65,9 @@ let areLettersOld = false;
 const kind = query.get("hand") === "b" ? "b" : "a";
 document.documentElement.dataset.hand = kind;
 const hand = createHand(kind), signs = createSigns(field), sound = createSound();
-const row = createRow(document.getElementById("row")!, WAY.map(({ family }) => worldOf(family, 0)), journey, {
+const row = createRow(document.getElementById("row")!, journey, {
   pick(family, at) {
-    chosen = family;
+    coming = picked = family;
     comeBack(), sound.unlock();
     hand.click(at);
   },
@@ -78,7 +81,7 @@ await nextPicture();
 const dyes = ({ look }: World) => look.colours.map(({ dye: [red, green, blue] }) => [red / 255, green / 255, blue / 255] as const);
 const juice = createJuice(dyes(world));
 
-let drawn = performance.now(), quietSince = drawn, bittenAt = 0, backAt = -Infinity, isAway = false, isFirst = true;
+let drawn = performance.now(), quietSince = drawn, bittenAt = 0, overAt = 0, backAt = -Infinity, isAway = false, isFirst = true;
 /** Whether the last hand was a finger. */
 let isTouch = false;
 const nothing: readonly GameEvent[] = [];
@@ -108,10 +111,9 @@ function washOver(into: World, isClean: boolean): void {
   areLettersOld = true;
   enter(into, isClean);
 }
-/** Makes one of the worlds that can come next, if any is missing. */
+/** Makes the world that comes next, once the last pieces have burst. */
 function prepare(): void {
-  const missing = [coming, ...journey.open].find((family) => !ready.has(family));
-  if (missing) ready.set(missing, worldOf(missing, newSeed()));
+  if (!ready.has(coming)) ready.set(coming, worldOf(coming, newSeed()));
 }
 function take(family: FamilyId): World {
   const taken = ready.get(family) ?? worldOf(family, newSeed());
@@ -129,11 +131,12 @@ function springAt(x: number, z: number, widths: number): Spring {
   return { x: (x - from.x) * point, y: (z - from.z) * point, from: widths * point };
 }
 function open(): void {
+  const isLast = coming === LAST;
   opensAt = 0, isEntered = true;
-  washOver(take(chosen!), false);
-  wash.start(remains(), dyes(world).slice(0, -1), world.look.lamp.from, true);
+  washOver(take(coming), false);
+  wash.start(isLast ? wash.arms() : remains(), dyes(world).slice(0, -1), world.look.lamp.from, isLast ? "last" : "opening");
   signs.open(world);
-  row.show(journey.opened, true);
+  row.show({ fresh: coming });
 }
 
 /** Starts a round if that was asked for. Tells whether it did. */
@@ -143,6 +146,8 @@ function begin(): boolean {
   // Only a click may lock the mouse, and a push needs a mouse without an end.
   if (ask.kind === "move" && kind === "b" && !isTouch) return false;
   if (phase !== "waiting") {
+    // The last world opens only once: whoever is in a hurry gets there sooner, but not past it.
+    if (opensAt && coming === LAST) return !(opensAt = 1);
     // A click or a tap is never steering. An arrow is, until the round is over and was to be seen.
     if (ask.kind === "move" || ask.since < bittenAt + PAGE.guard || (ask.kind === "arrow" && phase !== "over")) return false;
     begun(ask.since);
@@ -152,24 +157,26 @@ function begin(): boolean {
   return true;
 }
 
-/** Another round, in the world that has just opened, in the one that was chosen, or in another one than the last. */
+/** Another round, in the world that has just opened, in the one that was picked, or in another one than the last. */
 function begun(since: number): void {
   // Whoever does not wait for the last piece has the same as everybody else.
   const isEarly = rules.truth.phase === "bitten";
   if (isEarly) keepBest(rules.truth.score), arrive();
-  const next = chosen ?? coming, stays = isEntered && next === world.family;
-  opensAt = 0, isEntered = false, chosen = null;
+  const stays = isEntered && coming === world.family;
+  opensAt = 0, isEntered = false;
   const isWashing = wash.isOn, springs = stays ? [] : remains();
-  if (!stays) washOver(take(next), true);
+  if (!stays) washOver(take(coming), true);
   if (isEarly || aspectNow() !== aspect) rules = newRules();
   hand.fresh(since);
   rules.restart(roundSeed(), true);
+  journey.played(world.family);
+  if (!isLook) writeWorlds(journey.worlds);
   if (stays && !isWashing) return;
   const { head: { x, z, heading }, fruit } = rules.truth;
   for (const behind of [0, 2]) springs.push(springAt(x - behind * Math.cos(heading), z - behind * Math.sin(heading), AROUND));
   if (fruit) springs.push(springAt(fruit.x, fruit.z, fruit.radius));
   if (stays) wash.hurry(springs);
-  else wash.start(springs, dyes(world).slice(0, -1), world.look.lamp.from, false);
+  else wash.start(springs, dyes(world).slice(0, -1), world.look.lamp.from, "quick");
 }
 
 function keepBest(score: number): void {
@@ -179,15 +186,15 @@ function keepBest(score: number): void {
 /** Counts what was eaten and tells what the end shows of the worlds. */
 function arrive(): Ending {
   count();
-  const before = journey.opened, opens = journey.arrive();
+  const isAlone = journey.open.length < 2, opens = journey.arrive();
   if (opens) {
     ready.set(opens, worldOf(opens, 0));
-    chosen = opens, opensAt = drawn + PAGE.opens * 1000;
-    if (!isLook) writeOpened(journey.opened);
+    picked = null, opensAt = drawn + 1000 * (opens === LAST ? PAGE.opensLast : PAGE.opens);
+    if (!isLook) writeWorlds(journey.worlds);
   }
-  coming = opens ?? wanted ?? journey.next(world.family, Math.random);
-  row.show(before, false);
-  return { name: before > 1 || wanted ? world.name : "", toNext: journey.toNext };
+  coming = opens ?? picked ?? wanted ?? journey.next(world.family, Math.random);
+  row.show({ hidden: opens, picked });
+  return { name: isAlone && !wanted ? "" : world.name, toNext: journey.toNext };
 }
 function count(): void {
   journey.eaten(isLook ? journey.fruits + eaten : addFruits(eaten, journey.fruits));
@@ -198,7 +205,7 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
   if (isAway) return;
   const hasBegun = begin(), { phase } = rules.truth;
-  if (phase === "over") opensAt && now > opensAt ? open() : prepare();
+  if (phase === "over") opensAt && now > opensAt ? open() : now > overAt + PAGE.prepares && prepare();
   const isQuiet = phase === "waiting" || (phase === "over" && now - bittenAt > PAGE.settle * 1000);
   if (!isQuiet) quietSince = now;
   const pause = isQuiet && !isFirst ? 1000 / (now - quietSince > PAGE.calm * 1000 ? PAGE.deepRest : PAGE.rest) : 0;
@@ -227,11 +234,13 @@ function frame(now: number): void {
     if (event.kind === "gulp") eaten++;
     if (event.kind === "bitten") bittenAt = now;
     if (event.kind !== "over") continue;
+    overAt = now;
     keepBest(truth.best);
     ending = arrive();
     document.exitPointerLock?.();
   }
   signs.show(dt, truth, events, ending);
+  document.body.classList.toggle("last", isEntered && wash.isOn && world.family === LAST);
   times.script[times.count++ % times.script.length] = performance.now() - before;
 }
 
@@ -326,7 +335,7 @@ picture.enter(world.look), sound.enter(world.melody);
 await warmUp({ body, juice, picture }, () => rules.truth);
 // So that nothing of it is new when it counts. The letters come with the first picture.
 washOver(world, true);
-wash.start([springAt(0, 0, 0)], dyes(world), world.look.lamp.from, false);
+wash.start([springAt(0, 0, 0)], dyes(world), world.look.lamp.from, "quick");
 picture.draw(0, rules.truth, rules.lumps, body, juice, nothing);
 wash.end();
 // What was done to the loading snake is not meant for this one.
