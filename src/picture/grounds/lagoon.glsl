@@ -50,9 +50,11 @@ vec3 groundLight(vec3 light, vec2 xz, vec4 key, vec3 view) {
   vec2 on = xz + uGroundAt, drift = vec2(0.10, 0.06) * uClock;
   vec2 bent = on + 0.6 * (textureLod(uNoise, vec3(0.045 * on + 0.10 * drift, 0.02 * uClock), 0.0).rg - 0.5);
   float sun = min(net(mod(0.42 * bent, 6.2832) - 250.0, 0.55 * uClock + 23.0), 1.6), open = 1.0 - 0.85 * key.a;
+  // Calmer in the middle, where the snake is.
+  float edge = 0.40 + 0.60 * smoothstep(0.25, 1.0, length((xz - uMapMiddle) / uMapHalf));
   // By night it is the water that shines, and the net is all there is to see of the waves.
   float day = smoothstep(0.05, 0.30, uFloor.g);
-  light *= 1.0 + uGround.x * open * mix(4.0 * sun - 0.45, 1.5 * sun - 0.16, day);
+  light *= 1.0 + uGround.x * open * mix(4.0 * sun - 0.45, 1.15 * edge * sun - 0.13 * edge, day);
   // The sky lies on the water in a few long glints.
   float glint = smoothstep(0.52, 0.95, textureLod(uNoise, vec3(0.05 * on.x + 0.02 * uClock, 0.16 * on.y - 0.03 * uClock, 0.4), 0.0).b);
   return light + 0.05 * uGround.x * glint * day * uLampColor;

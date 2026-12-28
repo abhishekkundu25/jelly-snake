@@ -331,6 +331,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
       shown.push(fruits.dress(piece, id === rare));
     }
     jelly[1]!.isThere = pieces.update(shown, dyeOf);
+    fruits.prepare();
   }
   /** The rainbow fruit, until the next one comes: it is still seen while it is swallowed. */
   let rare = 0;

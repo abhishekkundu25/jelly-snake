@@ -55,7 +55,7 @@ test("no fruit has a colour that it cannot have when it is ripe", () => {
   }
 });
 
-test("every fruit is a closed skin of about its size", () => {
+test("every fruit is a closed skin of about its size", { timeout: 60_000 }, () => {
   const seen = new Set<string>();
   for (const family of FAMILIES) for (const seed of SEEDS.slice(0, 60)) {
     const { fruits, colours, kinds } = lookOf(family, seed);

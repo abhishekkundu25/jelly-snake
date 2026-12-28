@@ -37,8 +37,9 @@ export class Shape {
     const first = this.position.length / 3, start = this.index.length;
     for (let r = 0; r <= rows; r++) for (let i = 0; i <= round; i++) {
       const place = at(r / rows, i / round), k = first + r * (round + 1) + i, below = k + round + 1;
-      this.position.push(...place);
-      this.paint.push(paint(...(painted?.(r / rows, i / round) ?? place)));
+      const asked = painted ? painted(r / rows, i / round) : place;
+      this.position.push(place[0], place[1], place[2]);
+      this.paint.push(paint(asked[0], asked[1], asked[2]));
       this.seams.push(isRing ? first + (r % rows) * (round + 1) + (i % round) : r === 0 ? first : r === rows ? first + rows * (round + 1) : i === round ? k - round : k);
       if (r === rows || i === round) continue;
       if (isRing || r > 0) this.index.push(k, k + 1, below);
@@ -46,9 +47,15 @@ export class Shape {
     }
     // Whichever way it was wound, its outside is outside.
     let room = 0;
-    const { index, position } = this, corner = (i: number): Triple => [position[3 * index[i]!]!, position[3 * index[i]! + 1]!, position[3 * index[i]! + 2]!];
-    for (let i = start; i < index.length; i += 3) room += dot(corner(i), cross(corner(i + 1), corner(i + 2)));
-    if (room < 0) for (let i = start; i < index.length; i += 3) [index[i], index[i + 1]] = [index[i + 1]!, index[i]!];
+    const { index, position: p } = this;
+    for (let i = start; i < index.length; i += 3) {
+      const a = 3 * index[i]!, b = 3 * index[i + 1]!, c = 3 * index[i + 2]!;
+      room += p[a]! * (p[b + 1]! * p[c + 2]! - p[b + 2]! * p[c + 1]!) + p[a + 1]! * (p[b + 2]! * p[c]! - p[b]! * p[c + 2]!) + p[a + 2]! * (p[b]! * p[c + 1]! - p[b + 1]! * p[c]!);
+    }
+    if (room < 0) for (let i = start; i < index.length; i += 3) {
+      const first = index[i]!;
+      index[i] = index[i + 1]!, index[i + 1] = first;
+    }
     return this;
   }
 
@@ -59,8 +66,8 @@ export class Shape {
       return [sin * Math.cos(b), Math.cos(a), sin * Math.sin(b)];
     };
     return this.skin(rows, round, (row, turn) => {
-      const [x, y, z] = move(...point(row, turn));
-      return [middle[0] + x, middle[1] + y, middle[2] + z];
+      const at = point(row, turn), to = move(at[0], at[1], at[2]);
+      return [middle[0] + to[0], middle[1] + to[1], middle[2] + to[2]];
     }, paint, { painted: point });
   }
 

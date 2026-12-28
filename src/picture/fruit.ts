@@ -24,13 +24,17 @@ interface Model {
 /** A little larger than what the rules count, so that nobody misses a fruit that they seem to touch. */
 const LARGER = 1.22;
 
-function model(recipe: FruitRecipe, { dye: own }: Colour, kinds?: Kinds): Model {
-  const { jelly, plant, paintOf } = build(recipe, own, kinds), count = jelly.position.length / 3, dye = new Uint8Array(4 * count), finish = new Uint8Array(4 * count);
+/** Made in three steps of about the same length, so that no picture has to wait for all of it. */
+function* making(recipe: FruitRecipe, { dye: own }: Colour, kinds?: Kinds): Generator<undefined, Model> {
+  const { jelly, plant, paintOf } = build(recipe, own, kinds);
+  yield;
+  const count = jelly.position.length / 3, dye = new Uint8Array(4 * count), finish = new Uint8Array(4 * count);
   for (let i = 0; i < count; i++) {
     const paint = paintOf(i);
     dye.set(paint.dye, 4 * i), dye[4 * i + 3] = paint.isOwn ? 255 : 0;
     finish[4 * i] = 255 * paint.sugar, finish[4 * i + 1] = 255 * paint.glow, finish[4 * i + 2] = 255 * paint.milk, finish[4 * i + 3] = 255 * paint.matt;
   }
+  yield;
   // They stand on the ground, however large.
   const grown = (list: readonly number[]): Float32Array => Float32Array.from(list, (v, i) => LARGER * v + (i % 3 === 1 ? LARGER - 1 : 0)), position = grown(jelly.position);
   const green = new Mesh().send("position", grown(plant.position), 3).send("normal", Float32Array.from(plant.normal), 3).send("green", Float32Array.from(plant.green), 4).send("place", Float32Array.from(plant.place), 3).send("index", Uint32Array.from(plant.index), 1);
@@ -43,17 +47,34 @@ export type Dressed = Piece & { readonly model?: Model; /** How it is turned, sq
 /** Turns the ball that the body moves into a fruit that anybody knows, squashed and stretched just as that. */
 export class Fruits {
   private recipes: readonly FruitRecipe[] = [];
-  private colours: readonly Colour[] = [];
-  private kinds: Kinds | undefined;
-  /** Made when they are seen for the first time, since all of them at once would take longer than a picture may. */
+  /** Made one after the other, a step in each picture, or at once when one is seen before that. */
   private models: (Model | undefined)[] = [];
+  private steps: Generator<undefined, Model>[] = [];
   /** Where each point of the ball is at rest, and how much there is of that in each direction. */
   private rest = new Float32Array(0);
   private readonly weight = [1, 1, 1];
 
   /** One for each colour, and the rainbow at the end. */
   enter(recipes: readonly FruitRecipe[], colours: readonly Colour[], kinds?: Kinds): void {
-    this.recipes = recipes, this.colours = colours, this.kinds = kinds, this.models = [];
+    this.recipes = recipes, this.models = [];
+    this.steps = recipes.map((recipe, i) => making(recipe, colours[i % (colours.length - 1)]!, kinds));
+  }
+
+  /** Goes one step ahead with what nobody has seen yet. */
+  prepare(): void {
+    const next = this.recipes.findIndex((_, i) => !this.models[i]);
+    if (next >= 0) this.step(next);
+  }
+
+  private step(kind: number): Model | undefined {
+    const { done, value } = this.steps[kind]!.next();
+    return done ? (this.models[kind] = value) : undefined;
+  }
+
+  private modelOf(kind: number): Model {
+    let model = this.models[kind];
+    while (!model) model = this.step(kind);
+    return model;
   }
 
   /** What it is dyed with while nobody is near, if that is another colour. */
@@ -62,7 +83,7 @@ export class Fruits {
   }
 
   dress({ id, colour, position }: Piece, rare: boolean): Dressed {
-    const kind = rare ? this.recipes.length - 1 : colour, own = (this.models[kind] ??= model(this.recipes[kind]!, this.colours[colour]!, this.kinds)), to = own.made, count = position.length / 3;
+    const kind = rare ? this.recipes.length - 1 : colour, own = this.modelOf(kind), to = own.made, count = position.length / 3;
     if (this.rest.length !== position.length) this.learn(position);
     const { rest, weight } = this, m: number[] = Array(9).fill(0), c = [0, 0, 0, 1];
     for (let i = 0; i < 3 * count; i++) c[i % 3]! += position[i]! / count;

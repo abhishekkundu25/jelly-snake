@@ -34,18 +34,19 @@ const LIGHTS = 0.35;
 type Squeezed = readonly [kind: string, more?: (chance: Dice) => Partial<FruitRecipe>];
 type Plate = readonly (readonly [tone: Tone, ...from: Squeezed[]])[];
 const flesh = (L: number, C: number, hue: number) => (chance: Dice): Partial<FruitRecipe> => ({ other: cut(L, C, hue + chance.sway(6)), milk: 0.6 }), blush = (L: number, C: number, hue: number) => (chance: Dice): Partial<FruitRecipe> => ({ other: juice("", L, C, hue + chance.sway(8)) });
-const MANGO: Squeezed = ["mangocut", blush(0.62, 0.23, 30)], PLATES: readonly Plate[] = [
-  [[["watermelon", 0.62, 0.23, 20], ["watermelon"]], [["mango", 0.78, 0.175, 68], MANGO, ["melon"]], [["lime", 0.80, 0.23, 136], ["half", flesh(0.72, 0.235, 136)], ["muscat"]], [["sea grape", 0.50, 0.21, 300], ["grape"]], [["guava", 0.72, 0.18, 5], ["guava"]], [["pineapple", 0.89, 0.18, 96], ["pineapplering"], ["star"]], [["sea glass", 0.70, 0.13, 215]]],
-  [[["melon", 0.74, 0.17, 54], ["melon"], MANGO], [["pitaya", 0.60, 0.25, 350], ["dragonfruit", blush(0.60, 0.25, 352)], ["guava"]], [["pineapple", 0.90, 0.17, 97], ["star"], ["pineapplering"]], [["muscat", 0.80, 0.20, 137], ["muscat"], ["kiwi", flesh(0.70, 0.235, 137)]], [["blueberry", 0.50, 0.170, 275], ["blueberries"]], [["cherry", 0.56, 0.23, 22], ["cherry"], ["watermelon"]], [["surf", 0.76, 0.12, 195]]],
-  [[["blood orange", 0.60, 0.23, 30], ["half", flesh(0.58, 0.23, 24)]], [["pineapple", 0.89, 0.18, 94], ["pineapplering"], ["pineapple"]], [["guava", 0.68, 0.21, 358], ["guava"]], [["passion fruit", 0.48, 0.22, 312], ["passionfruit", blush(0.84, 0.18, 82)], ["grape"]], [["kiwi", 0.82, 0.22, 134], ["kiwi", flesh(0.72, 0.235, 136)], ["half", flesh(0.72, 0.235, 136)]], [["papaya", 0.76, 0.17, 62], MANGO, ["melon"]], [["wave", 0.62, 0.15, 238]]],
-  [[["watermelon", 0.64, 0.23, 14], ["watermelon"], ["cherry"]], [["honeydew", 0.86, 0.19, 128], ["muscat"], ["star"]], [["cantaloupe", 0.77, 0.16, 60], ["melon"], MANGO], [["plum", 0.45, 0.19, 325], ["plum"], ["grape"]], [["açaí", 0.53, 0.160, 270], ["blueberries"]], [["lemon", 0.90, 0.19, 100], ["pineapplering"], ["star"]], [["jade", 0.68, 0.14, 168]]],
+const MANGO: Squeezed = ["mangocut", blush(0.62, 0.23, 30)];
+/** Watermelon, mango and coconut by the sea, the dark of sea grapes, and water as clear as glass. No green but that of rinds and leaves. */
+const PLATES: readonly Plate[] = [
+  [[["watermelon", 0.51, 0.220, 24], ["watermelon"], ["cherry"]], [["mango", 0.79, 0.160, 67], MANGO, ["melon"]], [["coconut water", 0.75, 0.127, 204], ["coconut"]], [["guava", 0.73, 0.159, -5], ["guava"], ["dragonfruit"]], [["sea grape", 0.62, 0.220, 295], ["grape"], ["plum"]], [["pineapple", 0.82, 0.168, 101], ["pineapplering"], ["star"]], [["deep water", 0.70, 0.168, 243]]],
+  [[["melon", 0.79, 0.150, 57], ["melon"], MANGO], [["coconut water", 0.76, 0.124, 198], ["coconut"]], [["watermelon", 0.52, 0.218, 25], ["watermelon"], ["cherry"]], [["star fruit", 0.83, 0.174, 104], ["star"], ["pineapplering"]], [["pink guava", 0.72, 0.169, 351], ["guava"], ["dragonfruit"]], [["dark sea grape", 0.62, 0.224, 301], ["grape"], ["plum"]], [["bay", 0.72, 0.158, 249]]],
+  [[["guava", 0.81, 0.147, 1], ["guava"]], [["sea grape", 0.60, 0.224, 289], ["grape"], ["blueberries"]], [["passion gold", 0.80, 0.146, 85], ["pineapplering"], MANGO], [["coconut water", 0.76, 0.118, 209], ["coconut"]], [["blood orange", 0.63, 0.208, 36], ["half", flesh(0.58, 0.22, 26)], ["watermelon"]], [["dragon fruit", 0.48, 0.239, 11], ["dragonfruit", blush(0.60, 0.25, 352)], ["cherry"]], [["sea glass", 0.69, 0.181, 235]]],
 ];
-const REST: readonly Squeezed[] = [["watermelon"], ["muscat"], ["guava"], MANGO, ["grape"], ["blueberries"], ["melon"], ["star"], ["cherry"]];
+const REST: readonly Squeezed[] = [["watermelon"], ["coconut"], ["guava"], MANGO, ["grape"], ["blueberries"], ["melon"], ["star"], ["cherry"]];
 const LEAF: Rgb = [0.09, 0.36, 0.07], TWIG: Rgb = [0.22, 0.13, 0.06];
 
 function fruitsOf(chance: Dice, plate: Plate, isFirst: boolean): FruitRecipe[] {
   const taken = new Set<string>();
-  return [...plate.slice(0, 6), [plate[1]![0], ["coconut"], ["watermelon"]] as Plate[number]].map(([[, , , hue], ...from], i) => {
+  return [...plate.slice(0, 6), [plate[1]![0], ["star"], ["pineapplering"]] as Plate[number]].map(([[, , , hue], ...from], i) => {
     const order = isFirst || i === 6 || chance.next() < 0.6 ? from : chance.mixed(from), [kind, more] = [...order, ...REST].find(([one]) => !taken.has(one) && (i === 6 || isRipe(one, hue))) ?? from[0]!;
     taken.add(kind);
     return { kind, seed: chance.whole(), leaf: LEAF, stalk: TWIG, ...more?.(chance) };
@@ -57,12 +58,12 @@ export function lagoon(seed: number): Look {
   const night = bay("phosphor night", [0.235, 0.060, 235], [0.55, 0.85, 1.05], 0.8, 0, [2.8, 2.8, 2.8], [0.65, 0.95, 1.10]), start = rare ? night : first, [L, C, hue] = start.ground;
   const opening: Mood = moodOf([L + chance.sway(0.01), C, hue + chance.sway(7)], start.lamp, start.room, rare ? 0.20 : 0.44);
   const moods: Mood[] = [rare ? { ...opening, below: [0.010, 0.150, 0.140] } : opening, ...HOURS.map((hours) => (seed === 0 ? hours[0]! : chance.pick(hours))).map(([[l, c, h], lamp, room, caught, below]) => ({ ...moodOf([l, c, h + chance.sway(8)], lamp, room, caught), below }))];
-  const plate = seed === 0 ? PLATES[0]! : chance.pick(PLATES), wanted = plate.map(([[name, l, c, h]]): Tone => [name, l + chance.sway(0.02), c, h + chance.sway(7)]);
+  const plate = seed === 0 ? PLATES[0]! : chance.pick(PLATES), wanted = plate.map(([[name, l, c, h]]): Tone => [name, l + chance.sway(0.008), c, h + chance.sway(3)]);
   const fruits = fruitsOf(chance, plate, seed === 0), stuff = { deep: 1.7, murk: 0.6, cloud: chance.between(0.32, 0.46), glow: rare ? 0.16 : 0 };
   const chains: Mark = { kind: "points", size: seed === 0 ? 0.20 : chance.between(0.16, 0.26), strength: rare ? 2.2 : 2.6, form: 1, ink: rare ? [0.5, 1.2, 1.1] : [1.0, 1.05, 1.05] };
   return {
     title: start.title, rare, moods, ink: inksOf(moods, LIGHTS), fruits, kinds: FRUITS, marks: [chains], jelly: stuff, dew: 0.6,
-    colours: mended(wanted, { moods, fruits, jelly: stuff, ground: { lights: LIGHTS } }),
+    colours: mended(wanted, { moods, fruits, jelly: stuff, ground: { lights: LIGHTS } }, 0.05),
     ground: { material: sand, grain: 1, gloss: 0, lights: LIGHTS, at: [chance.between(0, 30), chance.between(0, 30)], more: [start.ripples, start.palms], inks: [start.deep, [0, 1, 1]] },
     lamp: { from: [(seed !== 0 && chance.next() < 0.4 ? 0.60 : -0.60) + chance.sway(0.08), 0.66, -0.58 + chance.sway(0.06)], window: [17, 18, 18.5], wall: [0.14, 0.17, 0.18], round: 0 },
   };

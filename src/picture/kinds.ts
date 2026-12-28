@@ -271,7 +271,7 @@ const KINDS: Kinds = {
         const { away, star } = seen(a, b, c), out = 1 + 0.10 * hill(away - 0.30 - 0.12 * star, 0.09) * (0.15 + 0.85 * star) - 0.08 * hill(away, 0.24);
         return [size * a * out, 0.94 * size * b * out, size * c * out];
       }, {
-        rows: 60, round: 84, paint: (a, b, c) => {
+        ...(crown[1] > 0 ? { rows: 56, round: 76 } : { rows: 26, round: 38 }), paint: (a, b, c) => {
           const { away, star } = seen(a, b, c), much = smooth(0.25, 0.9, 0.5 + 0.35 * Math.sin(3 * a + turn) * Math.sin(4 * c + 1) + 0.25 * b), inside = smooth(0.25 + 0.17 * star, 0.20 + 0.17 * star, away);
           return { dye: mixed(mixed(own, bloom, much), mixed(own, [0, 0, 0], 0.26 - 0.20 * hill(away, 0.12)), inside), milk: 0.28 * much * (1 - inside), sugar: sugar * (1 - inside) };
         },
