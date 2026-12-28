@@ -78,7 +78,7 @@ export class Inner implements InnerJuice {
 
   step(dt: number, truth: Truth, lumps: readonly Lump[], body: SnakeBody, events: readonly GameEvent[]): void {
     // Once the snake is gone nobody sees any of it.
-    if (body.skin.indices === 0) return;
+    if (body.spineCount === 0) return;
     const { kernel } = this;
     this.wear(truth.colours);
     if (!this.begun) this.reset();

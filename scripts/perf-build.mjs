@@ -2,7 +2,7 @@
 // Rules, hand, sound and the players always come from the base, so that all versions play the same rounds and only what is
 // drawn differs. Each gets the game and the frozen moments of today's perf.html, in .builds/perf/<name>/.
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, globSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { resolve } from "node:path";
 import { build } from "vite";
 import { option } from "./perf-serve.mjs";
@@ -21,6 +21,8 @@ for (const path of OWN) {
   if (!commit) cpSync(path, `${from}/${path}`, { recursive: true });
 }
 if (commit) take(commit, OWN);
+// Or `npm test` would find them there.
+for (const test of globSync("tests/*.test.ts", { cwd: from })) rmSync(`${from}/${test}`);
 cpSync("scripts/perf.html", `${from}/scripts/perf.html`);
 symlinkSync(resolve("node_modules"), `${from}/node_modules`);
 execFileSync("node_modules/.bin/vite", ["build", "--logLevel", "warn", "--outDir", `${out}/game`, "--emptyOutDir"], { cwd: from, stdio: "inherit" });
