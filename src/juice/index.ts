@@ -23,6 +23,7 @@ export function createJuice(palette: Palette): FullJuice {
   return {
     inner,
     skin: outside.skin,
+    stain: outside.stain,
     paint(palette, gone) {
       mix(palette);
       kernel.inner_wake();

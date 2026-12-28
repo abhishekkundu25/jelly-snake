@@ -5,6 +5,8 @@ import type { Dish, GameEvent, Juice, SnakeBody, Truth } from "../contract";
 const MOST_BALLS = 1024, MOST_VERTICES = 80000, BALL = 8;
 /** Numbers of the spine in one place. */
 const SPINE = 4;
+/** Cells of the pool in a row, and how wide one is. */
+const WIDE = 312, CELL = 0.1;
 /** Juice runs so far out of the field, or one would see it end just before the edge of the screen. */
 const BEYOND = 0.35;
 const MOST_PIECES = 160;
@@ -32,6 +34,7 @@ export interface OutsideKernel {
   is_there(): boolean;
   step(dt: number, balls: number, dries: number): number;
   draw(): void;
+  pool_stain(): number;
   shape_position(): number;
   shape_normal(): number;
   shape_colour(): number;
@@ -46,6 +49,7 @@ type Shape = { -readonly [K in keyof Juice["skin"]]: Juice["skin"][K] };
 /** Juice outside the snake: it gushes out at a big bite, and at the end every piece of the snake bursts into its own colour. */
 export class Outside {
   readonly skin: Shape;
+  readonly stain: Juice["stain"];
   private readonly balls: Float32Array;
   private readonly before = new Float32Array(3 * MOST_BALLS);
   private spine = 0;
@@ -76,6 +80,7 @@ export class Outside {
     kernel.prepare();
     const { buffer } = kernel.memory;
     this.balls = new Float32Array(buffer, kernel.balls(), BALL * MOST_BALLS);
+    this.stain = { cells: new Uint8Array(buffer, kernel.pool_stain(), 4 * WIDE * WIDE), wide: WIDE, cell: CELL };
     this.skin = {
       position: new Float32Array(buffer, kernel.shape_position(), 3 * MOST_VERTICES),
       normal: new Float32Array(buffer, kernel.shape_normal(), 3 * MOST_VERTICES),

@@ -33,6 +33,11 @@ pub extern "C" fn prepare() {
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn pool_stain() -> *const u8 {
+    addr_of_mut!(pool().stain) as *const u8
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn balls() -> *const u8 {
     addr_of_mut!(walls().balls) as *const u8
 }

@@ -290,6 +290,36 @@ uniform sampler2D uBack; // the way the far side looks, and how far it is from t
 uniform vec2 uScreen;
 #ifndef PIECE
 uniform float uWet; // 1 while juice is fresh and once the snake has let go, 0 when it has settled to a film
+uniform sampler2D uStain; // which juices lie in the cells of the ground, how much of the first there is, and how much of both
+uniform float uCell;
+uniform vec3 uPalette[PALETTE];
+
+// The dye of what lies here. The cells are far larger than a point of the picture, so the share of each juice is read softly
+// over 4 x 4 of them, which gives a line without steps between two juices, and only then the larger share wins.
+vec3 stainAt(vec2 xz, float pixel, vec3 usual) {
+  vec2 at = xz / uCell + 0.5 * vec2(textureSize(uStain, 0)) - 0.5, f = fract(at), g = 1.0 - f;
+  ivec2 from = ivec2(floor(at)) - 1;
+  vec4 wx = vec4(g.x * g.x * g.x, 4.0 + 3.0 * f.x * f.x * (f.x - 2.0), 4.0 + 3.0 * g.x * g.x * (g.x - 2.0), f.x * f.x * f.x) / 6.0;
+  vec4 wz = vec4(g.y * g.y * g.y, 4.0 + 3.0 * f.y * f.y * (f.y - 2.0), 4.0 + 3.0 * g.y * g.y * (g.y - 2.0), f.y * f.y * f.y) / 6.0;
+  vec4 low = vec4(0.0), high = vec4(0.0);
+  const vec4 LOW = vec4(0.0, 1.0, 2.0, 3.0), HIGH = vec4(4.0, 5.0, 6.0, 7.0);
+  for (int i = 0; i < 16; i++) {
+    vec4 cell = texelFetch(uStain, from + ivec2(i & 3, i >> 2), 0);
+    float both = floor(cell.r * 255.0 + 0.5), second = floor(both / 16.0), first = both - 16.0 * second, much = cell.a * wx[i & 3] * wz[i >> 2], one = much * cell.g, two = much - one;
+    low += one * step(abs(LOW - first), vec4(0.5)) + two * step(abs(LOW - second), vec4(0.5));
+    high += one * step(abs(HIGH - first), vec4(0.5)) + two * step(abs(HIGH - second), vec4(0.5));
+  }
+  float all = dot(low + high, vec4(1.0));
+  if (all < 1e-3) return usual;
+  low /= all, high /= all;
+  float most = max(max(max(low.x, low.y), max(low.z, low.w)), max(max(high.x, high.y), max(high.z, high.w)));
+  // They run into each other over a hair's breadth, and never over less than two points of the picture.
+  float soft = clamp(1.6 * pixel / uCell, 0.10, 0.8);
+  vec4 a = max(low - most + soft, 0.0), b = max(high - most + soft, 0.0);
+  a *= a, b *= b;
+  vec3 dye = a.x * uPalette[0] + a.y * uPalette[1] + a.z * uPalette[2] + a.w * uPalette[3] + b.x * uPalette[4] + b.y * uPalette[5] + b.z * uPalette[6] + b.w * uPalette[7];
+  return dye / dot(a + b, vec4(1.0));
+}
 #endif
 
 vec3 jelly(vec3 view, vec3 normal, float pixel) {
@@ -309,7 +339,8 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   vec3 dye = vDye.rgb;
 #ifndef PIECE
   // As in the snake: lighter where two colours meet, instead of a dark line.
-  dye *= max(0.93 / max(dye.r, max(dye.g, dye.b)), 1.0);
+  if (vDye.a < 0.5) dye = stainAt(vWorld.xz, pixel, dye);
+  dye *= mix(1.0, max(0.93 / max(dye.r, max(dye.g, dye.b)), 1.0), 0.6);
 #endif
   vec3 far = vWorld + inward * reach, takes = DEEP * absorbOf(dye) + MURK;
   vec3 lampNow = uLampColor * poolAt(vWorld.xz), under = floorAt(vWorld.xz, 3.0);
@@ -334,7 +365,8 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   // Light runs along inside a pool and comes out at the edge away from the lamp. In a dark room that is most of what one sees of it.
   float low = smoothstep(0.55, 0.20, vHeight), sidewards = dot(normal.xz, -normalize(uToLamp.xz));
   light += low * (0.35 + 0.65 * uWet) * lampNow * (0.10 + 0.55 * pow(max(sidewards, 0.0), 1.4)) * exp(-takes * (0.10 + 0.55 * shown)) * smoothstep(0.0, 0.16, vHeight);
-  light *= 1.0 - 0.35 * low * smoothstep(0.25, 0.9, -sidewards);
+  // Not where it ends, or each cell of the grid would leave a notch there.
+  light *= 1.0 - 0.35 * low * smoothstep(0.25, 0.9, -sidewards) * smoothstep(0.02, 0.09, vHeight);
 #endif
   light += GLOW * exp(-0.55 * takes) * (1.0 - exp(-2.2 * shown)) * (0.30 + 0.70 * max(-dot(view, normal), 0.0));
 #ifndef PIECE

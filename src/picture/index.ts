@@ -69,6 +69,8 @@ const DETAILS: readonly Detail[] = [
 /** More pixels than this for each point of the page, or in all, nobody sees. */
 const MOST_RATIO = 2, MOST_PIXELS = 4.2e6;
 const LUMPS = 8;
+/** Colours that the juice on the ground can have. */
+const PALETTE = 8;
 /** Places in the list of the spine, of the skin's colours, and of air (each half a width long, with a few bubbles). */
 const SPINE = 1024, SKIN = 256, AIR = 256, AIR_ROOM = 3;
 /** So many milliseconds the full jelly is waited for before the simple one is compiled as well. */
@@ -104,6 +106,8 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   const list = (width: number, height: number): { data: Float32Array; texture: Texture } => ((data) => ({ data, texture: gpu.texture(width, height, { format: FLOATS, data }) }))(new Float32Array(4 * width * height));
   const spine = list(SPINE, 2), air = list(AIR, AIR_ROOM);
   const skinBytes = new Uint8Array(4 * SKIN), skinNow = new Float32Array(3 * SKIN), skinColours = gpu.texture(SKIN, 1, { format: BYTES, data: skinBytes, filter: "linear" });
+  /** The colours of the juice on the ground. */
+  let stain = spine.texture;
   let dye = skinColours, wave = spine.texture, colours: readonly Colour[] = COLOURS;
 
   const room = gpu.target(256, 256, { filter: "mips", cube: true });
@@ -123,7 +127,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     uSpine: { value: spine.texture }, uSpineCount: { value: 1 }, uSkin: { value: skinColours }, uSkinWidths: { value: SKIN }, uDye: { value: dye }, uReach: { value: SKIN },
     uWave: { value: wave }, uRows: { value: 2 }, uAir: { value: air.texture }, uLumps: { value: lumpAt }, uLumpDye: { value: lumpDye }, uLumpCount: { value: 0 }, uGush: { value: gush }, uLength: { value: 1 },
     uEyes: { value: face.eyes }, uLook: { value: face.look }, uUp: { value: face.up }, uAhead: { value: face.ahead }, uLid: { value: face.lid }, uLidDye: { value: [1, 1, 1] },
-    uTurn: { value: [] as readonly number[] }, uMiddle: { value: [] as readonly number[] }, uFlood: { value: flood }, uLoose: { value: 0 }, uWet: { value: 0 },
+    uTurn: { value: [] as readonly number[] }, uMiddle: { value: [] as readonly number[] }, uFlood: { value: flood }, uLoose: { value: 0 }, uStain: { value: stain }, uCell: { value: 1 }, uPalette: { value: [] as readonly number[] }, uWet: { value: 0 },
   } satisfies Uniforms;
 
   const shader = ({ vertex, fragment, uniforms = shared, ...options }: Partial<PassOptions> & Pick<PassOptions, "vertex" | "fragment">): Pass => gpu.pass({ vertex: `${common}\n${vertex}`, fragment: `${common}\n${fragment}`, uniforms, ...options });
@@ -132,7 +136,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   const snake = new SnakeSkin(), pieces = new PieceSkins(), drops = new JuiceSkin();
   /** All jelly, drawn with one stuff after the other, and whether there is any of it. */
   const jelly = [snake, pieces, drops].map(({ mesh }) => ({ mesh, isThere: false }));
-  const KINDS: readonly Record<string, number>[] = [{ SNAKE: 1, LUMPS }, { PIECE: 1 }, {}];
+  const KINDS: readonly Record<string, number>[] = [{ SNAKE: 1, LUMPS }, { PIECE: 1 }, { PALETTE }];
   const stuff = (vertex: string, fragment: string, options: Partial<PassOptions> = {}, more = {}): Pass[] => KINDS.map((defines) => shader({ vertex: `${lyingChunk}\n${vertex}`, fragment, defines: { ...defines, ...more }, depth: true, ...options }));
   const shades = `${lit}\n${eyesChunk}\n${jellyFragment}`;
   // Going along the light down to the ground turns front faces into back ones.
@@ -224,6 +228,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     shared.uGround.value = [GROUNDS[ground.material], ground.grain, ground.gloss], shared.uGroundAt.value = ground.at;
     shared.uStuff.value = [stuff.deep, stuff.murk, stuff.cloud, stuff.glow];
     shared.uPattern.value = [PATTERNS[pattern.kind], pattern.size, pattern.strength, pattern.turns ?? 0], shared.uPatternInk.value = pattern.ink ?? [1, 1, 1];
+    shared.uPalette.value = Array.from({ length: 3 * PALETTE }, (_, i) => (colours[Math.floor(i / 3)]?.dye[i % 3] ?? 255) / 255);
     shared.uLidDye.value = colours[HEAD]!.dye.map((byte) => byte / 255);
     roomNow.uWall.value = lamp.wall, roomNow.uWindow.value = lamp.window, roomNow.uRound.value = lamp.round;
     isBaked = isDressed = false, litFor = -1;
@@ -291,6 +296,11 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     }
     gpu.refill(skinColours);
     isDressed = true;
+  }
+
+  function showStain({ cells, wide, cell }: Juice["stain"]): void {
+    if (stain === spine.texture) stain = gpu.texture(wide, wide, { format: BYTES, data: cells }), shared.uStain.value = stain, shared.uCell.value = cell;
+    else gpu.refill(stain);
   }
 
   function showInner(inner: Juice["inner"] | undefined): void {
@@ -393,7 +403,9 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     jelly[0]!.isThere = isWhole;
     if (isWhole) snake.update(body.skin);
     showPieces(truth.fruit, body.pieces);
+    const before = drops.version;
     jelly[2]!.isThere = drops.update(juice?.skin);
+    if (juice && drops.version !== before) showStain(juice.stain);
     showSpine(body);
     showSkin(dt, truth.colours);
     showInner(juice?.inner);

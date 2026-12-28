@@ -142,8 +142,14 @@ export interface InnerJuice {
 /** Liquid that has got out: drops, threads and small puddles on the table. Owned by src/juice, drawn by src/picture. */
 export interface Juice {
   readonly inner: InnerJuice;
-  /** One closed skin for all of it, with a colour for each vertex (red, green, blue, 255). The arrays may be longer than what counts. */
+  /** One closed skin for all of it, with a colour for each vertex (red, green, blue, and 255, or 0 where `stain` says it more finely). The arrays may be longer than what counts. */
   readonly skin: { readonly position: Float32Array; readonly normal: Float32Array; readonly colour: Uint8Array; readonly index: Uint32Array; readonly vertices: number; readonly indices: number; /** Changes when any of it has changed. */ readonly version: number };
+  /**
+   * The colours of what lies on the ground, in square cells around the middle of the field, `wide` in a row along x, row by row
+   * along z. Four bytes each: which two colours there are most of (the second times 16), how much of both is the first,
+   * nothing, and how much juice there is, 0 for none. They change together with `skin.version`.
+   */
+  readonly stain: { readonly cells: Uint8Array; readonly wide: number; readonly cell: number };
   step(dt: number, truth: Truth, lumps: readonly Lump[], body: SnakeBody, events: readonly GameEvent[]): void;
 }
 

@@ -64,6 +64,9 @@ pub struct Pool {
     seen: [f32; ALL],
     high: [f32; ALL],
     vertex: [[u32; 3]; ALL],
+    /// For the picture: the two colours of which there is most in a cell, the second in the upper four bits, how much of both
+    /// is the first, and how much juice there is.
+    pub stain: [[u8; 4]; ALL],
     seed: u32,
     /// Seconds until it has come to rest.
     pub moves: f32,
@@ -94,6 +97,28 @@ fn tile(c: usize) -> usize {
 #[inline(always)]
 fn corner(t: usize) -> usize {
     (t % TILES) * TILE + WIDE * TILE * (t / TILES)
+}
+
+/// What the picture is told of a cell.
+#[inline(always)]
+fn stain(depth: f32, share: Shares) -> [u8; 4] {
+    if depth <= 0.0 {
+        return [0; 4];
+    }
+    let (mut first, mut second) = ((0, 0.0), (0, 0.0));
+    for (half, four) in share.into_iter().enumerate() {
+        for (k, much) in [four.x(), four.y(), four.z(), four.w()].into_iter().enumerate() {
+            let one = (k + 4 * half, much);
+            if much > first.1 {
+                (first, second) = (one, first);
+            } else if much > second.1 {
+                second = one;
+            }
+        }
+    }
+    let part = first.1 / (first.1 + second.1).max(1e-6);
+    // Thin juice counts less, but never nothing.
+    [(first.0 | second.0 << 4) as u8, (part * 255.0) as u8, 0, (depth * 2550.0).clamp(16.0, 255.0) as u8]
 }
 
 /// How the eddies move a cell.
@@ -219,7 +244,7 @@ impl Pool {
     /// Nobody works on this tile any more, but its neighbours look at it.
     fn forget(&mut self, t: usize) {
         for c in (0..TILE).flat_map(|j| (0..TILE).map(move |i| corner(t) + i + WIDE * j)) {
-            (self.flux[c], self.soft[c], self.seen[c], self.high[c], self.vertex[c]) = ([0.0; 2], 0.0, -EDGE, 0.0, [NOBODY; 3]);
+            (self.flux[c], self.soft[c], self.seen[c], self.high[c], self.vertex[c], self.stain[c]) = ([0.0; 2], 0.0, -EDGE, 0.0, [NOBODY; 3], [0; 4]);
         }
     }
 
@@ -486,7 +511,10 @@ impl Pool {
                 }
                 sum * (1.0 / 16.0)
             };
-            (*me).cells(|c| (*me).soft[c] = smooth(&(*me).depth, c));
+            (*me).cells(|c| {
+                (*me).soft[c] = smooth(&(*me).depth, c);
+                (*me).stain[c] = stain((*me).depth[c], (*me).share[c]);
+            });
             (*me).cells(|c| {
                 (*me).vertex[c] = [NOBODY; 3];
                 let over = smooth(&(*me).soft, c) - EDGE;
@@ -507,7 +535,8 @@ impl Pool {
                         mix[1] += (*me).share[n][1] * much;
                     }
                 }
-                mixer.bytes(mix, 255)
+                // No 255: here the picture reads the colours from `stain`.
+                mixer.bytes(mix, 0)
             };
             let slope = |list: &[f32; ALL], c: usize| ((list[c + 1] - list[c - 1]) * (0.5 / CELL), (list[c + WIDE] - list[c - WIDE]) * (0.5 / CELL));
             (*me).cells(|c| {
