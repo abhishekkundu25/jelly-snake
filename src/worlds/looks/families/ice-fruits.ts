@@ -51,10 +51,10 @@ const fruitpop = ({ own, random }: Asked): Built => {
   return { jelly, plant };
 };
 
-/** A slice of watermelon on a stick. */
-const melon = ({ own }: Asked): Built => {
-  const turn = spun(-0.55), jelly = new Shape(), plant = new Shape(), HIGH = 0.36;
-  // A wedge with the rind up and its point down to the stick.
+/** A slice of watermelon. `turn` lays it down. */
+export function wedge(jelly: Shape, own: Point, turn: ReturnType<typeof spun>): void {
+  const HIGH = 0.36;
+  // A wedge with the rind up and its point down.
   jelly.skin(40, 72, (row, round) => {
     const top = row < 0.62, out = top ? row / 0.62 : 1 - Math.max(0, (row - 0.72) / 0.28), a = TURN * round, x = Math.cos(a), z = Math.sin(a);
     // A square in the angles of the wedge.
@@ -71,6 +71,12 @@ const melon = ({ own }: Asked): Built => {
     const [px, , pz] = turn(x, 0, z);
     jelly.ball([px, -1 + 2 * HIGH + 0.02, pz], (a, b, c) => [0.045 * a, 0.022 * b, 0.075 * c], { rows: 7, round: 10, paint: () => ({ dye: [66, 34, 40], milk: 0.8, matt: 0 }) });
   }
+}
+
+/** One on a stick. */
+const melon = ({ own }: Asked): Built => {
+  const turn = spun(-0.55), jelly = new Shape(), plant = new Shape();
+  wedge(jelly, own, turn);
   const from = turn(0, -0.70, 0.72), to = turn(0, -0.80, 1.62), [ax, , az] = turn(1, 0, 0);
   plant.sheet(12, 10, (t, v) => {
     const end = 0.13 * Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.86) / 0.14) ** 2)) * v;

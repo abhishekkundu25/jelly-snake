@@ -55,7 +55,7 @@ export function lava(seed: number): Look {
   const ink: Rgb = rare ? [0.45, 0.80, 1.5] : [1.6, 0.95, 0.35], sparks: Mark = { kind: "points", size: seed === 0 ? 0.24 : chance.between(0.18, 0.34), strength: chance.between(1.5, 2.1), speed: 1.5, ink }, threads: Mark = { kind: "clouds", size: chance.between(0.7, 1.1), strength: 0.18, form: 1, shine: 1, speed: 1.2, ink };
   const side = seed === 0 || chance.next() < 0.6 ? -1 : 1;
   return {
-    title: first.title, rare, moods, ink: inksOf(moods, lights), fruits, kinds: WARM, marks: [sparks, threads], jelly: stuff,
+    title: first.title, rare, moods, ink: inksOf(moods, lights), fruits, kinds: WARM, marks: [sparks, threads], jelly: stuff, dew: 0.18,
     colours: mended(wanted, { moods, fruits, jelly: stuff, ground }), ground,
     lamp: { from: [side * 0.62, 0.60, -0.58], window: first.lamp.map((v) => 5.2 * v) as unknown as Rgb, wall: first.room.map((v) => 0.10 * v) as unknown as Rgb, round: 0, other: first.below.map((v) => 1.6 * v) as unknown as Rgb },
   };

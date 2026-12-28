@@ -68,7 +68,7 @@ export function ice(seed: number): Look {
   const side = seed === 0 || chance.next() < 0.7 ? -1 : 1;
   const crushed: Mark = { kind: "flakes", size: seed === 0 ? 0.42 : chance.between(0.30, 0.62), strength: 0.8, form: 1, shine: 1, speed: 0.5, ink: [0.95, 1.05, 1.12] }, hoar: Mark = chance.pick<Mark>([{ kind: "cells", size: 0.55, strength: 0.35, form: 1, ink: [1.1, 1.15, 1.2] }, { kind: "points", size: 0.30, strength: 1.2, form: 1, ink: [1.0, 1.05, 1.1] }, { kind: "clouds", size: 0.6, strength: 0.8, form: 1, ink: [1.1, 1.15, 1.25] }]);
   return {
-    title: first.title, rare, moods, ink: inksOf(moods, lights), fruits, kinds: FROZEN, marks: [crushed, hoar], jelly: stuff,
+    title: first.title, rare, moods, ink: inksOf(moods, lights), fruits, kinds: FROZEN, marks: [crushed, hoar], jelly: stuff, dew: 0.32,
     colours: mended(wanted, { moods, fruits, jelly: stuff, ground }), ground,
     lamp: { from: [side * 0.60, 0.64, -0.58], window: [18, 18.5, 19], wall: [0.15, 0.17, 0.19], round: 0, other: [2.5, 4.0, 5.0] },
   };

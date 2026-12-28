@@ -149,7 +149,7 @@ const peach = ({ own, other, leaf = LEAF }: Asked): Built => {
 };
 
 /** A peeled mandarin in its own light. */
-const mandarin = ({ own, leaf = LEAF, stalk = STALK }: Asked): Built => {
+export const mandarin = ({ own, leaf = LEAF, stalk = STALK }: Asked): Built => {
   const PARTS = 10;
   return {
     jelly: new Shape().ball([0, -0.10, 0], (x, y, z) => {
@@ -173,7 +173,7 @@ const half = (asked: Asked): Built => {
 };
 
 /** A plum as one wants it, with light in its flesh. */
-const plum = ({ own, leaf = LEAF, stalk = STALK }: Asked): Built => ({
+export const plum = ({ own, leaf = LEAF, stalk = STALK }: Asked): Built => ({
   jelly: new Shape().ball([0, -0.05, 0], (x, y, z) => {
     const crease = 0.10 * Math.exp(-(((x + 0.15 * z) / 0.10) ** 2)) * smooth(-0.3, 0.5, y + 0.5 * z), out = 1 - crease - 0.18 * Math.exp(-((angleFromTop(y) / 0.30) ** 2));
     return [0.96 * x * out, 0.93 * boxy(y, 0.95) * out, 1.06 * z * out];
