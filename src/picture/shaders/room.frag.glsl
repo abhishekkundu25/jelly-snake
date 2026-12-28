@@ -5,6 +5,7 @@ uniform int uFace;
 uniform vec3 uToLamp;
 uniform vec3 uWall;
 uniform vec3 uWindow;
+uniform float uRound; // 0 = a window with corners, 1 = a moon
 
 float pane(vec2 p, vec2 at, vec2 size, float corner, float soft) {
   vec2 q = abs(p - at) - size + corner;
@@ -18,9 +19,10 @@ void main() {
   color += 2.2 * uWall * glow(d, uToLamp, 5.0);
   if (d.y > 0.05) {
     vec2 p = d.xz / d.y;
+    if (uToLamp.x > 0.0) p.x = -p.x;
     // Brighter at its upper end, as a window with sky in it.
-    color += uWindow * pane(p, vec2(-0.34, -0.66), vec2(0.52, 0.36), 0.20, 0.17) * (0.75 + 0.5 * smoothstep(0.0, -0.8, p.y));
-    color += 0.22 * uWindow * pane(p, vec2(0.85, 0.30), vec2(0.16, 0.40), 0.14, 0.12);
+    color += uWindow * pane(p, vec2(-0.34, -0.66), mix(vec2(0.52, 0.36), vec2(0.40), uRound), mix(0.20, 0.40, uRound), mix(0.17, 0.10, uRound)) * (0.75 + 0.5 * smoothstep(0.0, -0.8, p.y));
+    color += (1.0 - uRound) * 0.22 * uWindow * pane(p, vec2(0.85, 0.30), vec2(0.16, 0.40), 0.14, 0.12);
   }
   // A few small wet points come from the lamp itself.
   color += vec3(26.0, 22.0, 17.0) * glow(d, uToLamp, 1500.0);

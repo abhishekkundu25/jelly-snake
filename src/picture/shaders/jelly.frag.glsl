@@ -23,12 +23,13 @@ const float GLINT = 0.9965;
 const float GLINT = 0.965;
 #endif
 const float IOR = 1.40, BEND = 1.22;
-// How cloudy it is: what a width of it catches from the lamp.
-const float CLOUD = 0.42;
-// How deep the colours are: this many times what the dye says.
-const float DEEP = 1.8;
-// And what it takes from all colours alike, which makes it stand off a bright floor.
-const float MURK = 0.8;
+// How deep the colours are: this many times what the dye says. What it takes from all colours alike, which makes it stand off
+// a bright floor. How cloudy it is: what a width of it catches from the lamp. And how much light it has of its own.
+uniform vec4 uStuff;
+#define DEEP uStuff.x
+#define MURK uStuff.y
+#define CLOUD uStuff.z
+#define GLOW uStuff.w
 
 float fresnel(float cosI, float eta) {
   float g = eta * eta - 1.0 + cosI * cosI;
@@ -65,6 +66,47 @@ uniform vec3 uLumpDye[LUMPS];
 uniform int uLumpCount;
 uniform vec2 uGush; // a wave of light: where it is, and how strong
 uniform float uLength;
+uniform vec4 uPattern; // what it is marked with: 1 stars, 2 bands, 3 pearls, from one to the next, how strong, and how often a band goes round
+uniform vec3 uPatternInk;
+
+// A swarm of small lights that drifts along in the juice, in three depths.
+vec3 starsAt(vec3 q, vec3 d, float enter, float thick, float pixel) {
+  float sum = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float k = float(i), size = uPattern.y * (1.0 + 0.45 * k);
+    vec3 at = q + d * (enter + thick * (0.10 + 0.30 * k));
+    vec3 drift = textureLod(uNoise, vec3(0.10 * at.x - 0.03 * uClock, 0.25 * at.y, 0.3 * k + 0.02 * uClock), 0.0).rgb - 0.5;
+    vec2 p = (at.xy + 0.5 * drift.xy - vec2((0.16 + 0.07 * k) * uClock, 0.0)) / size + 17.3 * k, cell = floor(p);
+    float a = hash12(cell), b = hash12(cell + 31.7), c = hash12(cell + 77.1);
+    vec2 in_ = p - cell, border = smoothstep(0.0, 0.22, 0.5 - abs(in_ - 0.5)), off = (in_ - 0.25 - 0.5 * vec2(a, b)) * size;
+    float own = mix(0.008, 0.034, c * c * c * c), r = max(own, 0.55 * pixel), far = dot(off, off) / (r * r);
+    sum += (0.6 + 0.4 * sin((1.0 + 2.0 * a) * uClock + 40.0 * b)) * (own * own) / (r * r) * smoothstep(0.45, 0.95, 0.5 + 1.8 * drift.z + 0.25 * c) * border.x * border.y * (exp(-far) + 0.12 * exp(-0.10 * far)) * (1.0 - 0.22 * k);
+  }
+  return uPattern.z * sum * uPatternInk;
+}
+
+// Balls of nacre in the juice.
+vec4 pearlsAt(vec3 q, vec3 d, vec3 t, vec3 side, vec3 u, vec2 room, vec3 lamp, vec3 lampNow, vec3 under, vec3 takes, float enter, float pixel) {
+  vec4 seen = vec4(0.0);
+  if (d.z > -0.15) return seen;
+  for (int i = 0; i < 2; i++) {
+    float high = (i == 0 ? -0.30 : 0.36) * room.y, size = uPattern.y * (i == 0 ? 1.0 : 1.18);
+    vec2 p = (q.xy + d.xy * (high - q.z) / d.z) / size + 9.7 * float(i), cell = floor(p);
+    float a = hash12(cell), b = hash12(cell + 31.7), c = hash12(cell + 77.1), r = size * mix(0.17, 0.30, c);
+    vec3 middle = vec3((cell + 0.32 + 0.36 * vec2(a, b) - 9.7 * float(i)) * size, high);
+    if (c < 0.25 || length(vec2(middle.y, high) / room) > 0.86 - r / room.x * 0.6) continue;
+    vec3 o = q - middle;
+    float along = -dot(o, d), off = sqrt(max(dot(o, o) - along * along, 0.0)) / r, blur = clamp(pixel / r, 0.02, 0.5), is_ = 1.0 - smoothstep(1.0 - blur, 1.0 + blur, off);
+    if (is_ <= 0.0) continue;
+    float meet = along - r * sqrt(max(1.0 - off * off, 0.0));
+    vec3 n = normalize(o + d * meet), out3 = n.x * t + n.y * side + n.z * u;
+    vec3 nacre = uPatternInk * (0.90 + 0.10 * cos(6.2832 * (0.55 * n.z + 0.4 * n.x + c + vec3(0.0, 0.33, 0.67))));
+    vec3 light = nacre * (lampNow * (0.10 + 0.42 * smoothstep(-0.5, 1.0, dot(n, lamp))) + 0.35 * under) + 0.06 * min(roomAt(reflect(d.x * t + d.y * side + d.z * u, out3), 1.0), vec3(9.0));
+    light *= 1.0 - 0.45 * smoothstep(0.6, 1.0, off);
+    seen = mix(seen, vec4(light * exp(-0.55 * takes * max(meet - enter, 0.0)), 1.0), is_);
+  }
+  return seen;
+}
 
 vec4 between(sampler2D list, float x, int row) {
   int i = int(x);
@@ -170,6 +212,12 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
     through += exp(-takes * min(thick, max(lumpAt - enter, 0.0) + 1e3 * (1.0 - hasLump))) / float(STEPS);
     caught += left * isBefore * clear * CLOUD * slice * lightIn(takes, toWall(at.yz / room, lamp.yz / room), max(at.z + high, 0.0), lampNow, under);
   }
+#ifndef PLAIN
+  if (uPattern.x == 3.0) {
+    vec4 pearl = pearlsAt(q, d, t, side, u, room, lamp, lampNow, under, mean, enter, pixel) * cover * (1.0 - hasLump);
+    caught = mix(caught, pearl.rgb / max(pearl.a, 1e-3) * uPattern.z, pearl.a * uPattern.z), left *= 1.0 - pearl.a * uPattern.z;
+  }
+#endif
   left *= through;
   // It is a lens: what comes through from the lamp gathers on the side away from it.
   vec3 wallOut = normalize(vec3(0.0, q1.yz / (room * room)));
@@ -178,6 +226,18 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   light += 0.45 * lampNow * gathers * exp(-mean * (0.35 + 0.55 * thick)) * (1.0 + 0.5 * fresh);
   light += (0.30 * uHeat * uHeat + 0.05 * fresh * uHeat + uGush.y * exp(-0.35 * (s - uGush.x) * (s - uGush.x))) * lampNow * exp(-0.8 * mean) * (1.0 - exp(-3.0 * thick));
 
+  // Light of its own, most of it in the middle.
+  light += GLOW * exp(-0.55 * mean) * (1.0 - exp(-2.2 * thick)) * (0.35 + 0.65 * (1.0 - nearest * nearest)) * (1.0 - 0.6 * hasLump) * (1.0 + 0.8 * fresh);
+#ifndef PLAIN
+  if (uPattern.x == 1.0) light += cover * starsAt(q, d, enter, thick, pixel) * (1.0 - 0.8 * hasLump) * (1.0 + 1.5 * uHeat + 1.2 * fresh);
+  else if (uPattern.x == 2.0) {
+    // Cream that was pulled round the juice: near one sees it, and what is on the far side only shimmers.
+    vec2 on = q0.yz / room;
+    float bend = textureLod(uNoise, vec3(0.09 * s, 0.5, 0.2), 0.0).r - 0.5, phase = s / uPattern.y + uPattern.w * atan(on.x, on.y) / 6.2832 + 0.5 * bend, far3 = abs(fract(phase) - 0.5) * 2.0, soft3 = clamp(3.0 * pixel / uPattern.y, 0.02, 0.4);
+    float is_ = cover * smoothstep(0.34 + soft3, 0.34 - soft3, far3) * uPattern.z;
+    light = mix(light, uPatternInk * (lampNow * (0.10 + 0.40 * smoothstep(-0.6, 1.0, dot(normal, uToLamp))) + 0.40 * under) * mix(vec3(1.0), exp(-0.25 * mean), 0.5), is_ * (1.0 - 0.35 * hasLump));
+  }
+#endif
 #ifndef PLAIN
   // Air in it. Each bubble is a dark rim with a bright one inside, and a glint.
   if (uFine && cover > 0.0) {
@@ -220,6 +280,10 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
 #else
 in vec4 vDye;
 in float vHeight;
+#ifdef PIECE
+in vec3 vPlace;
+in vec4 vFinish; // sugar, light and cream
+#endif
 uniform sampler2D uBack; // the way the far side looks, and how far it is from the eye
 uniform vec2 uScreen;
 #ifndef PIECE
@@ -265,10 +329,26 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   light += low * (0.35 + 0.65 * uWet) * lampNow * (0.10 + 0.55 * pow(max(sidewards, 0.0), 1.4)) * exp(-takes * (0.10 + 0.55 * shown)) * smoothstep(0.0, 0.16, vHeight);
   light *= 1.0 - 0.35 * low * smoothstep(0.25, 0.9, -sidewards);
 #endif
+  light += GLOW * exp(-0.55 * takes) * (1.0 - exp(-2.2 * shown)) * (0.30 + 0.70 * max(-dot(view, normal), 0.0));
+#ifdef PIECE
+  // Cream throws the light back before it gets deep.
+  float facing = 0.5 + 0.5 * dot(normal, uToLamp);
+  light = mix(light, exp(-0.62 * absorbOf(vDye.rgb)) * (lampNow * (0.06 + 0.46 * facing) + 0.40 * under), vFinish.z);
+  light += 1.5 * vFinish.y * exp(-0.35 * absorbOf(vDye.rgb));
+  // Sugar: grains that are white by themselves, more of them where it is steep, over the colour below.
+  if (vFinish.x > 0.0) {
+    vec3 grain3 = textureLod(uNoise, vPlace * 0.9, 0.0).rgb;
+    float crust = vFinish.x * (0.20 + 0.34 * smoothstep(0.35, 0.65, grain3.r) + 0.30 * smoothstep(0.75, 0.2, -dot(view, normal)));
+    light = mix(light, vec3(0.92) * (lampNow * (0.10 + 0.40 * facing) + 0.45 * under), crust);
+  }
+#endif
   float turn = 1.0 - max(-dot(view, normal), 0.0);
   float edge = smoothstep(0.55, 1.0, turn) * (1.0 - exp(-6.0 * reach));
 #ifndef PIECE
   edge *= 1.0 - settled;
+#endif
+#ifdef PIECE
+  edge *= 1.0 - 0.7 * max(vFinish.z, vFinish.x);
 #endif
   return light * exp(-(0.45 * takes + 0.4) * edge);
 }
@@ -290,7 +370,17 @@ void main() {
   if (dot(skinNormal, view) > -0.05) skinNormal = normal;
   wet = 1.15 * smoothstep(0.47, 0.66, texture(uNoise, vec3(vRest.x * 0.115, 0.4 + 0.22 * vRest.y, 0.6 + 0.22 * vRest.z)).a);
   glint = min(wet, 1.0);
-#elif !defined(PIECE)
+#elif defined(PIECE)
+  if (vFinish.x > 0.0) {
+    // Each grain is a small mirror that looks its own way.
+    vec3 cells = vPlace * 11.0, cell = floor(cells), way = vec3(hash12(cell.xy + 7.1 * cell.z), hash12(cell.yz + 3.7 * cell.x), hash12(cell.zx + 5.3 * cell.y)) - 0.5;
+    float far = length(cells - cell - 0.5 - 0.3 * way), is_ = smoothstep(0.55, 0.30, far) * vFinish.x;
+    skinNormal = normalize(normal + 1.1 * is_ * way);
+    if (dot(skinNormal, view) > -0.05) skinNormal = normal;
+    light += uLampColor * is_ * (0.10 * way.x + 1.6 * smoothstep(0.90, 0.99, dot(reflect(view, normalize(normal + 1.6 * way)), uToLamp)));
+    wet = 1.0 - 0.75 * vFinish.x, glint = 1.0 - vFinish.x;
+  }
+#else
   float settled = (1.0 - uWet) * smoothstep(0.55, 0.20, vHeight);
   // A pool that were quite even would mirror the window all over and lie there like paint. A little uneven it glints here and there.
   vec3 ripple = textureLod(uNoise, vec3(0.11 * vWorld.xz, 0.02 * uClock), 0.0).rgb - 0.5;

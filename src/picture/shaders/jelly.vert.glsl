@@ -8,8 +8,10 @@ in vec4 colour; // the dye, and whether it is a fruit
 out vec4 vDye;
 #endif
 #ifdef PIECE
-in vec3 place; // from the middle of the piece
+in vec3 place; // in the fruit at rest
+in vec4 finish; // sugar, light and cream
 out vec3 vPlace;
+out vec4 vFinish;
 #endif
 out vec3 vWorld;
 out float vHeight; // before it was laid flat
@@ -26,6 +28,7 @@ void main() {
 #endif
 #ifdef PIECE
   vPlace = place;
+  vFinish = finish;
 #endif
   gl_Position = uViewProjection * vec4(vWorld, 1.0);
 }

@@ -9,15 +9,15 @@ export interface Colour {
   readonly dye: readonly [number, number, number];
 }
 
-/** Bytes hold the root of what light is left after so many widths. The same is in dye.glsl. */
+/** Bytes hold the root of what light is left after so many widths. The same is in common.glsl. */
 export const DYE_DEPTH = 0.55;
 
-const colour = (name: string, css: string, ...absorb: [number, number, number]): Colour => {
+export const colour = (name: string, css: string, ...absorb: [number, number, number]): Colour => {
   const byte = (a: number): number => Math.round(255 * Math.exp((-a * DYE_DEPTH) / 2));
   return { name, css, absorb, dye: [byte(absorb[0]), byte(absorb[1]), byte(absorb[2])] };
 };
 
-/** The fruits first, in the order in which `Fruit.colour` counts them, and the snake's own at the end. */
+/** Those of the orchard. The fruits first, in the order in which `Fruit.colour` counts them, and the snake's own at the end. */
 export const COLOURS: readonly Colour[] = [
   colour("cherry", "#ff1f3d", 0.26, 4.6, 2.8),
   colour("orange", "#ff8a12", 0.04, 1.20, 5.4),

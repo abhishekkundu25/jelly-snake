@@ -1,4 +1,5 @@
 import type { Juice, SnakeBody } from "../contract";
+import type { Dressed } from "./fruit";
 import { Mesh } from "./gl";
 
 /** The skin of the snake, straight from the body. */
@@ -33,18 +34,27 @@ export class PieceSkins {
   private position = new Float32Array(3 * 4096);
   private normal = new Float32Array(3 * 4096);
   private colour = new Uint8Array(4 * 4096);
+  private finish = new Uint8Array(4 * 4096);
+  /** Where each point is in the fruit, so that what lies on its skin moves with it. */
+  private place = new Float32Array(3 * 4096);
   private index = new Uint32Array(6 * 4096);
   /** What the index was made of, so that it is only sent when that changes. */
   private made = "";
 
+  /** What the pieces were is no longer true. */
+  forget(): void {
+    this.made = "";
+  }
+
   /** `paint` writes the dye of a vertex: where to, of which piece, and which of its points. */
-  update<P extends SnakeBody["pieces"][number]>(pieces: readonly P[], paint: (into: Uint8Array, at: number, piece: P, point: number) => void): boolean {
+  update(pieces: readonly Dressed[], paint: (into: Uint8Array, at: number, piece: Dressed, point: number) => void): boolean {
     let vertices = 0, indices = 0, key = "";
-    for (const { id, position, index } of pieces) vertices += position.length / 3, indices += index.length, key += `${id}:${index.length} `;
+    for (const { id, colour, position, index } of pieces) vertices += position.length / 3, indices += index.length, key += `${id}:${colour}:${index.length} `;
     if (indices === 0) return false;
     if (3 * vertices > this.position.length) {
       const room = 2 * vertices;
-      this.position = new Float32Array(3 * room), this.normal = new Float32Array(3 * room), this.colour = new Uint8Array(4 * room);
+      this.position = new Float32Array(3 * room), this.normal = new Float32Array(3 * room), this.colour = new Uint8Array(4 * room), this.finish = new Uint8Array(4 * room), this.place = new Float32Array(3 * room);
+      this.made = "";
     }
     if (indices > this.index.length) this.index = new Uint32Array(2 * indices);
     let at = 0, next = 0;
@@ -54,11 +64,15 @@ export class PieceSkins {
       this.position.set(position, 3 * at);
       this.normal.set(normal, 3 * at);
       for (let i = 0; i < count; i++) paint(this.colour, 4 * (at + i), piece, i);
-      if (isNew) for (let i = 0; i < index.length; i++) this.index[next + i] = index[i]! + at;
+      if (isNew) {
+        for (let i = 0; i < index.length; i++) this.index[next + i] = index[i]! + at;
+        if (piece.model) this.finish.set(piece.model.finish, 4 * at), this.place.set(piece.model.position, 3 * at);
+        else this.finish.fill(0, 4 * at, 4 * (at + count));
+      }
       at += count, next += index.length;
     }
     this.mesh.send("position", this.position, 3, 3 * vertices).send("normal", this.normal, 3, 3 * vertices).send("colour", this.colour, 4, 4 * vertices);
-    if (isNew) this.mesh.send("index", this.index, 1, indices);
+    if (isNew) this.mesh.send("index", this.index, 1, indices).send("finish", this.finish, 4, 4 * vertices).send("place", this.place, 3, 3 * vertices);
     this.made = key;
     return true;
   }

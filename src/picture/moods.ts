@@ -2,7 +2,7 @@ import type { Triple } from "./vector";
 
 type Rgb = Readonly<Triple>;
 
-/** Where the lamp is, low behind the upper left corner of the field, so that it throws long colours. */
+/** The usual lamp, low behind the upper left corner of the field, so that it throws long colours. */
 export const TO_LAMP: Rgb = [-0.62, 0.62, -0.60];
 /** What jelly mirrors: the walls of the room, and a large soft window. */
 export const WALL: Rgb = [0.16, 0.15, 0.16], WINDOW: Rgb = [18, 17.5, 17];
@@ -17,7 +17,7 @@ export interface Mood {
   readonly caught: Rgb;
 }
 
-/** White porcelain in the last sun of the day, and what one finds at 25, 50, 75 and 100. */
+/** Those of the orchard: white porcelain in the last sun of the day, and what one finds at 25, 50, 75 and 100. */
 export const MOODS: readonly Mood[] = [
   { lamp: [2.2, 2.0, 1.7], room: [1.06, 0.98, 0.90], floor: [0.45, 0.435, 0.42], caught: [0.46, 0.44, 0.43] },
   { lamp: [2.35, 1.9, 1.75], room: [1.15, 0.90, 0.95], floor: [0.43, 0.245, 0.270], caught: [0.46, 0.36, 0.38] },
@@ -34,11 +34,18 @@ type Lights = Record<(typeof NAMES)[number], Triple>;
 const lightsOf = (mood: Mood): Lights => ({ lamp: [...mood.lamp], room: [...mood.room], floor: [...mood.floor], caught: [...mood.caught] });
 
 export class Light {
+  private moods = MOODS;
   readonly now = lightsOf(MOODS[0]!);
   private from = lightsOf(MOODS[0]!);
   private to = 0;
   private done = 1;
   private time = TURNING;
+
+  /** Other moods from now on, and the first of them at once. */
+  enter(moods: readonly Mood[]): void {
+    this.moods = moods, this.to = 0, this.done = 1;
+    for (const name of NAMES) for (let k = 0; k < 3; k++) this.now[name][k] = moods[0]![name][k]!;
+  }
 
   /** Changes to a mood from whatever the light is now. */
   turn(to: number): void {
@@ -51,6 +58,6 @@ export class Light {
     if (this.done === 1) return;
     this.done = Math.min(1, this.done + dt / this.time);
     const f = this.done * this.done * (3 - 2 * this.done);
-    for (const name of NAMES) for (let k = 0; k < 3; k++) this.now[name][k] = (MOODS[this.to]![name][k]! - this.from[name][k]!) * f + this.from[name][k]!;
+    for (const name of NAMES) for (let k = 0; k < 3; k++) this.now[name][k] = (this.moods[this.to]![name][k]! - this.from[name][k]!) * f + this.from[name][k]!;
   }
 }

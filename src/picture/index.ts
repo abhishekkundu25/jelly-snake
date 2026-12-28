@@ -1,11 +1,13 @@
 import type { Dish, Free, Fruit, GameEvent, Juice, Lump, Picture, SnakeBody, Truth } from "../contract";
+import { lookOf } from "../worlds/looks";
+import type { Look } from "../worlds/world";
 import { HOLD, seenAt, swelling } from "../body/gulp";
 import { Eye } from "./camera";
-import { COLOURS, HEAD } from "./colours";
+import { COLOURS, HEAD, type Colour } from "./colours";
 import { Face } from "./face";
 import { Fruits, type Dressed } from "./fruit";
 import { BYTES, createGpu, FLOATS, Mesh, type Pass, type PassOptions, type Target, type Texture, type Uniforms } from "./gl";
-import { Light, TO_LAMP, WALL, WINDOW } from "./moods";
+import { Light } from "./moods";
 import { pace } from "./pace";
 import { eyesMesh, JuiceSkin, PieceSkins, SnakeSkin } from "./stuff";
 import { PER_TILE, Tiles } from "./tiles";
@@ -82,20 +84,27 @@ export interface FullPicture extends Picture {
   readonly isReady: boolean;
   /** How much of them is, from 0 to 1. */
   readonly compiled: number;
+  /**
+   * Goes over to another world at once: its first mood, its colours, fruits and marks. For between two rounds. What lies there
+   * takes the new colours, but the juice gets its own from whoever made it.
+   */
+  enter(look: Look): void;
   /** Goes to a step of detail, 0 the best, or lets the speed decide. */
   setDetail(step: number | null): void;
   /** Waits until all that was drawn so far is done. For measuring. */
   finish(): void;
 }
 
-/** Jelly on porcelain that fills the screen, under one lamp. */
+const GROUNDS = { porcelain: 0, slate: 1, pearl: 2 }, PATTERNS = { clear: 0, stars: 1, bands: 2, pearls: 3 };
+
+/** Jelly on a ground that fills the screen, under one lamp. */
 export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   const gpu = createGpu(canvas), eye = new Eye(), face = new Face(), fruits = new Fruits(), light = new Light(), speed = pace();
 
   const list = (width: number, height: number): { data: Float32Array; texture: Texture } => ((data) => ({ data, texture: gpu.texture(width, height, { format: FLOATS, data }) }))(new Float32Array(4 * width * height));
   const spine = list(SPINE, 2), air = list(AIR, AIR_ROOM);
   const skinBytes = new Uint8Array(4 * SKIN), skinNow = new Float32Array(3 * SKIN), skinColours = gpu.texture(SKIN, 1, { format: BYTES, data: skinBytes, filter: "linear" });
-  let dye = skinColours, wave = spine.texture;
+  let dye = skinColours, wave = spine.texture, colours: readonly Colour[] = COLOURS;
 
   const room = gpu.target(256, 256, { filter: "mips", cube: true });
   const near = gpu.target(1, 1, { depth: true }), depth = gpu.target(1, 1), photons = gpu.target(1, 1), busy = gpu.target(1, 1, { format: BYTES, filter: "nearest" }), key = gpu.target(1, 1, { filter: "mips" });
@@ -107,14 +116,14 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   const mapHalf = [1, 1], field = [1, 1], screen = [1, 1], flood: Triple = [0, 0, 0], gush = [-9, 0], lumpAt: number[] = Array(4 * LUMPS).fill(0), lumpDye: number[] = Array(3 * LUMPS).fill(0);
   const shared = {
     uEye: { value: eye.place }, uViewProjection: { value: eye.viewProjection }, uClock: { value: 0 }, uHeat: { value: 0 }, uFine: { value: true as boolean },
-    uRoom: { value: room.texture }, uToLamp: { value: normalize([...TO_LAMP]) }, uLampColor: { value: light.now.lamp }, uRoomColor: { value: light.now.room }, uFloor: { value: light.now.floor }, uCaught: { value: light.now.caught },
+    uRoom: { value: room.texture }, uToLamp: { value: [0, 1, 0] as Triple }, uSpill: { value: 0 }, uGround: { value: [0, 0, 0, 0] }, uStuff: { value: [0, 0, 0, 0] }, uPattern: { value: [0, 1, 0, 0] }, uPatternInk: { value: [1, 1, 1] as Readonly<Triple> }, uLampColor: { value: light.now.lamp }, uRoomColor: { value: light.now.room }, uFloor: { value: light.now.floor }, uCaught: { value: light.now.caught },
     uKeyMap: { value: key.texture }, uGlowMap: { value: glow[1]!.texture }, uMapHalf: { value: mapHalf }, uMapMiddle: { value: eye.middle }, uField: { value: field }, uMapSize: { value: [1, 1] }, uGrid: { value: [1, 1] },
     uNear: { value: near.texture }, uDepth: { value: depth.texture }, uPhotons: { value: photons.texture }, uBusy: { value: busy.texture }, uNoise: { value: gpu.texture(32, 32, { format: BYTES, data: noise(32), filter: "linear", layers: 32 }) },
     uBack: { value: back.texture }, uScreen: { value: screen }, uMirror: { value: mirrorSoft.texture },
     uSpine: { value: spine.texture }, uSpineCount: { value: 1 }, uSkin: { value: skinColours }, uSkinWidths: { value: SKIN }, uDye: { value: dye }, uReach: { value: SKIN },
     uWave: { value: wave }, uRows: { value: 2 }, uAir: { value: air.texture }, uLumps: { value: lumpAt }, uLumpDye: { value: lumpDye }, uLumpCount: { value: 0 }, uGush: { value: gush }, uLength: { value: 1 },
-    uEyes: { value: face.eyes }, uLook: { value: face.look }, uUp: { value: face.up }, uAhead: { value: face.ahead }, uLid: { value: face.lid }, uLidDye: { value: COLOURS[HEAD]!.dye.map((byte) => byte / 255) },
-    uTurn: { value: fruits.turn }, uMiddle: { value: fruits.middle }, uFlood: { value: flood }, uLoose: { value: 0 }, uWet: { value: 0 },
+    uEyes: { value: face.eyes }, uLook: { value: face.look }, uUp: { value: face.up }, uAhead: { value: face.ahead }, uLid: { value: face.lid }, uLidDye: { value: [1, 1, 1] },
+    uTurn: { value: [] as readonly number[] }, uMiddle: { value: [] as readonly number[] }, uFlood: { value: flood }, uLoose: { value: 0 }, uWet: { value: 0 },
   } satisfies Uniforms;
 
   const shader = ({ vertex, fragment, uniforms = shared, ...options }: Partial<PassOptions> & Pick<PassOptions, "vertex" | "fragment">): Pass => gpu.pass({ vertex: `${common}\n${vertex}`, fragment: `${common}\n${fragment}`, uniforms, ...options });
@@ -141,7 +150,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   const source = { uSource: { value: picture.texture }, uGain: { value: 0.75 }, uFirst: { value: false as boolean } };
   const halfPass = overAll(halfFragment, source), widePass = overAll(bloomUpFragment, source, true), bloomPass = overAll(bloomFragment, source), copyPass = overAll(copyFragment, source);
   const aspect = [1, 1], develop = overAll(`${toneChunk}\n${developFragment}`, { uSource: { value: picture.texture }, uBloom: { value: bloom[0]!.texture }, uFlood: shared.uFlood, uAspect: { value: aspect } });
-  const bakePass = overAll(`${cubeFace}\n${roomFragment}`, { uFace: source.uGain, uToLamp: shared.uToLamp, uWall: { value: WALL }, uWindow: { value: WINDOW } });
+  const roomNow = { uFace: source.uGain, uToLamp: shared.uToLamp, uWall: { value: [0, 0, 0] as Readonly<Triple> }, uWindow: { value: [0, 0, 0] as Readonly<Triple> }, uRound: { value: 0 } } satisfies Uniforms, bakePass = overAll(`${cubeFace}\n${roomFragment}`, roomNow);
   const quick = [...nears, ...depths, ...backs, ...mirrors, ground, eyePass, leafPass, photonPass, busyPass, landPass, keyPass, spillPass, halfPass, widePass, bloomPass, copyPass, develop, bakePass];
   /** The jelly itself, and one that compiles quickly, which is only made when it is needed. */
   const full = stuff(jellyVertex, shades);
@@ -201,35 +210,43 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     isBaked = true;
   }
 
+  function enter(look: Look): void {
+    const { lamp, jelly: stuff, ground, pattern } = look;
+    ({ colours } = look);
+    light.enter(look.moods), fruits.enter(look.fruits, colours), pieces.forget();
+    shared.uToLamp.value = normalize([...lamp.from]), shared.uSpill.value = 0.05 + 0.8 * stuff.glow;
+    shared.uGround.value = [GROUNDS[ground.material], ground.grain, 0.10, ground.gloss];
+    shared.uStuff.value = [stuff.deep, stuff.murk, stuff.cloud, stuff.glow];
+    shared.uPattern.value = [PATTERNS[pattern.kind], pattern.size, pattern.strength, pattern.turns ?? 0], shared.uPatternInk.value = pattern.ink ?? [1, 1, 1];
+    shared.uLidDye.value = colours[HEAD]!.dye.map((byte) => byte / 255);
+    roomNow.uWall.value = lamp.wall, roomNow.uWindow.value = lamp.window, roomNow.uRound.value = lamp.round;
+    isBaked = isDressed = false;
+  }
+
   /** The pieces as they are drawn: the fruit in its own shape. */
   const shown: Dressed[] = [];
-  /** Stalk and leaf of the fruit. */
-  let green: Mesh | null = null;
   function showPieces(fruit: Fruit | null, all: SnakeBody["pieces"]): void {
     shown.length = 0;
-    green = null;
     for (const piece of all) {
       // Below 0 are the pieces of what was a snake.
       if (piece.id < 0) { shown.push(piece); continue; }
-      const { id, colour } = piece;
+      const { id } = piece;
       if (id === fruit?.id) rare = fruit.rare ? id : rare === id ? 0 : rare;
-      const isRare = id === rare;
-      shown.push(fruits.dress(piece, isRare));
-      if (id !== fruit?.id && all.length > 1) continue;
-      green = fruits.green(colour, isRare);
+      shown.push(fruits.dress(piece, id === rare));
     }
     jelly[1]!.isThere = pieces.update(shown, dyeOf);
   }
   /** The rainbow fruit, until the next one comes: it is still seen while it is swallowed. */
   let rare = 0;
 
-  function dyeOf(into: Uint8Array, at: number, { colour, position, id, dye: painted }: Dressed, i: number): void {
-    if (id === rare) {
+  function dyeOf(into: Uint8Array, at: number, { colour, position, id, model }: Dressed, i: number): void {
+    const painted = model?.dye;
+    if (id === rare && (!painted || painted[4 * i + 3])) {
       const turn = 0.9 * position[3 * i]! + 0.7 * position[3 * i + 1]! + 0.12 * clock * 6;
       for (let k = 0; k < 3; k++) into[at + k] = 70 + 185 * Math.max(0, Math.min(1, 0.5 + 0.75 * Math.cos(2 * Math.PI * (turn - k / 3))));
-    } else if (painted) for (let k = 0; k < 3; k++) into[at + k] = painted[3 * i + k]!;
+    } else if (painted) for (let k = 0; k < 3; k++) into[at + k] = painted[4 * i + k]!;
     else {
-      const { dye: own } = COLOURS[colour] ?? COLOURS[HEAD]!;
+      const { dye: own } = colours[colour] ?? colours[HEAD]!;
       into[at] = own[0], into[at + 1] = own[1], into[at + 2] = own[2];
     }
     into[at + 3] = 255;
@@ -257,10 +274,10 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   }
 
   /** The skin goes over to the colour of what has been eaten, not in one go. */
-  function showSkin(dt: number, colours: readonly number[]): void {
+  function showSkin(dt: number, worn: readonly number[]): void {
     const soon = isDressed ? 1 - Math.exp(-dt * 4) : 1;
     for (let i = 0; i < SKIN; i++) {
-      const own = COLOURS[colours[Math.min(i, colours.length - 1)] ?? HEAD]!.dye;
+      const own = colours[worn[Math.min(i, worn.length - 1)] ?? HEAD]!.dye;
       for (let k = 0; k < 3; k++) {
         skinNow[3 * i + k]! += (own[k]! - skinNow[3 * i + k]!) * soon;
         skinBytes[4 * i + k] = skinNow[3 * i + k]!;
@@ -301,7 +318,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
       const lump = lumps[i]!, { radius, colour } = lump, bite = bites[i];
       if (bite) bite.shine *= Math.exp(-dt * 2.2);
       lumpAt[4 * i] = seenAt(lump), lumpAt[4 * i + 1] = radius * swelling(lump, length), lumpAt[4 * i + 2] = 0.5 * (bite?.shine ?? 0), lumpAt[4 * i + 3] = bite?.rare ? 1 : 0;
-      for (let k = 0; k < 3; k++) lumpDye[3 * i + k] = COLOURS[colour]!.dye[k]! / 255;
+      for (let k = 0; k < 3; k++) lumpDye[3 * i + k] = colours[colour]!.dye[k]! / 255;
     }
     shared.uLumpCount.value = count;
   }
@@ -319,7 +336,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
         bites.push({ at: 0, shine: big || rare ? 1.6 : 1, rare });
         face.rejoice(big);
         if (big) sinceGush = -HOLD;
-        if (big || rare) COLOURS[colour]!.absorb.forEach((takes, k) => (flood[k] = 0.16 * Math.exp(-0.8 * takes)));
+        if (big || rare) colours[colour]!.absorb.forEach((takes, k) => (flood[k] = 0.16 * Math.exp(-0.8 * takes)));
       } else if (event.kind === "best") startWave(2.4), flood[0] = 0.17, flood[1] = 0.11, flood[2] = 0.02;
       else if (event.kind === "place") light.turn(event.step);
       else if (event.kind === "bitten") shake = 0.7;
@@ -400,7 +417,11 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     gpu.draw(ground, 3);
     drawJelly(isPlain ? plain : full);
     if (jelly[0]!.isThere) gpu.draw(eyePass, eyes);
-    if (green) gpu.draw(leafPass, green);
+    for (const { model, turn, middle } of shown) {
+      if (!model?.green.parts.get("index")!.count) continue;
+      shared.uTurn.value = turn!, shared.uMiddle.value = middle!;
+      gpu.draw(leafPass, model.green);
+    }
 
     source.uFirst.value = true;
     drawOver(bloom[0]!, bloomPass, picture);
@@ -416,8 +437,9 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     for (let i = chain.length - 1; i > 0; i--) source.uSource.value = chain[i]!.texture, gpu.into(chain[i - 1]!, { keep: true }), gpu.draw(widePass, 3);
   }
 
+  enter(lookOf("orchard", 0));
   return {
-    resize, draw,
+    resize, draw, enter,
     get isReady() { return isReady; },
     get compiled() {
       const all = [...quick, ...full];

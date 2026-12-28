@@ -61,7 +61,7 @@ export class Pass {
 }
 
 /** The names of all numbers that a point can have. A shape has the same places for them in every program. */
-const NAMES = ["position", "normal", "rest", "colour", "which", "green", "tile"] as const;
+const NAMES = ["position", "normal", "rest", "colour", "which", "green", "tile", "finish", "place"] as const;
 type Name = (typeof NAMES)[number];
 
 interface Part { array: Float32Array | Uint8Array | Uint32Array; size: number; count: number; isNew: boolean; buffer: WebGLBuffer | null }

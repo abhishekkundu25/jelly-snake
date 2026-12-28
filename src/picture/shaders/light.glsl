@@ -10,6 +10,7 @@ uniform sampler2D uGlowMap; // the colour of the light around a place, from all 
 uniform vec2 uMapHalf; // half of what the maps show
 uniform vec2 uMapMiddle; // and the middle of it
 uniform sampler3D uNoise;
+uniform float uSpill; // how much of the light around the jelly lies on the ground
 
 vec3 roomAt(vec3 dir, float lod) { return textureLod(uRoom, dir, lod).rgb * uRoomColor; }
 
@@ -31,14 +32,14 @@ vec3 glowAt(vec2 xz) {
 // that have no edge anywhere.
 float poolAt(vec2 xz) {
   vec2 p = (xz - uMapMiddle) / uMapHalf;
-  float away = dot(p, vec2(0.45, 0.55)), band = textureLod(uNoise, vec3(0.020 * (xz.x + 0.7 * xz.y), 0.005 * (xz.x - xz.y), 0.35), 0.0).r;
+  float away = dot(p, vec2(uToLamp.x > 0.0 ? -0.45 : 0.45, 0.55)), band = textureLod(uNoise, vec3(0.020 * (xz.x + 0.7 * xz.y), 0.005 * (xz.x - xz.y), 0.35), 0.0).r;
   return 0.86 - 0.24 * away + 0.34 * (band - 0.5);
 }
 
 // Light that comes back from the ground where so much of the lamp's gets to.
 vec3 lit(vec2 xz, vec4 key) {
   vec3 dyed = key.rgb - min(key.r, min(key.g, key.b));
-  return uLampColor * poolAt(xz) * (uFloor * key.rgb + (uCaught - uFloor) * dyed) + uFloor * 0.40 * uRoomColor * (1.0 - 0.5 * key.a) + uCaught * 0.05 * glowAt(xz);
+  return uLampColor * poolAt(xz) * (uFloor * key.rgb + (uCaught - uFloor) * dyed) + uFloor * 0.40 * uRoomColor * (1.0 - 0.5 * key.a) + uCaught * uSpill * glowAt(xz);
 }
 
 vec3 floorAt(vec2 xz, float lod) { return lit(xz, keyAt(xz, lod)); }
