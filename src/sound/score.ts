@@ -54,9 +54,9 @@ export function score(ctx: BaseAudioContext) {
           place = Math.min(4, Math.floor(truth.length / 25));
           break;
         case "gulp": {
-          const degree = Math.round((truth.heat ?? 0) * 7);
+          const degree = Math.round(truth.heat * 8);
           band.bite(at, head, pitch(place, degree), event.fruit.big);
-          if (event.fruit.rare) chord([0, 1, 2, 3, 4, 5, 6, 7], .084, .066, .095, .009, .094);
+          if (event.fruit.rare) chord([0, 1, 2, 3, 4, 5, 6, 7, 8], .084, .066, .095, .009, .094);
           nextBubble = time + .087;
           break;
         }
@@ -127,7 +127,7 @@ export function score(ctx: BaseAudioContext) {
       const progress = Math.min(1, ending.elapsed / (Math.min(1.4, .7 + .02 * count) - .09));
       const i = Math.floor(progress * (count - 1));
       if (i >= next) {
-        band.pop(at, along(count - 1 - i), pitch(place, 7 - Math.round(progress * 9)), .17 * Math.min(1, Math.sqrt(18 / count)));
+        band.pop(at, along(count - 1 - i), pitch(place, 8 - Math.round(progress * 10)), .17 * Math.min(1, Math.sqrt(18 / count)));
         ending.next = i + 1;
       }
       ending.elapsed += dt;
