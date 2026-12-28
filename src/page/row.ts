@@ -1,4 +1,5 @@
 import { worldOf, type FamilyId } from "../worlds";
+import { isFetched } from "../worlds/looks";
 import { LAST, nameOf, WAY, type Journey } from "../worlds/journey";
 import type { Colour } from "../picture/colours";
 
@@ -19,7 +20,7 @@ export function createRow(root: HTMLElement, journey: Journey, on: { readonly pi
     root.append(drop);
     drop.addEventListener("click", ({ timeStamp }) => {
       drop.blur();
-      if (journey.isOpen(family)) on.pick(family, timeStamp);
+      if (journey.isOpen(family) && isFetched(family)) on.pick(family, timeStamp);
       else if (family === journey.following) on.closed(journey.toNext);
     });
     return { family, drop, jelly, isDressed: false };
@@ -35,7 +36,7 @@ export function createRow(root: HTMLElement, journey: Journey, on: { readonly pi
       root.hidden = journey.open.length - (hidden ? 1 : 0) < 2;
       root.className = fresh === LAST ? "whole" : "";
       drops.forEach((one, place) => {
-        const { family, drop, jelly } = one, isOpen = journey.isOpen(family) && family !== hidden;
+        const { family, drop, jelly } = one, isOpen = journey.isOpen(family) && isFetched(family) && family !== hidden;
         if (isOpen && !one.isDressed) {
           const { colours, ink } = worldOf(family, 0).look;
           three(colours).forEach(({ css }, i) => jelly.style.setProperty(`--${"abc"[i]}`, css));
