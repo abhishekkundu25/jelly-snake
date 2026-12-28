@@ -76,11 +76,11 @@ vec3 starsAt(vec3 q, vec3 d, float enter, float thick, float pixel) {
     float k = float(i), size = uPattern.y * (1.0 + 0.45 * k);
     vec3 at = q + d * (enter + thick * (0.10 + 0.30 * k));
     // Where the skin bends the view most, they would be drawn out to lines.
-    float stretched = smoothstep(4.5, 1.8, length(fwidth(at.xy)) / pixel);
+    float stretched = smoothstep(3.0, 1.6, length(fwidth(at.xy)) / pixel);
     vec3 drift = textureLod(uNoise, vec3(0.10 * at.x - 0.03 * uClock, 0.25 * at.y, 0.3 * k + 0.02 * uClock), 0.0).rgb - 0.5;
     vec2 p = (at.xy + 0.5 * drift.xy - vec2((0.16 + 0.07 * k) * uClock, 0.0)) / size + 17.3 * k, cell = floor(p);
     float a = hash12(cell), b = hash12(cell + 31.7), c = hash12(cell + 77.1);
-    vec2 in_ = p - cell, border = smoothstep(0.0, 0.22, 0.5 - abs(in_ - 0.5)), off = (in_ - 0.25 - 0.5 * vec2(a, b)) * size;
+    vec2 in_ = p - cell, border = smoothstep(0.0, 0.22, 0.5 - abs(in_ - 0.5)), off = (in_ - 0.18 - 0.64 * vec2(a, b)) * size;
     float own = mix(0.008, 0.034, c * c * c * c), r = max(own, 0.55 * pixel), far = dot(off, off) / (r * r);
     sum += (0.6 + 0.4 * sin((1.0 + 2.0 * a) * uClock + 40.0 * b)) * (own * own) / (r * r) * smoothstep(0.45, 0.95, 0.5 + 1.8 * drift.z + 0.25 * c) * border.x * border.y * stretched * (exp(-far) + 0.12 * exp(-0.10 * far)) * (1.0 - 0.22 * k);
   }

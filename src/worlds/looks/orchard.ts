@@ -26,7 +26,7 @@ const PLACES: readonly (readonly Mood[])[] = [
   [MOODS[4]!, moodOf([0.25, 0.050, 60], [3.4, 2.7, 1.7], [1.20, 1.0, 0.75], 0.30)],
 ];
 
-const TONES: readonly Tone[] = [["cherry", 0.63, 0.25, 20], ["orange", 0.74, 0.185, 58], ["lemon", 0.89, 0.18, 96], ["lime", 0.82, 0.23, 135], ["blueberry", 0.52, 0.22, 268], ["grape", 0.60, 0.26, 306], ["mint", 0.83, 0.15, 178]];
+const TONES: readonly Tone[] = [["cherry", 0.63, 0.25, 20], ["orange", 0.735, 0.187, 55], ["lemon", 0.884, 0.187, 92], ["lime", 0.875, 0.249, 137], ["blueberry", 0.52, 0.22, 268], ["grape", 0.60, 0.26, 306], ["mint", 0.83, 0.15, 178]];
 const flesh = (chance: Dice, L: number, C: number, hue: number): Partial<FruitRecipe> => ({ other: juice("", L, C, hue + chance.sway(8)) });
 /** A cut fruit is firmer than its juice, or a pale one would be lost on pale ground. */
 const cut = (chance: Dice, L: number, C: number, hue: number): Partial<FruitRecipe> => ({ ...flesh(chance, L, C, hue), milk: 0.6 });

@@ -16,7 +16,7 @@ const NIGHTS: readonly Night[] = [
   night("black water", [0.17, 0.012, 260], [3.2, 3.1, 3.0], [0.70, 0.74, 0.80], [0.16, 0.19, 0.20]),
   night("silver frost", [0.38, 0.030, 245], [2.9, 3.0, 3.2], [0.75, 0.85, 1.00], [0.26, 0.32, 0.34]),
   night("deep wood", [0.24, 0.050, 150], [3.0, 3.0, 2.4], [0.65, 0.85, 0.60], [0.08, 0.22, 0.08]),
-  night("harvest moon", [0.21, 0.024, 62], [3.7, 2.9, 1.7], [1.00, 0.80, 0.55], [0.26, 0.20, 0.08]),
+  night("harvest moon", [0.275, 0.065, 340], [3.7, 2.9, 1.7], [1.00, 0.80, 0.55], [0.26, 0.20, 0.08]),
   night("deep sea", [0.29, 0.065, 222], [2.6, 2.9, 3.1], [0.45, 0.80, 1.00], [0.08, 0.24, 0.26]),
 ];
 /** Where it all ends, at 100. */
@@ -24,7 +24,7 @@ const LAST = night("", [0.15, 0.010, 70], [3.8, 3.2, 2.1], [0.95, 0.85, 0.65]);
 
 /** Juices that belong together, and the head at the end. */
 const CHORDS: readonly (readonly Tone[])[] = [
-  [["rose", 0.60, 0.21, 355], ["ember", 0.72, 0.18, 48], ["gold", 0.90, 0.14, 94], ["aurora", 0.76, 0.14, 178], ["sapphire", 0.52, 0.20, 264], ["violet", 0.56, 0.22, 300], ["moon", 0.86, 0.06, 235]],
+  [["rose", 0.60, 0.21, 355], ["starlight", 0.93, 0.04, 225], ["gold", 0.90, 0.14, 94], ["aurora", 0.76, 0.14, 178], ["sapphire", 0.52, 0.20, 264], ["violet", 0.56, 0.22, 300], ["moon", 0.86, 0.06, 235]],
   [["ice", 0.90, 0.06, 215], ["azure", 0.66, 0.16, 245], ["indigo", 0.48, 0.21, 274], ["frost mint", 0.82, 0.11, 178], ["lilac", 0.72, 0.15, 308], ["starlight", 0.94, 0.09, 100], ["moon", 0.80, 0.05, 260]],
   [["gold", 0.88, 0.15, 90], ["ember", 0.72, 0.18, 52], ["blood", 0.55, 0.22, 20], ["wild rose", 0.72, 0.18, 0], ["plum", 0.50, 0.20, 325], ["lamplight", 0.95, 0.06, 90], ["copper", 0.80, 0.10, 50]],
   [["glow-worm", 0.88, 0.20, 128], ["emerald", 0.68, 0.17, 157], ["lagoon", 0.72, 0.13, 205], ["violet", 0.54, 0.23, 298], ["orchid", 0.72, 0.20, 340], ["frost", 0.94, 0.04, 200], ["jade", 0.80, 0.10, 170]],
@@ -59,6 +59,7 @@ export function midnight(seed: number): Look {
   const wanted = (seed === 0 ? CHORDS[0]! : chance.pick(CHORDS)).map(([name, L, C, hue]): Tone => [name, L + chance.sway(0.02), C, hue + chance.sway(9)]);
   const fruits = fruitsOf(chance, wanted, start.leaf), stuff = { deep: 2.0, murk: 0.5, cloud: 0.28, glow: chance.between(0.14, 0.20) };
   const pattern: Pattern = rare ? { kind: "stars", size: 0.17, strength: 2.4, ink: [1.3, 1.05, 0.6] }
+    : seed === 0 ? { kind: "stars", size: 0.24, strength: 1.5, ink: [0.85, 0.95, 1.10] }
     : { kind: "stars", ...chance.pick([{ size: 0.15, strength: 1.3 }, { size: 0.22, strength: 1.5 }, { size: 0.24, strength: 1.6 }, { size: 0.36, strength: 2.2 }]), ink: chance.pick<Rgb>([[0.85, 0.95, 1.10], [1.15, 1.00, 0.70], [1.10, 0.85, 1.05]]) };
   return {
     title: start.title, rare, moods, ink: inksOf(moods), fruits, pattern, jelly: stuff,
