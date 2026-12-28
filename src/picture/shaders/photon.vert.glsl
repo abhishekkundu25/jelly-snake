@@ -1,4 +1,6 @@
 // Light that the jelly gathers. Each point is a small part of the lamp's light, bent where it enters and landing on the ground.
+// Only parts of the maps are asked that have jelly above them (tiles.ts). With BUSY it says where the light falls and nothing else.
+in vec2 tile;
 uniform sampler2D uNear;
 uniform sampler2D uDepth;
 uniform vec3 uToLamp;
@@ -11,7 +13,9 @@ void main() {
   gl_Position = vec4(3.0, 3.0, 0.0, 1.0);
   gl_PointSize = 1.0;
   vEnergy = vec3(0.0);
-  vec2 cell = vec2(gl_VertexID % uGrid.x, gl_VertexID / uGrid.x);
+  ivec2 place = 16 * ivec2(tile) + ivec2(gl_VertexID & 15, gl_VertexID >> 4);
+  if (any(greaterThanEqual(place, uGrid))) return;
+  vec2 cell = vec2(place);
   vec2 uv = (cell + 0.5 + 0.4 * (vec2(hash12(cell), hash12(cell + 71.0)) - 0.5)) / vec2(uGrid);
   vec4 near = textureLod(uNear, uv, 0.0);
   if (near.w <= 0.02) return;
@@ -31,9 +35,15 @@ void main() {
   vec2 texel = 2.0 * uMapHalf / uMapSize;
   float texels = clamp((0.03 + 0.06 * flight) / texel.x, 1.3 * uMapSize.x / float(uGrid.x), 16.0);
   gl_Position = vec4((landing - uMapMiddle) / uMapHalf, 0.0, 1.0);
+#ifdef BUSY
+  // As far as key.frag.glsl looks for it, and half a place more, since one stands for 16 x 16 of the maps.
+  gl_Position.xy = ((landing - uMapMiddle) / uMapHalf * 0.5 + 0.5) * uMapSize / 16.0 / ceil(uMapSize / 16.0) * 2.0 - 1.0;
+  gl_PointSize = 2.0 * (texels + 5.0) / 16.0 + 1.0;
+#else
   gl_PointSize = 2.0 * texels;
   vec2 cells = uMapSize / vec2(uGrid);
   vec3 passed = exp(-1.05 * max(depth.rgb, 0.0));
   // A flat pool gathers nothing. What goes straight through is counted in key.frag.glsl.
   vEnergy = passed * mix(0.1, 1.0, smoothstep(0.10, 0.55, path)) * smoothstep(0.0, 0.25, facing) * cells.x * cells.y * 3.0 / (3.14159265 * texels * texels);
+#endif
 }

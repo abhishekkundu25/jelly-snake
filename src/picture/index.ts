@@ -4,10 +4,11 @@ import { Eye } from "./camera";
 import { COLOURS, HEAD } from "./colours";
 import { Face } from "./face";
 import { Fruits, type Dressed } from "./fruit";
-import { BYTES, createGpu, FLOATS, type Mesh, type Pass, type PassOptions, type Target, type Texture, type Uniforms } from "./gl";
+import { BYTES, createGpu, FLOATS, Mesh, type Pass, type PassOptions, type Target, type Texture, type Uniforms } from "./gl";
 import { Light, TO_LAMP, WALL, WINDOW } from "./moods";
 import { pace } from "./pace";
 import { eyesMesh, JuiceSkin, PieceSkins, SnakeSkin } from "./stuff";
+import { PER_TILE, Tiles } from "./tiles";
 import { normalize, type Triple } from "./vector";
 import common from "./shaders/common.glsl?raw";
 import screenVertex from "./shaders/fullscreen.vert.glsl?raw";
@@ -26,6 +27,8 @@ import nearFragment from "./shaders/lampnear.frag.glsl?raw";
 import depthFragment from "./shaders/lampdepth.frag.glsl?raw";
 import photonVertex from "./shaders/photon.vert.glsl?raw";
 import photonFragment from "./shaders/photon.frag.glsl?raw";
+import busyVertex from "./shaders/busy.vert.glsl?raw";
+import busyFragment from "./shaders/busy.frag.glsl?raw";
 import keyFragment from "./shaders/key.frag.glsl?raw";
 import spillFragment from "./shaders/spill.frag.glsl?raw";
 import halfFragment from "./shaders/half.frag.glsl?raw";
@@ -70,6 +73,7 @@ const SPINE = 1024, SKIN = 256, AIR = 256, AIR_ROOM = 3;
 const SOON = 500;
 /** Juice on the ground begins to flatten so many seconds after a big fruit, and lies as a film from then on. */
 const SETTLES = { from: 0.6, to: 2.1 };
+const CROWDED = 0.3;
 /** What the maps of light show beyond the picture. */
 const AROUND = 1.6;
 
@@ -94,7 +98,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   let dye = skinColours, wave = spine.texture;
 
   const room = gpu.target(256, 256, { filter: "mips", cube: true });
-  const near = gpu.target(1, 1, { depth: true }), depth = gpu.target(1, 1), photons = gpu.target(1, 1), key = gpu.target(1, 1, { filter: "mips" });
+  const near = gpu.target(1, 1, { depth: true }), depth = gpu.target(1, 1), photons = gpu.target(1, 1), busy = gpu.target(1, 1, { format: BYTES, filter: "nearest" }), key = gpu.target(1, 1, { filter: "mips" });
   /** Light of the jelly, wider and wider. */
   const glow = [0, 1, 2, 3].map(() => gpu.target(1, 1));
   const back = gpu.target(1, 1, { depth: true, filter: "nearest" }), mirror = gpu.target(1, 1, { depth: true }), mirrorSoft = gpu.target(1, 1);
@@ -105,7 +109,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     uEye: { value: eye.place }, uViewProjection: { value: eye.viewProjection }, uClock: { value: 0 }, uHeat: { value: 0 }, uFine: { value: true as boolean },
     uRoom: { value: room.texture }, uToLamp: { value: normalize([...TO_LAMP]) }, uLampColor: { value: light.now.lamp }, uRoomColor: { value: light.now.room }, uFloor: { value: light.now.floor }, uCaught: { value: light.now.caught },
     uKeyMap: { value: key.texture }, uGlowMap: { value: glow[1]!.texture }, uMapHalf: { value: mapHalf }, uMapMiddle: { value: eye.middle }, uField: { value: field }, uMapSize: { value: [1, 1] }, uGrid: { value: [1, 1] },
-    uNear: { value: near.texture }, uDepth: { value: depth.texture }, uPhotons: { value: photons.texture }, uNoise: { value: gpu.texture(32, 32, { format: BYTES, data: noise(32), filter: "linear", layers: 32 }) },
+    uNear: { value: near.texture }, uDepth: { value: depth.texture }, uPhotons: { value: photons.texture }, uBusy: { value: busy.texture }, uNoise: { value: gpu.texture(32, 32, { format: BYTES, data: noise(32), filter: "linear", layers: 32 }) },
     uBack: { value: back.texture }, uScreen: { value: screen }, uMirror: { value: mirrorSoft.texture },
     uSpine: { value: spine.texture }, uSpineCount: { value: 1 }, uSkin: { value: skinColours }, uSkinWidths: { value: SKIN }, uDye: { value: dye }, uReach: { value: SKIN },
     uWave: { value: wave }, uRows: { value: 2 }, uAir: { value: air.texture }, uLumps: { value: lumpAt }, uLumpDye: { value: lumpDye }, uLumpCount: { value: 0 }, uGush: { value: gush }, uLength: { value: 1 },
@@ -130,13 +134,15 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   const leafPass = shader({ vertex: leafVertex, fragment: `${lit}\n${leafFragment}`, side: "both", depth: true });
 
   const photonPass = shader({ vertex: photonVertex, fragment: photonFragment, adds: true });
-  const keyPass = overAll(keyFragment, shared), spillPass = overAll(spillFragment, shared);
+  /** Where the lamp sees any jelly, and what is worth a look in the maps because of that. */
+  const tiles = new Tiles(), tilesMesh = new Mesh();
+  const busyPass = shader({ vertex: busyVertex, fragment: busyFragment, side: "both" }), landPass = shader({ vertex: photonVertex, fragment: busyFragment, defines: { BUSY: 1 } }), keyPass = overAll(keyFragment, shared), spillPass = overAll(spillFragment, shared);
   /** What the passes read that make light go wide. */
   const source = { uSource: { value: picture.texture }, uGain: { value: 0.75 }, uFirst: { value: false as boolean } };
   const halfPass = overAll(halfFragment, source), widePass = overAll(bloomUpFragment, source, true), bloomPass = overAll(bloomFragment, source), copyPass = overAll(copyFragment, source);
   const aspect = [1, 1], develop = overAll(`${toneChunk}\n${developFragment}`, { uSource: { value: picture.texture }, uBloom: { value: bloom[0]!.texture }, uFlood: shared.uFlood, uAspect: { value: aspect } });
   const bakePass = overAll(`${cubeFace}\n${roomFragment}`, { uFace: source.uGain, uToLamp: shared.uToLamp, uWall: { value: WALL }, uWindow: { value: WINDOW } });
-  const quick = [...nears, ...depths, ...backs, ...mirrors, ground, eyePass, leafPass, photonPass, keyPass, spillPass, halfPass, widePass, bloomPass, copyPass, develop, bakePass];
+  const quick = [...nears, ...depths, ...backs, ...mirrors, ground, eyePass, leafPass, photonPass, busyPass, landPass, keyPass, spillPass, halfPass, widePass, bloomPass, copyPass, develop, bakePass];
   /** The jelly itself, and one that compiles quickly, which is only made when it is needed. */
   const full = stuff(jellyVertex, shades);
   let plain: readonly Pass[] = [];
@@ -173,6 +179,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     mapHalf[0] = eye.half[0] + AROUND, mapHalf[1] = eye.half[1] + AROUND;
     const across = Math.round(2 * mapHalf[0] * detail.map), along = Math.round(2 * mapHalf[1] * detail.map);
     for (const target of [near, depth, photons, key]) gpu.resize(target, across, along);
+    gpu.resize(busy, Math.ceil(across / 16), Math.ceil(along / 16));
     glow.forEach((target, i) => gpu.resize(target, across >> (i + 2), along >> (i + 2)));
     shared.uMapSize.value = [across, along];
     shared.uGrid.value = [Math.round(2 * mapHalf[0] * detail.photons), Math.round(2 * mapHalf[1] * detail.photons)];
@@ -226,6 +233,16 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
       into[at] = own[0], into[at + 1] = own[1], into[at + 2] = own[2];
     }
     into[at + 3] = 255;
+  }
+
+  function showTiles({ skin }: SnakeBody, juice: Juice | null): void {
+    const { uToLamp: { value: lamp }, uGrid, uWet } = shared;
+    tiles.begin(mapHalf, eye.middle, uGrid.value);
+    if (jelly[0]!.isThere) tiles.add(skin.position, skin.vertices, lamp, 1);
+    for (const { position } of shown) tiles.add(position, position.length / 3, lamp, 1);
+    if (jelly[2]!.isThere) tiles.add(juice!.skin.position, juice!.skin.vertices, lamp, uWet.value);
+    tiles.end();
+    tilesMesh.send("tile", tiles.list, 2, 2 * tiles.count);
   }
 
   function showSpine({ spine: from, spineCount }: SnakeBody): void {
@@ -353,6 +370,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     if (isWhole) snake.update(body.skin);
     showPieces(truth.fruit, body.pieces);
     jelly[2]!.isThere = drops.update(juice?.skin);
+    showTiles(body, juice);
     showSpine(body);
     showSkin(dt, truth.colours);
     showInner(juice?.inner);
@@ -366,7 +384,10 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     if (!isBaked) bake();
     gpu.into(near), drawJelly(nears);
     gpu.into(depth), drawJelly(depths);
-    gpu.into(photons), gpu.points(photonPass, shared.uGrid.value[0]! * shared.uGrid.value[1]!);
+    gpu.into(photons), gpu.tiles(photonPass, tilesMesh, PER_TILE ** 2, true);
+    // With so much jelly there is something nearly everywhere, and to find out where not costs more than it saves.
+    if (tiles.share > CROWDED) gpu.into(busy, { fill: 1 });
+    else gpu.into(busy), gpu.tiles(busyPass, tilesMesh, 4, false), gpu.tiles(landPass, tilesMesh, PER_TILE ** 2, true);
     drawOver(key, keyPass), gpu.shrink(key.texture);
     drawOver(glow[0]!, spillPass);
     spread(glow, halfPass, 1.0);

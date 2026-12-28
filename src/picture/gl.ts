@@ -61,7 +61,7 @@ export class Pass {
 }
 
 /** The names of all numbers that a point can have. A shape has the same places for them in every program. */
-const NAMES = ["position", "normal", "rest", "colour", "which", "green"] as const;
+const NAMES = ["position", "normal", "rest", "colour", "which", "green", "tile"] as const;
 type Name = (typeof NAMES)[number];
 
 interface Part { array: Float32Array | Uint8Array | Uint32Array; size: number; count: number; isNew: boolean; buffer: WebGLBuffer | null }
@@ -70,7 +70,7 @@ export class Mesh {
   points: WebGLVertexArrayObject | null = null;
   readonly parts = new Map<Name | "index", Part>();
 
-  /** Hands over the first `count` numbers of an array, which may be another one than before. */
+  /** Hands over the first `count` numbers of an array, which may be another one than before. `tile` is told for each time that a shape is repeated. */
   send(name: Name | "index", array: Part["array"], size: number, count = array.length): this {
     const part = this.parts.get(name);
     if (part) part.array = array, part.count = count, part.isNew = true;
@@ -205,6 +205,7 @@ export function createGpu(canvas: HTMLCanvasElement) {
         const place = NAMES.indexOf(name), isBytes = array instanceof Uint8Array;
         gl.enableVertexAttribArray(place);
         gl.vertexAttribPointer(place, size, isBytes ? gl.UNSIGNED_BYTE : gl.FLOAT, isBytes, 0, 0);
+        if (name === "tile") gl.vertexAttribDivisor(place, 1);
       }
       part.isNew = false;
     }
@@ -222,12 +223,33 @@ export function createGpu(canvas: HTMLCanvasElement) {
     } else gl.invalidateFramebuffer(gl.FRAMEBUFFER, depth);
   }
 
+  function draw(pass: Pass, what: Mesh | number, kind: number, corners: number): void {
+    if (!pass.places) finish(pass);
+    if (!pass.places) return;
+    const { side = "front", adds, depth } = pass.options;
+    gl.useProgram(pass.program);
+    tell(pass);
+    if (adds) gl.enable(gl.BLEND);
+    else gl.disable(gl.BLEND);
+    if (depth) gl.enable(gl.DEPTH_TEST), gl.depthMask(true);
+    else gl.disable(gl.DEPTH_TEST);
+    if (side === "both") gl.disable(gl.CULL_FACE);
+    else gl.enable(gl.CULL_FACE), gl.cullFace(side === "front" ? gl.BACK : gl.FRONT);
+    if (typeof what === "number") {
+      gl.bindVertexArray(nothing);
+      gl.drawArrays(kind, 0, what);
+      return;
+    }
+    bind(what);
+    if (corners) gl.drawArraysInstanced(kind, 0, corners, what.parts.get("tile")!.count / 2);
+    else gl.drawElements(kind, what.parts.get("index")!.count, gl.UNSIGNED_INT, 0);
+  }
+
   function start(): void {
     parallel = gl.getExtension("KHR_parallel_shader_compile");
     // Without one of them nothing can be drawn with more than 8 bits, and all would be black. A few old phones have neither.
     if (![gl.getExtension("EXT_color_buffer_float"), gl.getExtension("EXT_color_buffer_half_float")].some(Boolean) && !gl.isContextLost()) throw new Error("This device cannot draw the jelly");
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.clearColor(0, 0, 0, 0);
     gl.depthFunc(gl.LEQUAL);
     gl.blendFunc(gl.ONE, gl.ONE);
     current = null, nothing = gl.createVertexArray();
@@ -275,7 +297,7 @@ export function createGpu(canvas: HTMLCanvasElement) {
     },
     isCompiled: ({ program }: Pass): boolean => !parallel || !program || gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR) === true,
     /** From now on into this one, or onto the page. What was there before is gone, unless it is kept. */
-    into(target: Target | null, { keep = false, face = -1 } = {}): void {
+    into(target: Target | null, { keep = false, face = -1, fill = 0 } = {}): void {
       leave();
       current = target;
       gl.bindFramebuffer(gl.FRAMEBUFFER, target && (target.many ?? target.frame));
@@ -283,30 +305,13 @@ export function createGpu(canvas: HTMLCanvasElement) {
       gl.viewport(0, 0, target?.texture.width ?? canvas.width, target?.texture.height ?? canvas.height);
       if (keep) return;
       gl.depthMask(true);
+      gl.clearColor(fill, fill, fill, fill);
       gl.clear(target?.hasDepth ? gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT : gl.COLOR_BUFFER_BIT);
     },
-    /** Draws a shape, or so many corners or points that the shader places by their number. */
-    draw(pass: Pass, what: Mesh | number, kind: number = gl.TRIANGLES): void {
-      if (!pass.places) finish(pass);
-      if (!pass.places) return;
-      const { side = "front", adds, depth } = pass.options;
-      gl.useProgram(pass.program);
-      tell(pass);
-      if (adds) gl.enable(gl.BLEND);
-      else gl.disable(gl.BLEND);
-      if (depth) gl.enable(gl.DEPTH_TEST), gl.depthMask(true);
-      else gl.disable(gl.DEPTH_TEST);
-      if (side === "both") gl.disable(gl.CULL_FACE);
-      else gl.enable(gl.CULL_FACE), gl.cullFace(side === "front" ? gl.BACK : gl.FRONT);
-      if (typeof what === "number") {
-        gl.bindVertexArray(nothing);
-        gl.drawArrays(kind, 0, what);
-      } else {
-        bind(what);
-        gl.drawElements(kind, what.parts.get("index")!.count, gl.UNSIGNED_INT, 0);
-      }
-    },
-    points: (pass: Pass, count: number): void => gpu.draw(pass, count, gl.POINTS),
+    /** Draws a shape, or so many corners that the shader places by their number. */
+    draw: (pass: Pass, what: Mesh | number): void => draw(pass, what, gl.TRIANGLES, 0),
+    /** For each tile a strip with so many corners, or so many points. */
+    tiles: (pass: Pass, tiles: Mesh, corners: number, arePoints: boolean): void => draw(pass, tiles, arePoints ? gl.POINTS : gl.TRIANGLE_STRIP, corners),
     /** Waits until all that was drawn so far is done. */
     finish(): void {
       gpu.into(null, { keep: true });

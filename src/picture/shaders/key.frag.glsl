@@ -3,7 +3,12 @@ in vec2 vUv;
 out vec4 outColor;
 uniform sampler2D uDepth;
 uniform sampler2D uPhotons;
+uniform sampler2D uBusy; // whether there is anything at all to see near a place, one for 16 x 16 of them
 void main() {
+  if (texelFetch(uBusy, ivec2(gl_FragCoord.xy) / 16, 0).r == 0.0) {
+    outColor = vec4(1.0, 1.0, 1.0, 0.0);
+    return;
+  }
   vec2 t = 1.0 / vec2(textureSize(uDepth, 0));
   vec4 sum = vec4(0.0);
   vec3 gathered = vec3(0.0);

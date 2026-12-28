@@ -40,18 +40,18 @@ try {
         if (a.width !== b.width || a.height !== b.height) return { size: [a.width, a.height, b.width, b.height] };
         const looks = look ? sides.map((side) => (side.show("same"), side.document.querySelector("canvas").toDataURL())) : [];
         if (isSame) return { urls: [undefined, ...looks] };
-        let worst = 0, off = 0, light = 0, x0 = Infinity, x1 = -1, y0 = Infinity, y1 = -1;
+        let worst = 0, off = 0, far = 0, light = 0, x0 = Infinity, x1 = -1, y0 = Infinity, y1 = -1;
         const sheet = Object.assign(document.createElement("canvas"), { width: a.width, height: a.height }), pen = sheet.getContext("2d"), image = pen.createImageData(a.width, a.height);
         for (let i = 0; i < a.pixels.length; i += 4) {
           let d = 0;
           for (let c = 0; c < 3; c++) d = Math.max(d, Math.abs(a.pixels[i + c] - b.pixels[i + c])), (light += a.pixels[i + c]);
           const x = (i / 4) % a.width, y = a.height - 1 - Math.floor(i / 4 / a.width), at = 4 * (y * a.width + x);
           if (d > 2) off++, (x0 = Math.min(x0, x)), (x1 = Math.max(x1, x)), (y0 = Math.min(y0, y)), (y1 = Math.max(y1, y));
-          worst = Math.max(worst, d);
+          worst = Math.max(worst, d), far += d > 8;
           image.data[at] = Math.min(255, d * 24), (image.data[at + 1] = b.pixels[i + 1] / 3), (image.data[at + 2] = b.pixels[i + 2] / 3), (image.data[at + 3] = 255);
         }
         pen.putImageData(image, 0, 0);
-        return { worst, off, share: +((400 * off) / a.pixels.length).toFixed(3), mean: +((light / a.pixels.length) * (4 / 3)).toFixed(1), box: off ? [x0, y0, x1, y1] : undefined, errors: a.error || b.error || undefined, urls: [off ? sheet.toDataURL() : undefined, ...looks] };
+        return { worst, off, "over 2 %": +((400 * off) / a.pixels.length).toFixed(3), "over 8 %": +((400 * far) / a.pixels.length).toFixed(3), mean: +((light / a.pixels.length) * (4 / 3)).toFixed(1), box: off ? [x0, y0, x1, y1] : undefined, errors: a.error || b.error || undefined, urls: [off ? sheet.toDataURL() : undefined, ...looks] };
       }, { name, isSame: rest.includes("same"), look: rest.includes("look") });
       if (urls?.[0]) keep("off", `${now}-${label}`, urls[0]);
       if (urls?.[1]) keep("look", `${label}-${old}`, urls[1]), keep("look", `${label}-${now}`, urls[2]);
