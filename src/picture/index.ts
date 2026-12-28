@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Dish, Free, Fruit, GameEvent, Juice, Lump, Picture, SnakeBody, Truth } from "../contract";
+import { HOLD, seenAt, swelling } from "../body/gulp";
 import { Eye } from "./camera";
 import { COLOURS, HEAD } from "./colours";
 import { Face } from "./face";
@@ -213,18 +214,20 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
       // Below 0 are the pieces of what was a snake.
       if (piece.id < 0) { shown.push(piece); continue; }
       const { id, colour } = piece;
-      if (id === fruit?.id) isRare = fruit.rare;
-      shown.push(fruits.dress(piece, id === fruit?.id && isRare));
+      if (id === fruit?.id) rare = fruit.rare ? id : rare === id ? 0 : rare;
+      const isRare = id === rare;
+      shown.push(fruits.dress(piece, isRare));
       if (id !== fruit?.id && all.length > 1) continue;
       stalk.geometry = fruits.green(colour, isRare);
       stalk.visible = true;
     }
     jelly[1]!.visible = pieces.update(shown, dyeOf);
   }
-  let isRare = false;
+  /** The rainbow fruit, until the next one comes: it is still seen while it is swallowed. */
+  let rare = 0;
 
   function dyeOf(into: Uint8Array, at: number, { colour, position, id, dye: painted }: Dressed, i: number): void {
-    if (isRare && id > 0) {
+    if (id === rare) {
       const turn = 0.9 * position[3 * i]! + 0.7 * position[3 * i + 1]! + 0.12 * clock * 6;
       for (let k = 0; k < 3; k++) into[at + k] = 70 + 185 * Math.max(0, Math.min(1, 0.5 + 0.75 * Math.cos(2 * Math.PI * (turn - k / 3))));
     } else if (painted) for (let k = 0; k < 3; k++) into[at + k] = painted[3 * i + k]!;
@@ -286,17 +289,22 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     air.needsUpdate = true;
   }
 
-  function showLumps(lumps: readonly Lump[], dt: number): void {
+  function showLumps(lumps: readonly Lump[], length: number, dt: number): void {
     const count = Math.min(LUMPS, lumps.length);
     // The bites are in the same order as the lumps: the oldest is the farthest.
     while (bites.length > lumps.length) bites.shift();
     for (let i = 0; i < count; i++) {
-      const { at, radius, colour } = lumps[i]!, bite = bites[i];
+      const lump = lumps[i]!, { radius, colour } = lump, bite = bites[i];
       if (bite) bite.shine *= Math.exp(-dt * 2.2);
-      lumpAt[i]!.set(at, radius, 0.5 * (bite?.shine ?? 0), bite?.rare ? 1 : 0);
+      lumpAt[i]!.set(seenAt(lump), radius * swelling(lump, length), 0.5 * (bite?.shine ?? 0), bite?.rare ? 1 : 0);
       lumpDye[i]!.fromArray(COLOURS[colour]!.dye).divideScalar(255);
     }
     shared.uLumpCount.value = count;
+  }
+
+  /** Sends a wave of light through the whole snake. */
+  function startWave(strength: number): void {
+    isWaving = true, gush.set(-1, strength);
   }
 
   function hear(events: readonly GameEvent[]): void {
@@ -305,10 +313,10 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
       else if (event.kind === "gulp") {
         const { big, rare, colour } = event.fruit;
         bites.push({ at: 0, shine: big || rare ? 1.6 : 1, rare });
-        face.rejoice();
-        if (big) shake = 1, sinceGush = 0;
+        face.rejoice(big);
+        if (big) sinceGush = -HOLD;
         if (big || rare) flood.copy(hueOf(colour)).multiplyScalar(0.16);
-      } else if (event.kind === "best") isWaving = true, gush.x = -1;
+      } else if (event.kind === "best") startWave(2.4), flood.set(0.17, 0.11, 0.02);
       else if (event.kind === "place") light.turn(event.step);
       else if (event.kind === "bitten") shake = 0.7;
     }
@@ -351,12 +359,13 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     shake *= Math.exp(-dt * 6);
     flood.multiplyScalar(Math.exp(-dt * 3.6));
     if (isWaving) {
-      gush.x += 34 * dt, gush.y = 1.5;
+      gush.x += 34 * dt;
       if (gush.x > truth.length + 6) isWaving = false, gush.y = 0;
     } else gush.y = 0;
     shared.uHeat.value += (truth.heat - shared.uHeat.value) * (1 - Math.exp(-dt * 5));
     const isOver = truth.phase === "bitten" || truth.phase === "over";
     shared.uLoose.value = isOver ? Math.min(1, shared.uLoose.value + dt / 0.8) : 0;
+    if (sinceGush < 0 && sinceGush + dt >= 0) shake = 1, startWave(0.8);
     sinceGush += dt;
     shared.uWet.value = Math.max(shared.uLoose.value, 1 - THREE.MathUtils.smoothstep(sinceGush, SETTLES.from, SETTLES.to));
     shared.uLength.value = truth.length;
@@ -371,7 +380,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     showSpine(body);
     showSkin(dt, truth.colours);
     showInner(juice?.inner);
-    showLumps(lumps, dt);
+    showLumps(lumps, truth.length, dt);
     face.step(dt, body, truth);
 
     if (prepare(truth.phase !== "running")) paint();

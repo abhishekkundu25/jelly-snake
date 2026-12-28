@@ -104,7 +104,7 @@ export interface SnakeBody {
   /** At the same places: length now by length at rest. Above 1 it is drawn out and thin, below 1 pushed together. */
   readonly spineStretch: Float32Array;
   /** Where the eyes sit now, and which way is ahead and up there. */
-  readonly face: { readonly left: Float32Array; readonly right: Float32Array; readonly ahead: Float32Array; readonly up: Float32Array };
+  readonly face: { readonly left: Float32Array; readonly right: Float32Array; readonly ahead: Float32Array; readonly up: Float32Array; /** How far the mouth is open: 0 shut, 1 for a fruit right before it, a little below 0 while it is pressed shut after a bite. */ readonly mouth: number; /** How little room there is before the head: 0 open water, 1 about to touch. */ readonly tight: number };
   /** Pieces after the end, and the fruit before it: small jellies, each with its own skin in the world. */
   readonly pieces: readonly { readonly id: number; readonly colour: number; readonly position: Float32Array; readonly normal: Float32Array; readonly index: Uint32Array }[];
   /** Places where jelly is hit or pressed, for sparkle and later for sound. Emptied by every step. */

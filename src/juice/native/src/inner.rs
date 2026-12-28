@@ -97,6 +97,8 @@ pub struct Inner {
     bubbles: usize,
     seed: u32,
     kinds: usize,
+    /// So many columns were in the snake in the last step.
+    columns: usize,
     /// Seconds since anything has stirred the colours.
     quiet: f32,
     clock: f32,
@@ -143,6 +145,7 @@ pub extern "C" fn inner_reset(kinds: usize) {
     let w = inner();
     w.kinds = kinds;
     w.quiet = 0.0;
+    w.columns = COLUMNS;
     for c in 0..CELLS {
         w.share[c] = home(w, c);
     }
@@ -174,6 +177,13 @@ pub extern "C" fn inner_step(dt: f32, length: f32, lumps: usize, heat: f32) -> u
     let rows = (((length + 1.0) * ROW_PER as f32) as usize).clamp(ROW_PER, ROWS - 1);
     let columns = (((length + 1.0) * PER as f32) as usize).clamp(PER, COLUMNS);
     w.clock += dt;
+    // New jelly has its own colour from the start.
+    for c in w.columns..columns {
+        for l in 0..LANES {
+            w.share[c + COLUMNS * l] = home(w, c + COLUMNS * l);
+        }
+    }
+    w.columns = columns;
     for l in 0..lumps {
         drive(w, w.lump[l], dt, rows, 1.0 + 0.5 * heat);
     }
@@ -324,7 +334,7 @@ fn carry(w: &mut Inner, dt: f32, columns: usize) {
 fn stain(w: &mut Inner, lump: Lump, dt: f32, columns: usize) {
     let Lump { at, was, radius, colour, big, phase } = lump;
     // In the head it bursts, further on it has less and less to give.
-    let wide = if colour >= RAINBOW { 0.7 } else { (if at < 1.2 { 0.6 } else { 0.27 / (1.0 + 0.02 * at) }) * (1.0 + 0.35 * big) };
+    let wide = if colour >= RAINBOW { 0.7 } else { (if at < 1.8 { 0.8 } else { 0.27 / (1.0 + 0.02 * at) }) * (1.0 + 0.35 * big) };
     let from = (((was - radius) * PER as f32).max(0.0)) as usize;
     let to = (((at + 0.6 * radius) * PER as f32).max(0.0) as usize).min(columns);
     let mut own = one(colour as usize & 7);

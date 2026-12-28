@@ -1,3 +1,4 @@
+import { seenAt } from "../body/gulp";
 import type { GameEvent, InnerJuice, Lump, SnakeBody, Truth } from "../contract";
 
 /** The same as in native/src/inner.rs. */
@@ -94,9 +95,9 @@ export class Inner implements InnerJuice {
     for (const lump of lumps) {
       if (count === MOST_LUMPS - 1) break;
       const known = this.recall(lump, rare);
-      const speed = (lump.at - known.at) / dt;
-      if (this.random() < 0.5 * dt * speed) kernel.inner_blow(1, lump.at, 0.5, 0.05);
-      this.tell(count++, lump.at, known.at, lump.radius, known.rare ? RAINBOW : lump.colour, known.phase, lump.big ? 1 : 0);
+      const seen = seenAt(lump), was = seenAt({ at: known.at, big: lump.big }), speed = (seen - was) / dt;
+      if (this.random() < 0.5 * dt * speed) kernel.inner_blow(1, seen, 0.5, 0.05);
+      this.tell(count++, seen, was, lump.radius, known.rare ? RAINBOW : lump.colour, known.phase, lump.big ? 1 : 0);
       known.at = lump.at;
     }
     for (const known of this.known) (known.used &&= known.seen), (known.seen = false);

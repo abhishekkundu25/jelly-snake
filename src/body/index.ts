@@ -1,5 +1,6 @@
 import type { Fruit, GameEvent, Lump, SnakeBody, Truth } from "../contract.ts";
 import { FEEL } from "./feel.ts";
+import { HOLD, seenAt, swelling } from "./gulp.ts";
 import { AROUND, CHAIN, CHAINS, FINEST, GUIDE, Kernel, Settings, SLAB, SLICES, TOUCH } from "./kernel.ts";
 import {
   BALL_RINGS, blend, CELL, CHUNK_RINGS, layRings, mostRings, place, SMALL_POINTS, SMALL_RINGS, weave, writeShapes,
@@ -58,7 +59,12 @@ export function createBody(): SnakeBody {
     rest, index, vertices: 0, indices: 0, version: 0,
   };
   const spine = new Float32Array(4 * (2 * LONGEST + 4)), spineSway = new Float32Array(2 * LONGEST + 4), spineStretch = new Float32Array(2 * LONGEST + 4);
-  const face = { left: new Float32Array(3), right: new Float32Array(3), ahead: new Float32Array([1, 0, 0]), up: new Float32Array([0, 1, 0]) };
+  const face = { left: new Float32Array(3), right: new Float32Array(3), ahead: new Float32Array([1, 0, 0]), up: new Float32Array([0, 1, 0]), mouth: 0, tight: 0 };
+  /** Where the head pressed last, how deep at most, and whether it still does. The wave of a new best: how far behind the head. */
+  const pressed = { x: 0, z: 0, most: 0 };
+  let wave = Infinity, calmFor = 0;
+  /** The mouth and the head are springs: how far each is out, and how fast. */
+  const mouth = { is: 0, speed: 0 }, bulge = { is: 0, speed: 0 };
   const touchPool: Touch[] = Array.from({ length: 64 }, () => ({ x: 0, y: 0, z: 0, speed: 0, against: "table" }));
   const touches: Touch[] = [];
   const pieces: Piece[] = [];
@@ -74,7 +80,7 @@ export function createBody(): SnakeBody {
   const letting = { next: 0, every: 0, isOn: false };
   let pieceIds = 0;
   let chance = 1;
-  let swum = 0, stroke = 1;
+  let swum = 0, stroke = 1, held = 0;
 
   const free: Small[] = [];
   const smalls: Small[] = [];
@@ -141,17 +147,20 @@ export function createBody(): SnakeBody {
       if (!isEnding) {
         const t = clamp((end - at) / over, 0, 1);
         want = tail.tip + (1 - tail.tip) * Math.sin((t * Math.PI) / 2);
-        want *= 1 + (FEEL.head - 1) * (1 - ease(clamp((at - 0.4) / 0.9, 0, 1)));
+        const front = 1 - ease(clamp((at - 0.4) / 0.9, 0, 1));
+        want *= 1 + (FEEL.head - 1) * front;
         width[i] = isStill ? want : width[i]! + (want - width[i]!) * follow;
       }
-      let size = width[i]!;
+      let size = width[i]! * (1 + (FEEL.mouth.wide * mouth.is + FEEL.gulp.wide * bulge.is) * (1 - ease(clamp((at - 0.2) / 1.5, 0, 1))));
       let more = 0;
       for (const l of lumps) {
         // It wells up in the head and is gone at the tail.
-        const near = (at - l.at) / (lump.spread + 0.5 * l.radius);
-        if (near * near < 9) more += lump.more * l.radius * Math.exp(-near * near);
+        const near = (at - seenAt(l)) / (lump.spread + 0.5 * l.radius);
+        if (near * near < 9) more += lump.more * l.radius * swelling(l, truth.length) * (l.big ? lump.moreBig : 1) * Math.exp(-near * near);
       }
-      size *= Math.min(2.1, 1 + more);
+      const crest = (at - wave) / FEEL.best.over;
+      if (crest * crest < 9) more += FEEL.best.more * Math.exp(-crest * crest);
+      size *= Math.min(lump.most, 1 + more);
       if (truth.phase === "waiting") size *= 1 + breath.size * Math.sin(time * breath.speed - at * 0.35);
       writeSlab(i, 9 * i, CELL * grown[i]!, CELL * size, CELL * size, FULL);
     }
@@ -198,6 +207,8 @@ export function createBody(): SnakeBody {
     sway.fill(0);
     shiver.fill(0);
     felt.fill(0);
+    wave = Infinity, face.tight = pressed.most = calmFor = 0;
+    held = mouth.is = mouth.speed = bulge.is = bulge.speed = 0;
     ringsAnew();
   }
 
@@ -226,6 +237,81 @@ export function createBody(): SnakeBody {
     width[cells] = width[cells - 1]!;
     grown[cells] = start;
     cells++;
+  }
+
+  /** The mouth opens for a fruit that lies ahead, and snaps shut on it. The head swells at once and rings. */
+  function chew({ head: { x, z, heading }, fruit, phase, press }: Truth, events: readonly GameEvent[], dt: number): void {
+    const feel = FEEL.mouth;
+    let want = 0;
+    if (fruit && phase === "running") {
+      const dx = fruit.x - x, dz = fruit.z - z, far = Math.hypot(dx, dz), facing = (dx * Math.cos(heading) + dz * Math.sin(heading)) / (far || 1);
+      want = ease(clamp(1 - (far - fruit.radius - 0.55) / feel.sees, 0, 1)) * clamp(1.6 * facing - 0.4, 0, 1);
+    }
+    for (const event of events) if (event.kind === "gulp") bulge.speed += FEEL.gulp.kick * (event.fruit.big ? 1.7 : 1), (mouth.speed -= feel.snap);
+    for (const [spring, goal, often, damp] of [[mouth, want, feel.often, feel.damp], [bulge, FEEL.press.head * press.depth, FEEL.gulp.often, FEEL.gulp.damp]] as const) {
+      const w = TWO_PI * often;
+      for (let k = 0; k < 4; k++) {
+        spring.speed += (w * w * (goal - spring.is) - 2 * damp * w * spring.speed) * (dt / 4);
+        spring.is += spring.speed * (dt / 4);
+      }
+    }
+    mouth.is = clamp(mouth.is, -0.35, 1.15);
+    face.mouth = mouth.is;
+  }
+
+  /** However hard it is pressed, a coil does not let itself be squeezed to a thread: from `least` of its width on its sides push back. */
+  function holdWide(dt: number): void {
+    const { least, back } = FEEL.squeeze;
+    for (let i = 3; i <= cells; i++) {
+      const a = 4 * (9 * i + 3), dx = X[a + 8]! - X[a]!, dz = X[a + 10]! - X[a + 2]!, wide = Math.hypot(dx, dz), want = least * 2 * CELL * width[Math.min(cells - 1, i)]!;
+      if (wide >= want) continue;
+      const by = (back * (want - wide) * dt) / Math.max(wide, 0.05);
+      for (let row = 0; row < 3; row++) {
+        const left = 4 * (9 * i + 3 * row), right = left + 8;
+        V[left]! -= dx * by, (V[left + 2]! -= dz * by), (V[right]! += dx * by), (V[right + 2]! += dz * by);
+      }
+    }
+  }
+
+  /** Feels how much room there is, and lets what the head has pressed spring back once it is free. */
+  function touch(truth: Truth, dt: number): void {
+    const { head: { x, z, heading }, press, way, count, spacing, dish } = truth, feel = FEEL.press;
+    const px = x + 0.9 * Math.cos(heading), pz = z + 0.9 * Math.sin(heading), last = Math.min(count, Math.floor((truth.length - 0.5) / spacing));
+    let gap = 1 + Math.min(dish.halfWidth - Math.abs(px), dish.halfDepth - Math.abs(pz));
+    for (let i = Math.ceil(feel.neck / spacing); i < last; i += 3) gap = Math.min(gap, Math.hypot(way[2 * i]! - px, way[2 * i + 1]! - pz) - 0.5);
+    const tight = clamp((feel.near - gap) / (feel.near - 0.4), 0, 1);
+    face.tight += (tight - face.tight) * (1 - Math.exp(-dt * (tight > face.tight ? 9 : 2.5)));
+    calmFor = tight > 0 || press.depth > 0 ? 0 : calmFor + dt;
+    if (press.against === "self") pressed.x = press.x, pressed.z = press.z, pressed.most = Math.max(pressed.most, press.depth);
+    else if (press.against === "rim") pressed.most = 0;
+    if (press.depth > 0.12 || pressed.most < 0.12) return;
+    const much = feel.springs * pressed.most;
+    pressed.most = 0;
+    let dx = pressed.x - x, dz = pressed.z - z;
+    const far = Math.hypot(dx, dz) || 1;
+    dx /= far, dz /= far;
+    // Both have pushed each other away. The one that was lain on comes back, and goes on ringing.
+    for (let i = 0; i <= cells; i++) {
+      const at = 4 * (9 * i + 4), away = Math.hypot(X[at]! - pressed.x, X[at + 2]! - pressed.z) / feel.over, by = behind[i]! < 3 ? 0 : -much * Math.exp(-away * away);
+      if (by > -0.02) continue;
+      for (let k = 0; k < 9; k++) V[36 * i + 4 * k]! += dx * by, (V[36 * i + 4 * k + 1]! += (0.35 * much * Math.floor(k / 3)) / 2), (V[36 * i + 4 * k + 2]! += dz * by);
+    }
+  }
+
+  /** Presses the front of the head in from above to below, so that one looks at a mouth from every side. */
+  function openMouth(): void {
+    const { deep, half, back } = FEEL.mouth, { position, normal } = skin, [ax, , az] = face.ahead as unknown as [number, number, number];
+    const size = Math.hypot(ax, az) || 1, fx = ax / size, fz = az / size, much = deep * mouth.is;
+    if (Math.abs(much) < 0.004) return;
+    for (let i = 0; rest[3 * i]! < back; i++) {
+      const at = 3 * i, across = rest[at + 2]! / half, t = clamp((back - rest[at]!) / (back + 0.5), 0, 1);
+      const h = much * Math.exp(-across * across), dAcross = (-2 * across * h * ease(t)) / half, dAhead = (h * 6 * t * (1 - t)) / (back + 0.5);
+      const in_ = h * ease(t), n = normal[at]! * fx + normal[at + 2]! * fz, by = n / Math.max(0.25, 1 - dAhead);
+      position[at]! -= fx * in_;
+      position[at + 2]! -= fz * in_;
+      const nx = normal[at]! + (fx * dAhead - fz * dAcross) * by, ny = normal[at + 1]!, nz = normal[at + 2]! + (fz * dAhead + fx * dAcross) * by, long = Math.hypot(nx, ny, nz) || 1;
+      normal[at] = nx / long, normal[at + 1] = ny / long, normal[at + 2] = nz / long;
+    }
   }
 
   const { lead } = FEEL;
@@ -261,20 +347,20 @@ export function createBody(): SnakeBody {
     const side = random() < 0.5 ? -1 : 1;
     for (const event of events) {
       if (event.kind === "gulp") {
-        const { up, along } = event.fruit.big ? feel.feast : feel.bite;
-        felt[1]! += up * hot;
-        felt[2]! += along * hot;
+        if (event.fruit.big) held = HOLD;
+        else felt[1]! += feel.bite.up * hot, (felt[2]! += feel.bite.along * hot);
       } else if (event.kind === "press") {
         felt[0]! += side * feel.press.side;
         felt[2]! -= feel.press.along;
       } else if (event.kind === "escaped") felt[0]! += side * feel.free.side;
-      else if (event.kind === "best") felt[0]! += side * feel.feast.up, (felt[1]! += feel.feast.up);
+      else if (event.kind === "best") felt[0]! += side * FEEL.best.side, (felt[1]! += FEEL.best.up);
     }
+    if (held > 0 && (held -= dt) <= 0) felt[0]! += side * feel.feast.side, (felt[1]! += feel.feast.up), (felt[2]! += feel.feast.along);
     swum += truth.head.speed * dt;
     if (swum > feel.stroke.every) {
       swum -= feel.stroke.every;
       stroke = -stroke;
-      const much = 0.7 + 0.6 * random();
+      const much = (0.7 + 0.6 * random()) * (1 + feel.stroke.content * clamp((calmFor - 1.2) / 1.5, 0, 1));
       felt[0]! += stroke * much * feel.stroke.side;
       felt[1]! += much * feel.stroke.up;
       felt[2]! += much * feel.stroke.along;
@@ -396,12 +482,12 @@ export function createBody(): SnakeBody {
         V[at + 2]! += Math.sin(turn) * much * upper;
       }
     }
-    const pull = clamp(1 - (far - radius) / feel.suck, 0, 1) ** 2 * (truth.phase === "running" ? 1 : 0);
+    const pull = clamp(1 - (far - radius) / feel.suck, 0, 1) ** 1.5 * (truth.phase === "running" ? 1 : 0);
     if (pull > 0)
       for (let k = 0; k < 27; k++) {
         const at = 4 * (9 * first + k), ex = mouthX - X[at]!, ey = 0.5 - X[at + 1]!, ez = mouthZ - X[at + 2]!, size = Math.hypot(ex, ey, ez) + 0.2;
         // What is nearest to the mouth goes first, so that it is drawn out towards it.
-        const by = (150 * pull * dt) / (size * (0.4 + size));
+        const by = (feel.draws * pull * dt) / (size * (0.4 + size));
         V[at]! += ex * by;
         V[at + 1]! += ey * by;
         V[at + 2]! += ez * by;
@@ -583,6 +669,10 @@ export function createBody(): SnakeBody {
         for (let i = Math.max(0, cells - 12); i < cells; i++) grown[i] = Math.min(1, grown[i]! + (1.03 - grown[i]!) * (1 - Math.exp(-dt / FEEL.grow)));
       }
       if (cells) {
+        chew(truth, events, dt);
+        if (!letting.isOn) touch(truth, dt), holdWide(dt);
+        for (const event of events) if (event.kind === "best") wave = -1;
+        wave += FEEL.best.speed * dt;
         shapeSnake(truth, letting.isOn ? [] : lumps, dt);
         const speed = letting.isOn ? 0 : head.speed;
         for (let i = 0; i <= cells; i++) guideTo(truth, i, speed);
@@ -623,6 +713,7 @@ export function createBody(): SnakeBody {
         kernel.skin(0, rings, 0, 0);
         tellSpine(dt);
         tellFace();
+        openMouth();
       } else {
         skin.vertices = skin.indices = body.spineCount = 0;
       }

@@ -1,3 +1,4 @@
+import { HOLD } from "../body/gulp";
 import type { Dish, GameEvent, Juice, SnakeBody, Truth } from "../contract";
 
 /** The same as in native/src. */
@@ -11,6 +12,8 @@ const MOST_PIECES = 160;
 const DRIES = 0.007, DRIES_FAST = 0.09, CLEANED = 2;
 /** A big fruit gushes for so many seconds. */
 const GUSH = 0.34;
+/** So far from the middle of the head juice begins, which is swollen then. */
+const SWOLLEN = 0.75;
 /** The angle between two of the eleven points of its crown. */
 const CROWN = (2 * Math.PI) / 11;
 /** Hidden steps, and the milliseconds that one of them takes where it begins to be slow. */
@@ -56,6 +59,8 @@ export class Outside {
   private cleans = 0;
   /** The gush of a big fruit: seconds left, its colour, and particles that are due. */
   private gush = 0;
+  /** Seconds until it gushes. */
+  private held = 0;
   private gushColour = 0;
   private due = 0;
   private undrawn = 0;
@@ -107,15 +112,16 @@ export class Outside {
       kernel.clear();
     }
     for (const event of events) {
-      if (event.kind === "start") (this.ends = false), (this.pieceCount = 0), (this.dries = DRIES), (this.cleans = CLEANED), (this.gush = 0);
+      if (event.kind === "start") (this.ends = false), (this.pieceCount = 0), (this.dries = DRIES), (this.cleans = CLEANED), (this.gush = this.held = 0);
       else if (event.kind === "bitten") (this.ends = true), (this.rare = truth.fruit?.rare ? truth.fruit.id : 0), (this.dries = this.cleans = 0), (this.pieceCount = 0), (this.bursts = this.fine * Math.max(16, Math.min(56, 2000 / truth.length)));
       else if (event.kind === "gulp") {
         const { big, rare, colour } = event.fruit;
         this.gushColour = rare ? -1 : colour;
-        if (big) (this.gush = GUSH), (this.due = 0);
+        if (big) (this.held = HOLD), (this.due = 0);
         else for (let i = 0; i < 4; i++) this.spit(head, 0.35 + 0.3 * this.random(), 4 + 3 * this.random());
       }
     }
+    if (this.held > 0 && (this.held -= dt) <= 0) this.gush = GUSH;
     if (this.gush > 0) this.pump(dt, head);
     if (this.ends) this.watch(dt, body);
     if (!kernel.is_there()) {
@@ -148,14 +154,14 @@ export class Outside {
   private pump(dt: number, { x, z, heading, speed }: Truth["head"]): void {
     const strong = this.gush / GUSH, isFirst = strong === 1;
     this.gush -= dt;
-    this.due += this.fine * (3600 * dt * (0.35 + 0.65 * strong) + (isFirst ? 220 : 0));
+    this.due += this.fine * (3400 * dt * (0.35 + 0.65 * strong) + (isFirst ? 260 : 0));
     const ownX = 0.6 * speed * Math.cos(heading), ownZ = 0.6 * speed * Math.sin(heading);
     for (; this.due >= 1; this.due--) {
       const isCrown = isFirst && this.due > 60 * this.fine, side = this.due & 1 ? 1 : -1;
-      const way = heading + (isCrown ? CROWN * Math.floor(this.due % 11) + 0.22 * (this.random() - 0.5) : side * (2.1 - 1.5 * strong + 0.35 * Math.sin(31 * this.gush + side) + 0.5 * (this.random() - 0.5)));
-      const far = 0.45 + 0.85 * this.random(), fast = isCrown ? 7 * far : (3.5 + 7.5 * strong) * (0.75 + 0.5 * this.random()), late = this.random() * dt, shake = 0.34 * (this.random() - 0.5);
+      const way = heading + (isCrown ? CROWN * Math.floor(this.due % 11) + 0.16 * (this.random() - 0.5) : side * (2.1 - 1.5 * strong + 0.35 * Math.sin(31 * this.gush + side) + 0.5 * (this.random() - 0.5)));
+      const far = 0.5 + 0.8 * this.random(), fast = isCrown ? 8.5 * far : (3.5 + 8 * strong) * (0.75 + 0.5 * this.random()), late = this.random() * dt, shake = 0.34 * (this.random() - 0.5);
       const vx = ownX + fast * Math.cos(way), vz = ownZ + fast * Math.sin(way), vy = isCrown ? 11 * far : 4 + 8 * strong * (0.6 + 0.6 * this.random());
-      this.kernel.throw(this.colour(this.gushColour), 1, x + 0.6 * Math.cos(way) + vx * late - shake * Math.sin(way), 0.4 + 0.35 * this.random() + vy * late, z + 0.6 * Math.sin(way) + vz * late + shake * Math.cos(way), vx, vy, vz);
+      this.kernel.throw(this.colour(this.gushColour), 1, x + SWOLLEN * Math.cos(way) + vx * late - shake * Math.sin(way), 0.4 + 0.35 * this.random() + vy * late, z + SWOLLEN * Math.sin(way) + vz * late + shake * Math.cos(way), vx, vy, vz);
     }
   }
 
