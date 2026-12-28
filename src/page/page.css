@@ -1,12 +1,14 @@
 html { background: #efe5d6; overscroll-behavior: none; touch-action: none; -webkit-text-size-adjust: 100%; --ink: #4b1723; --halo: #fff; --number: clamp(36px, 6vmin, 56px); --end: clamp(110px, 26vmin, 230px) }
-[data-place="3"], [data-place="4"] { --ink: #fff3dc; --halo: #14080c }
 * { box-sizing: border-box }
 body {
   margin: 0; overflow: hidden; position: fixed; inset: 0;
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
   color: var(--ink); font-family: ui-rounded, "SF Pro Rounded", "Avenir Next", "Segoe UI Variable Display", system-ui, sans-serif;
 }
-#scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
+#scene, #old { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
+/* What is left of the old picture while it is washed away. */
+#old { pointer-events: none }
+[hidden] { display: none !important }
 /* The jelly swims here, clear of the notch and the home bar. */
 #field { position: absolute; inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
 #corner, #score, #line, #next { position: absolute; margin: 0; pointer-events: none }
@@ -28,6 +30,7 @@ body {
 .bitten #score, .over #score { inset: 0 0 auto; top: 30%; text-align: center }
 .bitten #score b, .over #score b { width: auto; transition: none; font-size: var(--end); text-shadow: 0 0 .06em var(--halo), 0 0 .3em color-mix(in srgb, var(--halo) 60%, transparent) }
 .bitten #score i, .over #score i { display: none }
+#name { position: absolute; left: 0; right: 0; bottom: calc(100% + 2px); font-size: clamp(14px, 2.2vmin, 19px); font-weight: 600; opacity: .8 }
 .over #line { bottom: auto; top: calc(30% + var(--end) + 10px) }
 /* Only for whoever does not go on by themselves. */
 .over #next { top: calc(30% + var(--end) + 10px + clamp(34px, 5.4vmin, 50px)); animation: next .5s 1.5s forwards }
@@ -45,6 +48,24 @@ body {
 .over #save { visibility: visible; animation: save .4s 1s forwards }
 .over #save:hover, .over #save:focus-visible { --shown: 1 }
 @keyframes save { to { opacity: var(--shown, .75) } }
+/* The worlds: small drops of their own jelly on their own ground, below everything, and dark where nobody has been. */
+#row { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; flex-wrap: wrap; justify-content: center; margin: 0 52px; pointer-events: none; visibility: hidden; opacity: 0 }
+.over #row { visibility: visible; animation: row .4s .8s forwards }
+@keyframes row { to { opacity: 1 } }
+#row button { width: 44px; height: 44px; padding: 10px; border: 0; background: none; cursor: pointer; pointer-events: auto; outline: none }
+#row i {
+  display: block; width: 24px; height: 24px; border-radius: 50%; transition: transform .25s cubic-bezier(.3, 2.2, .5, 1);
+  background: color-mix(in srgb, #2a1420 62%, transparent); box-shadow: 0 1px 3px #14080c55, inset 0 1px 2px #14080c88;
+}
+#row .open i {
+  background: radial-gradient(circle at 34% 26%, #fffffff0 0 7%, #fff0 24%), radial-gradient(circle at 30% 72%, var(--a) 12%, transparent 62%), radial-gradient(circle at 76% 62%, var(--b) 10%, transparent 60%), var(--c);
+  box-shadow: 0 0 0 3px var(--ground), 0 2px 6px 3px #14080c4d, inset 0 -2px 4px #14080c33;
+}
+#row button:hover i, #row button:focus-visible i { transform: scale(1.18) }
+#row button:focus-visible i { outline: 2px solid var(--ink); outline-offset: 4px }
+#row button:active i { transform: scale(.9) }
+#row .new i { animation: drop .7s cubic-bezier(.3, 1.8, .5, 1) }
+@keyframes drop { from { transform: scale(0) } }
 /* A small ring instead of the arrow: the head swims to its middle. */
 .waiting, .running { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Ccircle cx='13' cy='13' r='8' fill='none' stroke='%23fff' stroke-opacity='.7' stroke-width='4.5'/%3E%3Ccircle cx='13' cy='13' r='8' fill='none' stroke='%234b1723' stroke-width='2'/%3E%3C/svg%3E") 13 13, crosshair }
 /* Where only the push counts nobody needs to see the pointer. */

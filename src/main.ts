@@ -3,12 +3,16 @@ import type { GameEvent } from "./contract";
 import { createHand } from "./hand";
 import { createJuice } from "./juice";
 import { forJuice, forPicture } from "./page/calm";
-import { readBest, writeBest } from "./page/keep";
-import { createSigns } from "./page/signs";
+import { addFruits, readBest, readJourney, writeBest, writeOpened } from "./page/keep";
+import { createRow } from "./page/row";
+import { createSigns, toWorld, type Ending } from "./page/signs";
 import { nextPicture, warmUp } from "./page/warm";
-import { COLOURS, createPicture } from "./picture";
+import { createWash, type Spring } from "./page/wash";
+import { createPicture } from "./picture";
 import { createRules } from "./rules";
 import { createSound } from "./sound";
+import { worldOf, type FamilyId, type Look, type World } from "./worlds";
+import { createJourney, openedBy, WAY } from "./worlds/journey";
 
 const PAGE = {
   /** After a bite nobody starts a new round for so many milliseconds: whoever still steers does not mean that. */
@@ -24,28 +28,50 @@ const PAGE = {
   calm: 10,
   /** The end needs so many seconds to come to rest. */
   settle: 6,
+  /** A new world opens so many seconds after the end, when the number and what was said about it have been seen. */
+  opens: 1.3,
 };
+/** The new picture comes through at every so many widths of the old snake, and is so large around the new one from the start. */
+const SPRINGS = 3.5, AROUND = 1.7;
 
 const query = new URLSearchParams(location.search);
-/** Rounds that begin with a long snake or a made-up best are only for looking at. */
-const isLook = query.has("length") || query.has("best");
+/** Rounds that begin with a long snake or a made-up memory are only for looking at. */
+const isLook = ["length", "best", "fruits"].some((name) => query.has(name));
 const canvas = document.getElementById("scene") as HTMLCanvasElement;
 /** All of the page but the notch and the home bar. */
 const field = document.getElementById("field")!;
 const newSeed = () => (query.has("seed") ? Number(query.get("seed")) : Math.floor(Math.random() * 2 ** 32));
 const aspectNow = () => field.clientWidth / Math.max(1, field.clientHeight);
-const newRules = () => createRules({ seed: newSeed(), aspect: (aspect = aspectNow()), taken: signs.places(), best: Math.max(best, readBest(), Number(query.get("best")) || 0), length: Number(query.get("length")) || undefined });
+const newRules = () => createRules({ seed: world.seed, aspect: (aspect = aspectNow()), taken: signs.places(), best: Math.max(best, readBest(), Number(query.get("best")) || 0), length: Number(query.get("length")) || undefined });
+
+const wanted = WAY.find(({ family }) => family === query.get("world"))?.family;
+const fruits = Number(query.get("fruits")) || 0, journey = createJourney(query.has("fruits") ? { fruits, opened: openedBy(fruits) } : readJourney());
+/** One number makes the world and the round in it. */
+let world: World = worldOf(wanted ?? "orchard", newSeed());
+/** Eaten in this round and not yet counted, and which world somebody has chosen for the next one, if any. */
+let eaten = 0, chosen: FamilyId | null = null;
+/** When a new world opens, or 0, and whether the next round is to be played in the one that lies there. */
+let opensAt = 0, isEntered = false;
 
 /** `a`: the snake swims to the pointer. `b`: it swims the way the mouse is pushed. */
 const kind = query.get("hand") === "b" ? "b" : "a";
 document.documentElement.dataset.hand = kind;
-const hand = createHand(kind), signs = createSigns(field), sound = createSound();
+const hand = createHand(kind), signs = createSigns(field), sound = createSound(), wash = createWash(canvas);
+const row = createRow(document.getElementById("row")!, WAY.map(({ family }) => worldOf(family, 1)), journey, {
+  pick(family, at) {
+    chosen = family;
+    comeBack(), sound.unlock();
+    hand.click(at);
+  },
+  closed: (missing) => signs.say(toWorld(missing)),
+});
 /** `best` is for whoever has no memory in the browser: a turned screen begins with new rules. */
 let aspect = 0, best = 0, rules = newRules();
 await nextPicture();
 const body = createBody(), picture = createPicture(canvas);
 await nextPicture();
-const juice = createJuice(COLOURS.map(({ dye: [red, green, blue] }) => [red / 255, green / 255, blue / 255]));
+const dyes = ({ look }: World) => look.colours.map(({ dye: [red, green, blue] }) => [red / 255, green / 255, blue / 255] as const);
+const juice = createJuice(dyes(world));
 
 let drawn = performance.now(), quietSince = drawn, bittenAt = 0, backAt = -Infinity, isAway = false, isFirst = true;
 /** Whether the last hand was a finger. */
@@ -54,10 +80,46 @@ const nothing: readonly GameEvent[] = [];
 const times = { script: new Float32Array(600), count: 0 };
 
 function resize(): void {
+  wash.end();
   const { left, top, width, height } = field.getBoundingClientRect();
   picture.resize(innerWidth, innerHeight, Math.min(2, devicePixelRatio), { left, top, width, height });
   if (rules.truth.phase === "waiting" && aspectNow() !== aspect) rules = newRules();
   isFirst = true;
+}
+
+/** Until the picture knows worlds. */
+const show = (look: Look): void => (picture as { enter?(look: Look): void }).enter?.(look);
+/** Everything becomes another world, in one picture. What lies on the ground stays there, in the new colours, or is gone. */
+function enter(into: World, isClean: boolean): void {
+  world = into;
+  show(world.look);
+  juice.paint(dyes(world), isClean);
+  sound.enter(world.melody);
+  signs.enter(world);
+}
+/** The same, washed over the picture that is seen now. */
+function washOver(into: World, isClean: boolean): void {
+  wash.end();
+  picture.draw(0, rules.truth, rules.lumps, body, juice, nothing);
+  wash.keep();
+  enter(into, isClean);
+}
+/** Where the old snake has burst. */
+function remains(): Spring[] {
+  const { way, spacing, length } = rules.truth, every = Math.round(SPRINGS / spacing), springs: Spring[] = [];
+  for (let i = Math.round(1 / spacing); i * spacing < length; i += every) springs.push(springAt(way[2 * i]!, way[2 * i + 1]!, 0));
+  return springs;
+}
+function springAt(x: number, z: number, widths: number): Spring {
+  const from = picture.toTable(0, 0), to = picture.toTable(innerWidth, innerHeight), point = innerWidth / (to.x - from.x);
+  return { x: (x - from.x) * point, y: (z - from.z) * point, from: widths * point };
+}
+function open(): void {
+  opensAt = 0, isEntered = true;
+  washOver(worldOf(chosen!, newSeed()), false);
+  wash.start(remains(), dyes(world).slice(0, -1), true);
+  signs.open(world);
+  row.show(journey.opened, true);
 }
 
 /** Starts a round if that was asked for. Tells whether it did. */
@@ -69,17 +131,52 @@ function begin(): boolean {
   if (phase !== "waiting") {
     // A click or a tap is never steering. An arrow is, until the round is over and was to be seen.
     if (ask.kind === "move" || ask.since < bittenAt + PAGE.guard || (ask.kind === "arrow" && phase !== "over")) return false;
-    if (aspectNow() !== aspect) rules = newRules();
-    hand.fresh(ask.since);
+    begun(ask.since);
+    return true;
   }
-  rules.restart(newSeed(), true);
+  rules.restart(world.seed, true);
   return true;
+}
+
+/** Another round, in the world that has just opened, in the one that was chosen, or in another one than the last. */
+function begun(since: number): void {
+  const next = chosen ?? wanted ?? journey.next(world.family, Math.random), stays = isEntered && next === world.family;
+  opensAt = 0, isEntered = false, chosen = null;
+  const isWashing = wash.isOn, springs = stays ? [] : remains(), into = stays ? world : worldOf(next, newSeed()), washes = next !== world.family;
+  if (washes) washOver(into, true);
+  else if (!stays) enter(into, false);
+  if (aspectNow() !== aspect) rules = newRules();
+  hand.fresh(since);
+  rules.restart(world.seed, true);
+  if (!washes && !(stays && isWashing)) return;
+  const { head: { x, z, heading }, fruit } = rules.truth;
+  for (const behind of [0, 2]) springs.push(springAt(x - behind * Math.cos(heading), z - behind * Math.sin(heading), AROUND));
+  if (fruit) springs.push(springAt(fruit.x, fruit.z, fruit.radius));
+  if (washes) wash.start(springs, dyes(world).slice(0, -1), false);
+  else wash.hurry(springs);
+}
+
+/** Counts what was eaten and tells what the end shows of the worlds. */
+function arrive(): Ending {
+  count();
+  const before = journey.opened, opens = journey.arrive();
+  if (opens) {
+    chosen = opens, opensAt = drawn + PAGE.opens * 1000;
+    if (!isLook) writeOpened(journey.opened);
+  }
+  row.show(before, false);
+  return { name: before > 1 || wanted ? world.name : "", toNext: journey.toNext };
+}
+function count(): void {
+  journey.eaten(isLook ? journey.fruits + eaten : addFruits(eaten, journey.fruits));
+  eaten = 0;
 }
 
 function frame(now: number): void {
   requestAnimationFrame(frame);
   if (isAway) return;
   const hasBegun = begin(), { phase } = rules.truth;
+  if (opensAt && now > opensAt) open();
   const isQuiet = phase === "waiting" || (phase === "over" && now - bittenAt > PAGE.settle * 1000);
   if (!isQuiet) quietSince = now;
   const pause = isQuiet && !isFirst ? 1000 / (now - quietSince > PAGE.calm * 1000 ? PAGE.deepRest : PAGE.rest) : 0;
@@ -98,14 +195,18 @@ function frame(now: number): void {
   juice.step(dt, truth, lumps, body, forJuice(events));
   sound.hear(dt, truth, lumps, body, events);
   picture.draw(dt, truth, lumps, body, juice, forPicture(events));
-  signs.show(dt, truth, events);
+  wash.step(dt);
+  let ending: Ending | null = null;
   for (const event of events) {
+    if (event.kind === "gulp") eaten++;
     if (event.kind === "bitten") bittenAt = now;
     if (event.kind !== "over") continue;
     ({ best } = truth);
     if (!isLook) writeBest(best);
+    ending = arrive();
     document.exitPointerLock?.();
   }
+  signs.show(dt, truth, events, ending);
   times.script[times.count++ % times.script.length] = performance.now() - before;
 }
 
@@ -114,6 +215,7 @@ function leave(): void {
   hand.drop();
   sound.rest();
   if (!isLook) writeBest(rules.truth.score);
+  count();
 }
 function comeBack(): void {
   if (!isAway || document.hidden) return;
@@ -195,10 +297,12 @@ signs.button.addEventListener("click", () => {
 signs.speaker(sound.muted);
 
 resize();
+show(world.look), sound.enter(world.melody);
 await warmUp({ body, juice, picture }, () => rules.truth);
 // What was done to the loading snake is not meant for this one.
 hand.take();
 requestAnimationFrame(frame);
 window.loading?.done();
+signs.enter(world);
 
-Object.defineProperty(window, "jellysnake", { value: { get truth() { return rules.truth; }, get lumps() { return rules.lumps; }, body, juice, picture, times } });
+Object.defineProperty(window, "jellysnake", { value: { get world() { return world; }, get truth() { return rules.truth; }, get lumps() { return rules.lumps; }, body, juice, picture, times } });

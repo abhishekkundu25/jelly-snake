@@ -1,17 +1,33 @@
-const BEST = "jelly-snake.best";
+import type { Kept } from "../worlds/journey";
 
-export function readBest(): number {
+const BEST = "jelly-snake.best", FRUITS = "jelly-snake.fruits", OPENED = "jelly-snake.opened";
+
+/** A whole number from 0 on, whatever is written there. */
+function read(key: string): number {
   try {
-    return Math.max(0, Math.floor(Number(localStorage.getItem(BEST)) || 0));
+    const value = Math.floor(Number(localStorage.getItem(key)));
+    return value > 0 && value < Number.MAX_SAFE_INTEGER ? value : 0;
   } catch {
     return 0;
   }
 }
-
-export function writeBest(best: number): void {
+/** Nothing that is kept ever goes down. Without a memory it counts until the page is closed. */
+function raise(key: string, value: number): void {
   try {
-    if (best > readBest()) localStorage.setItem(BEST, String(best));
+    if (value > read(key)) localStorage.setItem(key, String(value));
   } catch {
-    // Without a memory the best counts until the page is closed.
+    // Then it is only as long as the page.
   }
+}
+
+export const readBest = (): number => read(BEST);
+export const writeBest = (best: number): void => raise(BEST, best);
+
+export const readJourney = (): Kept => ({ fruits: read(FRUITS), opened: read(OPENED) });
+export const writeOpened = (opened: number): void => raise(OPENED, opened);
+/** Adds to what was eaten, also by another tab, and tells how many it are now. `known` is what counts without a memory. */
+export function addFruits(more: number, known: number): number {
+  const all = Math.max(known, read(FRUITS)) + more;
+  raise(FRUITS, all);
+  return all;
 }

@@ -28,12 +28,14 @@
 </head>
 <body class="waiting">
   <canvas id="scene" aria-label="A snake of jelly and a fruit"></canvas>
+  <canvas id="old" hidden></canvas>
   <div id="wake" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><canvas></canvas></div>
   <div id="field">
     <div id="corner"></div>
-    <div id="score" aria-hidden="true"><b>0</b><i></i></div>
+    <div id="score" aria-hidden="true"><span id="name"></span><b>0</b><i></i></div>
     <p id="line" role="status">Eat. Grow. Don't bite yourself.</p>
     <p id="next"></p>
+    <div id="row" role="group" aria-label="Worlds" hidden></div>
     <p id="trouble" role="alert" hidden><span></span> <a href="">Try again</a></p>
     <noscript><p id="trouble">This game needs JavaScript. Turn it on and load the page again.</p></noscript>
     <button id="sound" type="button"></button>

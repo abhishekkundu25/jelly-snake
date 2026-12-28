@@ -1,17 +1,21 @@
 import type { GameEvent, Truth } from "../contract";
 import type { Taken } from "../rules";
+import type { World } from "../worlds";
 import { isCalm } from "./calm";
 import { createSouvenir } from "./souvenir";
 
 /** So close to the best the number starts to glow. */
 const NEAR = 5;
+/** So few fruits before it a new world is told of. */
+const SOON = 15;
+export const toWorld = (missing: number): string => `${missing} ${missing === 1 ? "fruit" : "fruits"} to a new world`;
 
-/** The ground at each place, for the bars that a phone shows around the page. */
-const BARS = ["#f8eedf", "#feb9bd", "#8ad7e8", "#111936", "#481323"];
+/** What the page tells of the worlds at the end of a round. */
+export interface Ending { /** Not told while there is only one. */ readonly name: string; /** Fruits until the next one opens. */ readonly toNext: number }
 
 /** The number, the one line and the button for the sound. */
 export function createSigns(field: HTMLElement) {
-  const root = document.getElementById("score")!, line = document.getElementById("line")!, button = document.getElementById("sound")!, next = document.getElementById("next")!, corner = document.getElementById("corner")!;
+  const root = document.getElementById("score")!, line = document.getElementById("line")!, button = document.getElementById("sound")!, next = document.getElementById("next")!, corner = document.getElementById("corner")!, name = document.getElementById("name")!;
   const souvenir = createSouvenir(document.getElementById("save")!);
   const number = root.querySelector("b")!, best = root.querySelector("i")!;
   let phase = "", shown = "", shownBest = -1, glow = "", counted = 0, counting = 0;
@@ -19,18 +23,19 @@ export function createSigns(field: HTMLElement) {
     if (text !== shown) number.textContent = shown = text;
   };
   /** What to do next. The first screen only tells whoever has to click there. */
-  let press = "Click";
+  let press = "Click", goes = "for another", world: World | null = null;
   const isTouched = (is: boolean) => {
     press = is ? "Tap" : "Click";
-    next.textContent = `${press} ${phase === "over" ? "for another" : "to play"}`;
+    next.textContent = `${press} ${phase === "over" ? goes : "to play"}`;
   };
   addEventListener("keydown", ({ key }) => {
-    if (key.length > 1 || key === " " || "wasd".includes(key)) next.textContent = "Space for another";
+    if (key.length > 1 || key === " " || "wasd".includes(key)) next.textContent = `Space ${goes}`;
   });
   const bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!;
   const go = (place: number) => {
-    document.body.dataset.place = String(place);
-    bar.content = BARS[place]!;
+    const { letters, halo, bar: ground } = world!.look.ink[place]!, { style } = document.body;
+    style.setProperty("--ink", letters), style.setProperty("--halo", halo);
+    bar.content = ground;
   };
   /** The number is jelly too: pushed flat by what falls on it, it jumps up and comes to rest. */
   const hop = (by: number) => {
@@ -50,21 +55,40 @@ export function createSigns(field: HTMLElement) {
         return { left: (own.left - all.left) / all.width, top: (own.top - all.top) / all.height, right: (own.right - all.left) / all.width, bottom: (own.bottom - all.top) / all.height };
       });
     },
-    show(dt: number, truth: Truth, events: readonly GameEvent[]): void {
+    /** The letters go with the ground. */
+    enter(into: World): void {
+      world = into;
+      go(0);
+    },
+    /** Another line than usual. */
+    say(text: string): void { line.textContent = text; },
+    /** A new world has opened, and is what lies there now. */
+    open({ name: its }: World): void {
+      name.textContent = "";
+      line.textContent = `New world: ${its}`;
+      goes = "to go there";
+      isTouched(press === "Tap");
+      // Told a little later, as at the end.
+      next.getAnimations().forEach((animation) => (animation.cancel(), animation.play()));
+    },
+    show(dt: number, truth: Truth, events: readonly GameEvent[], ending: Ending | null): void {
       const { score, length } = truth;
       souvenir.drawn(shown);
       if (truth.phase !== phase) {
         // What was said about the last round is gone at once, or it would jump to where the first line stands.
-        if (phase === "over") line.textContent = "";
+        if (phase === "over") line.textContent = name.textContent = "", (goes = "for another");
         document.body.className = phase = truth.phase;
         isTouched(press === "Tap");
       }
       for (const event of events) {
-        // The dish turns dark at the third place: the letters over it go with it.
         if (event.kind === "start") go(0);
         if (event.kind === "place") go(event.step);
         if (event.kind === "bitten") counted = 0, counting = event.time;
-        if (event.kind === "over") line.textContent = event.isBest ? "New best" : `${event.missing} more for your best`;
+        if (event.kind === "over") {
+          const isNear = !event.isBest && event.missing > NEAR && !!ending && ending.toNext <= SOON;
+          line.textContent = event.isBest ? "New best" : isNear ? toWorld(ending.toNext) : `${event.missing} more for your best`;
+          name.textContent = ending?.name ?? "";
+        }
       }
       if (phase === "bitten") {
         counted += dt;

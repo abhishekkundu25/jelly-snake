@@ -131,12 +131,22 @@ export class Outside {
     const changed = kernel.step(dt, this.describe(dt, body, truth.phase === "running" || truth.phase === "waiting"), this.cleans > 0 ? DRIES_FAST : this.dries);
     this.cleans -= dt;
     this.undrawn += dt;
-    if (!changed || (changed === 1 && this.undrawn < REDRAWN)) return;
+    if (changed && (changed !== 1 || this.undrawn >= REDRAWN)) this.show();
+  }
+
+  /** The colours have changed. */
+  painted(gone: boolean): void {
+    if (gone) this.kernel.clear(), (this.skin.vertices = this.skin.indices = 0), (this.pieceCount = 0);
+    else if (this.kernel.is_there()) this.show();
+  }
+
+  private show(): void {
+    const { kernel, skin } = this;
     this.undrawn = 0;
     kernel.draw();
-    this.skin.vertices = kernel.shape_vertices();
-    this.skin.indices = kernel.shape_indices();
-    this.skin.version++;
+    skin.vertices = kernel.shape_vertices();
+    skin.indices = kernel.shape_indices();
+    skin.version++;
   }
 
   private colour(own: number): number {
