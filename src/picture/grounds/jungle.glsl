@@ -67,7 +67,7 @@ vec4 groundMap(vec2 xz) {
       shines = max(shines, smoothstep(edge, edge - 0.05, far) * (0.22 + 0.78 * smoothstep(0.10, 0.85, far / edge)) * veins * smoothstep(0.04, 0.30, petal + 0.25 * far));
     }
     color *= 1.0 - 0.7 * smoothstep(0.0, 0.3, shines);
-  } else color *= 0.86 + 2.3 * sun * vec3(1.05, 1.0, 0.62);
+  } else color *= 1.18 + 2.6 * sun * vec3(1.05, 1.0, 0.62);
   // Some drops of the last rain lie there, each with the sky in it.
   vec2 wet = 0.9 * on, cell = floor(wet);
   float chance = hash12(cell + 60.6);
