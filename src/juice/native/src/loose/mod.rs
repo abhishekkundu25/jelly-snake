@@ -30,7 +30,7 @@ pub fn walls() -> &'static mut Walls {
 }
 
 /// Its kinematic viscosity, and its surface tension by its density.
-const JUICE: Kind = Kind { thick: 0.09, tension: 1.6 };
+const JUICE: Kind = Kind { thick: 0.08, tension: 1.0 };
 pub const WEIGHT: f32 = 52.0;
 
 /// A substep is never longer than this, and is so short that the fastest particle goes no farther than `FARTHEST` in it,

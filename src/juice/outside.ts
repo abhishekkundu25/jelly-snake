@@ -8,7 +8,9 @@ const MOST_PIECES = 160;
 /** Depth that dries in a second: while one plays, and with a new round, which wants a clean table. */
 const DRIES = 0.007, DRIES_FAST = 0.06;
 /** A big fruit gushes for so many seconds. */
-const GUSH = 0.32;
+const GUSH = 0.34;
+/** The angle between two of the eleven points of its crown. */
+const CROWN = (2 * Math.PI) / 11;
 /** Hidden steps, and the milliseconds that one of them takes where it begins to be slow. */
 const REHEARSAL = 40, SLOW = 2.5;
 /** Surfaces that only dry are drawn anew this often. */
@@ -140,13 +142,13 @@ export class Outside {
   private pump(dt: number, { x, z, heading, speed }: Truth["head"]): void {
     const strong = this.gush / GUSH, isFirst = strong === 1;
     this.gush -= dt;
-    this.due += 3300 * this.fine * dt * (0.35 + 0.65 * strong) + (isFirst ? 90 : 0);
+    this.due += this.fine * (3600 * dt * (0.35 + 0.65 * strong) + (isFirst ? 220 : 0));
     const ownX = 0.6 * speed * Math.cos(heading), ownZ = 0.6 * speed * Math.sin(heading);
     for (; this.due >= 1; this.due--) {
-      const isCrown = isFirst && this.due > 60, side = this.due & 1 ? 1 : -1;
-      const way = heading + (isCrown ? 0.07 * this.due : side * (2.1 - 1.5 * strong + 0.35 * Math.sin(31 * this.gush + side) + 0.3 * (this.random() - 0.5)));
-      const fast = (isCrown ? 4.5 : 3.5 + 7.5 * strong) * (0.8 + 0.4 * this.random()), late = this.random() * dt, shake = 0.34 * (this.random() - 0.5);
-      const vx = ownX + fast * Math.cos(way), vz = ownZ + fast * Math.sin(way), vy = isCrown ? 9 + 3 * this.random() : 4 + 8 * strong * (0.6 + 0.6 * this.random());
+      const isCrown = isFirst && this.due > 60 * this.fine, side = this.due & 1 ? 1 : -1;
+      const way = heading + (isCrown ? CROWN * Math.floor(this.due % 11) + 0.22 * (this.random() - 0.5) : side * (2.1 - 1.5 * strong + 0.35 * Math.sin(31 * this.gush + side) + 0.5 * (this.random() - 0.5)));
+      const far = 0.45 + 0.85 * this.random(), fast = isCrown ? 7 * far : (3.5 + 7.5 * strong) * (0.75 + 0.5 * this.random()), late = this.random() * dt, shake = 0.34 * (this.random() - 0.5);
+      const vx = ownX + fast * Math.cos(way), vz = ownZ + fast * Math.sin(way), vy = isCrown ? 11 * far : 4 + 8 * strong * (0.6 + 0.6 * this.random());
       this.kernel.throw(this.colour(this.gushColour), 1, x + 0.6 * Math.cos(way) + vx * late - shake * Math.sin(way), 0.4 + 0.35 * this.random() + vy * late, z + 0.6 * Math.sin(way) + vz * late + shake * Math.cos(way), vx, vy, vz);
     }
   }
