@@ -42,12 +42,12 @@ const canvas = document.getElementById("scene") as HTMLCanvasElement;
 const field = document.getElementById("field")!;
 const newSeed = () => (query.has("seed") ? Number(query.get("seed")) : Math.floor(Math.random() * 2 ** 32));
 const aspectNow = () => field.clientWidth / Math.max(1, field.clientHeight);
-const newRules = () => createRules({ seed: world.seed || firstSeed, aspect: (aspect = aspectNow()), taken: signs.places(), best: Math.max(best, readBest(), Number(query.get("best")) || 0), length: Number(query.get("length")) || undefined });
+const newRules = () => createRules({ seed: roundSeed(), aspect: (aspect = aspectNow()), taken: signs.places(), best: Math.max(best, readBest(), Number(query.get("best")) || 0), length: Number(query.get("length")) || undefined });
 
 const wanted = WAY.find(({ family }) => family === query.get("world"))?.family;
 const fruits = Number(query.get("fruits")) || 0, journey = createJourney(query.has("fruits") ? { fruits, opened: openedBy(fruits) } : readJourney());
-/** One number makes the world and the round in it. The first orchard is always the one that the loading snake lies in, so its round needs a number of its own. */
-const firstSeed = newSeed();
+/** One number makes the world and the round in it. The first of each family is world 0, so its round needs a number of its own. */
+const firstSeed = newSeed(), roundSeed = () => world.seed || firstSeed;
 let world: World = worldOf(wanted ?? "orchard", wanted || query.has("seed") ? firstSeed : 0);
 /** Eaten in this round and not yet counted. Where the next round is played, and which world somebody has chosen for it, if any. */
 let eaten = 0, coming: FamilyId = world.family, chosen: FamilyId | null = null;
@@ -148,7 +148,7 @@ function begin(): boolean {
     begun(ask.since);
     return true;
   }
-  rules.restart(world.seed || firstSeed, true);
+  rules.restart(roundSeed(), true);
   return true;
 }
 
@@ -163,7 +163,7 @@ function begun(since: number): void {
   if (!stays) washOver(take(next), true);
   if (isEarly || aspectNow() !== aspect) rules = newRules();
   hand.fresh(since);
-  rules.restart(world.seed, true);
+  rules.restart(roundSeed(), true);
   if (stays && !isWashing) return;
   const { head: { x, z, heading }, fruit } = rules.truth;
   for (const behind of [0, 2]) springs.push(springAt(x - behind * Math.cos(heading), z - behind * Math.sin(heading), AROUND));
@@ -181,6 +181,7 @@ function arrive(): Ending {
   count();
   const before = journey.opened, opens = journey.arrive();
   if (opens) {
+    ready.set(opens, worldOf(opens, 0));
     chosen = opens, opensAt = drawn + PAGE.opens * 1000;
     if (!isLook) writeOpened(journey.opened);
   }
@@ -323,10 +324,13 @@ signs.speaker(sound.muted);
 resize();
 picture.enter(world.look), sound.enter(world.melody);
 await warmUp({ body, juice, picture }, () => rules.truth);
+// So that nothing of it is new when it counts. The letters come with the first picture.
+washOver(world, true);
+wash.start([springAt(0, 0, 0)], dyes(world), world.look.lamp.from, false);
+wash.end();
 // What was done to the loading snake is not meant for this one.
 hand.take();
 requestAnimationFrame(frame);
 window.loading?.done();
-signs.enter(world);
 
 Object.defineProperty(window, "jellysnake", { value: { get world() { return world; }, get truth() { return rules.truth; }, get lumps() { return rules.lumps; }, body, juice, picture, times } });
