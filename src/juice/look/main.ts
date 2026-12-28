@@ -82,7 +82,7 @@ function draw(): void {
   camera.aspect = width / height;
   const close = new URLSearchParams(location.search).get("close"), { x, z } = actor.truth.head;
   if (close && actor.truth.phase === "running") camera.position.set(x, 11, z + 6), camera.lookAt(x, 0, z);
-  else if (!close) camera.position.set(0, 27, 15), camera.lookAt(0, 0, 0.4);
+  else if (!close) camera.position.set(0, 27, 13), camera.lookAt(0, 0, 0);
   camera.updateProjectionMatrix();
   dye.needsUpdate = wave.needsUpdate = true;
   const { skin, spine, spineCount } = actor.body, out = juice.skin;

@@ -83,15 +83,11 @@ export class Actor {
     this.clock += dt;
     if (this.falling >= 0) return this.fly(dt);
     const head = truth.head as Mutable<Truth["head"]>, { x, z } = head, t = this.clock;
-    // Bends, now this way and now that, and home again from the rim.
-    let turn = 5.5 * Math.sin(1.9 * t) * Math.sin(0.43 * t + 1);
-    const { halfWidth, halfDepth } = truth.dish, near = Math.max(Math.abs(x) / halfWidth, Math.abs(z) / halfDepth);
-    if (near > 0.7) {
-      const side = Math.sin(Math.atan2(-z, -x) - head.heading);
-      turn += (side > 0 ? 1 : -1) * Math.min(1, (near - 0.7) / 0.12) * 9;
-    }
+    // From goal to goal around the dish, in bends.
+    const angle = 0.52 * t, { halfWidth, halfDepth } = truth.dish, out = 0.62 + 0.2 * Math.sin(1.3 * t);
+    const goalX = out * halfWidth * Math.cos(angle), goalZ = out * halfDepth * Math.sin(angle), side = Math.sin(Math.atan2(goalZ - z, goalX - x) - head.heading);
     const most = head.speed / 0.85;
-    head.heading += Math.max(-most, Math.min(most, turn)) * dt;
+    head.heading += Math.max(-most, Math.min(most, 5 * side + 5 * Math.sin(3.3 * t))) * dt;
     let left = head.speed * dt;
     const oldX = way[0]!, oldZ = way[1]!;
     head.x += Math.cos(head.heading) * left, head.z += Math.sin(head.heading) * left;

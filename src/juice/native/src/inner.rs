@@ -27,8 +27,8 @@ const LOST: f32 = 0.085;
 /// Neighbours along the body take each other along.
 const TOGETHER: f32 = 9.0;
 /// Seconds that a jet and the rolls last.
-const JET_LASTS: f32 = 0.42;
-const ROLL_LASTS: f32 = 1.0;
+const JET_LASTS: f32 = 0.2;
+const ROLL_LASTS: f32 = 0.8;
 /// How quickly the largest share takes a place.
 const GREED: f32 = 6.0;
 /// How much more a colour is worth where it belongs, once it is calm.
@@ -220,9 +220,9 @@ fn drive(w: &mut Inner, lump: Lump, dt: f32, rows: usize, hot: f32) {
     for r in 0..rows {
         let s = (r as f32 + 0.5) / ROW_PER as f32;
         let behind = at - s;
-        if behind > -0.5 && behind < 5.0 {
-            let much = if behind < 0.0 { 1.0 + 2.0 * behind } else { 1.0 - behind / 5.0 };
-            w.jet[r] = w.jet[r].max(0.75 * hot * speed * much * much);
+        if behind > -0.5 && behind < 3.5 {
+            let much = if behind < 0.0 { 1.0 + 2.0 * behind } else { 1.0 - behind / 3.5 };
+            w.jet[r] = w.jet[r].max(0.6 * hot * speed * much * much);
         }
         let d = (s - at) / (0.9 * radius + 0.25);
         if d * d < 1.0 {
@@ -231,7 +231,7 @@ fn drive(w: &mut Inner, lump: Lump, dt: f32, rows: usize, hot: f32) {
             w.foam[r] = w.foam[r].max(0.8 * near);
         }
         if s >= was && s < at {
-            w.roll[r] = (w.roll[r] + 1.1 * strong * sin(s * 4.4 + phase) + 0.5 * strong * sin(s * 9.1 + 2.0 * phase)).clamp(-2.5, 2.5);
+            w.roll[r] = (w.roll[r] + 2.1 * strong * sin(s * 3.6 + phase) + 0.8 * strong * sin(s * 8.3 + 2.0 * phase)).clamp(-3.5, 3.5);
         }
     }
 }
@@ -334,15 +334,15 @@ fn carry(w: &mut Inner, dt: f32, columns: usize) {
 fn stain(w: &mut Inner, lump: Lump, dt: f32, columns: usize) {
     let Lump { at, was, radius, colour, big, phase } = lump;
     // In the head it bursts, further on it has less and less to give.
-    let wide = if colour >= RAINBOW { 0.7 } else { (if at < 1.2 { 0.62 } else { 0.40 / (1.0 + 0.03 * at) }) * (1.0 + 0.35 * big) };
+    let wide = if colour >= RAINBOW { 0.7 } else { (if at < 1.2 { 0.6 } else { 0.27 / (1.0 + 0.02 * at) }) * (1.0 + 0.35 * big) };
     let from = (((was - radius) * PER as f32).max(0.0)) as usize;
     let to = (((at + 0.6 * radius) * PER as f32).max(0.0) as usize).min(columns);
     let mut own = one(colour as usize & 7);
     for c in from..to {
         let s = (c as f32 + 0.5) / PER as f32;
         let end = if s > at { 1.0 - (s - at) / (0.6 * radius) } else { 1.0 };
-        let half = wide * (1.0 + 0.35 * sin(6.3 * s + phase)) * sqrt(end.max(0.0));
-        let middle = 0.22 * sin(3.7 * s + 1.7 * phase);
+        let half = wide * (1.0 + 0.55 * sin(4.9 * s + phase)) * sqrt(end.max(0.0));
+        let middle = 0.34 * sin(3.1 * s + 1.7 * phase);
         for l in 0..LANES {
             let d = (0.5 * lane(l) - 0.5 * middle).abs() / half.max(0.01);
             if d >= 1.0 {
@@ -368,7 +368,7 @@ fn settle(w: &mut Inner, dt: f32, columns: usize) {
     let fades = left(dt, 0.8);
     for c in 0..columns {
         let s = (c as f32 + 0.5) / PER as f32;
-        let stir = at(&w.jet, s).0.abs() * 0.12 + at(&w.roll, s).0.abs() * 1.6;
+        let stir = at(&w.jet, s).0.abs() * 0.12 + at(&w.roll, s).0.abs() * 0.7;
         let calm = (1.0 - stir).max(0.0);
         for l in 0..LANES {
             let k = c + COLUMNS * l;
