@@ -16,6 +16,12 @@ uniform sampler2D uNear; // what the lamp sees first
 uniform vec2 uField; // where the walls are
 uniform bool uFine; // whether there is time for what is small
 
+// Light of its own that has come through so much dye. Pale and yellow juice needs more of it, or it is grey and olive at night.
+vec3 glowing(vec3 dyed) {
+  float pale = dot(dyed, vec3(0.2126, 0.7152, 0.0722));
+  return dyed * (1.0 + 1.3 * pale * pale);
+}
+
 // How near to the mirror image of the lamp it glints. Pools do so in a broader line along their edge.
 #if defined(SNAKE) || defined(PIECE)
 const float GLINT = 0.9965;
@@ -229,7 +235,7 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   light += (0.30 * uHeat * uHeat + 0.05 * fresh * uHeat + uGush.y * exp(-0.35 * (s - uGush.x) * (s - uGush.x))) * lampNow * exp(-0.8 * mean) * (1.0 - exp(-3.0 * thick));
 
   // Light of its own, most of it in the middle.
-  light += GLOW * exp(-0.55 * mean) * (1.0 - exp(-2.2 * thick)) * (0.35 + 0.65 * (1.0 - nearest * nearest)) * (1.0 - 0.6 * hasLump) * (1.0 + 0.8 * fresh);
+  light += GLOW * glowing(exp(-0.55 * mean)) * (1.0 - exp(-2.2 * thick)) * (0.35 + 0.65 * (1.0 - nearest * nearest)) * (1.0 - 0.6 * hasLump) * (1.0 + 0.8 * fresh);
 #ifndef PLAIN
   if (uPattern.x == 1.0) light += cover * starsAt(q, d, enter, thick, pixel) * (1.0 - 0.8 * hasLump) * (1.0 + 1.5 * uHeat + 1.2 * fresh);
   else if (uPattern.x == 2.0) {
@@ -368,7 +374,7 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   // Not where it ends, or each cell of the grid would leave a notch there.
   light *= 1.0 - 0.35 * low * smoothstep(0.25, 0.9, -sidewards) * smoothstep(0.02, 0.09, vHeight);
 #endif
-  light += GLOW * exp(-0.55 * takes) * (1.0 - exp(-2.2 * shown)) * (0.30 + 0.70 * max(-dot(view, normal), 0.0));
+  light += GLOW * glowing(exp(-0.55 * takes)) * (1.0 - exp(-2.2 * shown)) * (0.30 + 0.70 * max(-dot(view, normal), 0.0));
 #ifndef PIECE
   // By night it lies there like wet stained glass: the moon runs about in it as a net of light, and comes out all along the
   // rim. The thinner it is, the less of it there is to see, and it ends without a line.
@@ -378,7 +384,7 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
     float net = pow(max(1.0 - 2.6 * abs(a.r - b.g), 0.0), 3.0), broad = smoothstep(0.30, 0.75, a.b);
     // Only its dye takes light here, no murk: clear glass.
     vec3 stain = takes - MURK;
-    vec3 glass = moonlit(floorAt(far.xz, 0.5), far.xz) * exp(-stain * 0.30 * there) + lampNow * there * exp(-stain * (0.26 + 0.42 * there)) * (0.12 + 0.22 * broad + 0.50 * net + 0.55 * rim * (0.9 + 0.5 * dot(normal, -uToLamp)));
+    vec3 glass = moonlit(floorAt(far.xz, 0.5), far.xz) * exp(-stain * 0.30 * there) + lampNow * there * glowing(exp(-stain * (0.30 + 0.50 * there))) * (0.12 + 0.22 * broad + 0.50 * net + 0.55 * rim * (0.9 + 0.5 * dot(normal, -uToLamp)));
     light = mix(light, glass, low);
   }
 #endif
