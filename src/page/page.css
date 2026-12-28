@@ -1,4 +1,4 @@
-html { background: #0d0908 }
+html { background: #4a2021; --ink: #4b1723 }
 * { box-sizing: border-box }
 body {
   margin: 0; overflow: hidden; position: fixed; inset: 0;
@@ -14,17 +14,18 @@ body {
   transition: opacity .3s;
 }
 #score b { display: inline-block; font-size: clamp(44px, 8vmin, 72px); font-weight: 700; transition: text-shadow .6s, color .6s }
-#score i { margin-left: 12px; font-style: normal; font-size: clamp(14px, 2.2vmin, 19px); font-weight: 500; opacity: .5 }
+#score i { display: block; margin-top: 6px; font-style: normal; font-size: clamp(14px, 2.2vmin, 19px); font-weight: 500; opacity: .5 }
 .waiting #score b { display: none }
-.waiting #score i { margin: 0 }
 #score.near b { color: #fff3d6; text-shadow: 0 0 .25em #ffc46b, 0 0 .7em #ff9b2f99 }
 #score.passed b { color: #fff; text-shadow: 0 0 .2em #ffe0a0, 0 0 .9em #ff9b2f }
 
-#line { left: 0; right: 0; bottom: 13%; padding: 0 24px; text-align: center; text-wrap: balance; font-size: clamp(22px, 3.6vmin, 34px); font-weight: 600; text-shadow: 0 2px 16px #0009; transition: opacity .35s }
+#line { left: 0; right: 0; bottom: 13%; padding: 0 24px; text-align: center; text-wrap: balance; font-size: clamp(22px, 3.6vmin, 34px); font-weight: 650; color: var(--ink); transition: opacity .35s }
 .running #line, .bitten #line { opacity: 0; transition-duration: .2s }
 
 .bitten #score, .over #score { inset: 0 0 auto; top: 34%; text-align: center; transition: none }
-.bitten #score b, .over #score b { font-size: clamp(110px, 26vmin, 230px); text-shadow: 0 4px 50px #000a, 0 0 4px #0006 }
+.bitten #score b, .over #score b { font-size: clamp(110px, 26vmin, 230px); color: var(--ink); text-shadow: 0 0 .12em #fffc, 0 0 .4em #fff8 }
+/* Upright the dish ends higher up. */
+@media (orientation: portrait) { #line { bottom: 27% } }
 .bitten #score i, .over #score i { display: none }
 .over #line { bottom: auto; top: calc(34% + clamp(110px, 26vmin, 230px) + 14px) }
 
