@@ -122,8 +122,8 @@ test("the field has the shape of any screen and about the same area", () => {
   for (const [wide, high] of [[1440, 900], [1920, 1080], [390, 763], [844, 390], [820, 1180], [1000, 1000]] as const) {
     const { halfWidth, halfDepth } = createRules({ seed: 1, aspect: wide / high }).truth.dish;
     expect(halfWidth / halfDepth).toBeCloseTo(wide / high, 5);
-    expect(4 * halfWidth * halfDepth).toBeGreaterThan(355);
-    expect(4 * halfWidth * halfDepth).toBeLessThan(400);
+    expect(4 * halfWidth * halfDepth).toBeGreaterThan(375);
+    expect(4 * halfWidth * halfDepth).toBeLessThan(401);
   }
 });
 

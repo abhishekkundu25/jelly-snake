@@ -34,13 +34,14 @@ const canvas = document.getElementById("scene") as HTMLCanvasElement;
 const field = document.getElementById("field")!;
 const newSeed = () => (query.has("seed") ? Number(query.get("seed")) : Math.floor(Math.random() * 2 ** 32));
 const aspectNow = () => field.clientWidth / Math.max(1, field.clientHeight);
-const newRules = () => createRules({ seed: newSeed(), aspect: (aspect = aspectNow()), taken: signs.places(), best: Math.max(readBest(), Number(query.get("best")) || 0), length: Number(query.get("length")) || undefined });
+const newRules = () => createRules({ seed: newSeed(), aspect: (aspect = aspectNow()), taken: signs.places(), best: Math.max(best, readBest(), Number(query.get("best")) || 0), length: Number(query.get("length")) || undefined });
 
 /** `a`: the snake swims to the pointer. `b`: it swims the way the mouse is pushed. */
 const kind = query.get("hand") === "b" ? "b" : "a";
 document.documentElement.dataset.hand = kind;
 const hand = createHand(kind), signs = createSigns(field), sound = createSound();
-let aspect = 0, rules = newRules();
+/** `best` is for whoever has no memory in the browser: a turned screen begins with new rules. */
+let aspect = 0, best = 0, rules = newRules();
 await nextPicture();
 const body = createBody(), picture = createPicture(canvas);
 await nextPicture();
@@ -101,7 +102,8 @@ function frame(now: number): void {
   for (const event of events) {
     if (event.kind === "bitten") bittenAt = now;
     if (event.kind !== "over") continue;
-    if (!isLook) writeBest(truth.best);
+    ({ best } = truth);
+    if (!isLook) writeBest(best);
     document.exitPointerLock?.();
   }
   times.script[times.count++ % times.script.length] = performance.now() - before;
