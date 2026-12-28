@@ -93,7 +93,7 @@ export const FRUITS: Kinds = {
     });
     const LEAN = 0.30;
     for (let i = 0; i < 17; i++) {
-      const angle = (TURN * (i + 0.5 * random())) / 17 + start, out = 0.40 + 0.17 * random(), x = out * Math.cos(angle), z = out * Math.sin(angle), y = 0.13 + 0.05 * (1 - out * out);
+      const angle = (TURN * (i + 0.5 * random())) / 17 + start, out = 0.40 + 0.17 * random(), x = out * Math.cos(angle), z = out * Math.sin(angle), y = 0.205 + 0.05 * (1 - out * out);
       jelly.ball([x, y * Math.cos(LEAN) - z * Math.sin(LEAN), y * Math.sin(LEAN) + z * Math.cos(LEAN)], (a, b, c) => [0.042 * a, 0.022 * b, 0.034 * c], { rows: 7, round: 10, paint: () => ({ dye: [255, 226, 178], milk: 0.9, matt: 0.6 }) });
     }
     return { jelly, plant: new Shape().stalk([[0, 0.24, -0.88], [0.04, 0.38, -1.04], [0.14, 0.46, -1.20]], stalk, 0.06).leaf([0.05, 0.34, -1.0], -0.25, 1.0, leaf, 0.36).leaf([0.05, 0.34, -1.0], 3.5, 0.75, leaf, 0.36) };
