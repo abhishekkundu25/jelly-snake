@@ -100,19 +100,25 @@ for (const [first, isTouch, second, third] of SCREENS) {
     const { from, dish } = await page.evaluate(() => ({ from: window.place().from, dish: window.jellysnake.truth.dish }));
     assert.ok(Math.abs(from.x + dish.halfWidth) < 0.12 && Math.abs(from.z + dish.halfDepth) < 0.12, "the corner of the screen is the corner of the field");
   };
+  /** The page is told of it only in a picture of the browser itself. */
+  const turn = async (to) => {
+    await page.setViewportSize(size(to));
+    await page.waitForTimeout(200);
+    assert.equal(await page.evaluate(() => innerWidth), to[0]);
+  };
   assert.equal(await page.evaluate(() => (window.rest(0.5), window.again())), "running");
   const one = await round(200, 1);
   await fits(first, one);
   ends.push(one);
   await page.evaluate(() => window.rest(2));
   // Turned over, or left as it is.
-  await page.setViewportSize(size(second));
+  await turn(second);
   await page.evaluate(() => window.rest(0.3));
   assert.equal(await page.evaluate(() => window.again()), "running", "again after the screen was turned");
   const before = await round(4, 2);
   await fits(second, before);
   // In the middle of a round.
-  await page.setViewportSize(size(third));
+  await turn(third);
   await page.evaluate(() => window.advance(1000 / 60));
   const two = await round(200);
   assert.equal(two.aspect, before.aspect, "the field stays as it is until the round is over");
