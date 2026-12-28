@@ -386,7 +386,7 @@ export function createBody(): SnakeBody {
       return;
     }
     const dx = mouthX - small.x, dz = mouthZ - small.z, far = Math.hypot(dx, dz);
-    if (truth.phase === "bitten" || truth.phase === "over") return;
+    if (truth.phase === "bitten" || truth.phase === "over") return agePiece(small, dt);
     if (far < feel.feels && (small.nextFright -= dt) <= 0) {
       small.nextFright = 0.07 + 0.05 * random();
       const turn = random() * TWO_PI, much = feel.fear * (1 - far / feel.feels) * (0.6 + 0.4 * random());
@@ -563,10 +563,12 @@ export function createBody(): SnakeBody {
           letting.isOn = true;
           letting.next = FEEL.piece.first;
           letting.every = (whole - FEEL.piece.first) / parts;
+          // The fruit that nobody ate goes along with the rest.
+          for (const small of smalls) if (small.kind === "fruit") small.life = small.age + 0.6 * event.time;
         }
       }
       const { fruit } = truth;
-      if (fruit && !smalls.some((s) => s.kind === "fruit" && s.shown.id === fruit.id)) {
+      if (fruit && !letting.isOn && !smalls.some((s) => s.kind === "fruit" && s.shown.id === fruit.id)) {
         for (const small of [...smalls]) if (small.kind === "fruit") drop(small);
         serve(fruit, truth.phase === "running");
       }

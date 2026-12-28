@@ -1,18 +1,31 @@
 import type { GameEvent, Truth } from "../contract";
+import type { Taken } from "../rules";
 
 /** So close to the best the number starts to glow. */
 const NEAR = 5;
 
 /** The number, the one line and the button for the sound. */
-export function createSigns() {
-  const root = document.getElementById("score")!, line = document.getElementById("line")!, button = document.getElementById("sound")!;
+export function createSigns(field: HTMLElement) {
+  const root = document.getElementById("score")!, line = document.getElementById("line")!, button = document.getElementById("sound")!, next = document.getElementById("next")!, corner = document.getElementById("corner")!;
   const number = root.querySelector("b")!, best = root.querySelector("i")!;
   let phase = "", shown = "", shownBest = -1, glow = "", counted = 0, counting = 0;
   const say = (text: string) => {
     if (text !== shown) number.textContent = shown = text;
   };
+  const isTouched = (is: boolean) => {
+    next.textContent = is ? "Tap for another" : "Click for another";
+  };
+  isTouched(matchMedia("(pointer: coarse)").matches);
   return {
-    button,
+    button, isTouched,
+    /** Where the number and the button are, as parts of the field. */
+    places(): Taken[] {
+      const all = field.getBoundingClientRect();
+      return [corner, button].map((sign) => {
+        const own = sign.getBoundingClientRect();
+        return { left: (own.left - all.left) / all.width, top: (own.top - all.top) / all.height, right: (own.right - all.left) / all.width, bottom: (own.bottom - all.top) / all.height };
+      });
+    },
     show(dt: number, truth: Truth, events: readonly GameEvent[]): void {
       const { score, length } = truth;
       if (truth.phase !== phase) document.body.className = phase = truth.phase;

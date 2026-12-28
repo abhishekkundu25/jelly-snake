@@ -59,6 +59,8 @@ export class Outside {
   private undrawn = 0;
   private rehearsals = REHEARSAL;
   private took = 0;
+  /** The fruit that is left at the end, if it has all colours. */
+  private rare = 0;
   /** Slow devices get fewer particles. */
   private fine = 1;
   private seed = 1;
@@ -104,7 +106,7 @@ export class Outside {
     }
     for (const event of events) {
       if (event.kind === "start") (this.ends = false), (this.pieceCount = 0), (this.dries = DRIES), (this.cleans = CLEANED), (this.gush = 0);
-      else if (event.kind === "bitten") (this.ends = true), (this.dries = this.cleans = 0), (this.pieceCount = 0), (this.bursts = this.fine * Math.max(16, Math.min(56, 2000 / truth.length)));
+      else if (event.kind === "bitten") (this.ends = true), (this.rare = truth.fruit?.rare ? truth.fruit.id : 0), (this.dries = this.cleans = 0), (this.pieceCount = 0), (this.bursts = this.fine * Math.max(16, Math.min(56, 2000 / truth.length)));
       else if (event.kind === "gulp") {
         const { big, rare, colour } = event.fruit;
         this.gushColour = rare ? -1 : colour;
@@ -160,8 +162,7 @@ export class Outside {
     const { pieces } = this;
     for (let i = 0; i < this.pieceCount; i++) pieces[i]!.seen = false;
     for (const { id, colour, position } of body.pieces) {
-      // Above 0 is the fruit in the dish.
-      if (id >= 0) continue;
+      const own = id === this.rare ? -1 : colour;
       let x = 0, y = 0, z = 0, count = 0;
       for (let k = 3; k < position.length; k += 12) (x += position[k]!), (y += position[k + 1]!), (z += position[k + 2]!), count++;
       if (count === 0) continue;
@@ -172,8 +173,8 @@ export class Outside {
         (one.vx = (x - one.x) / dt), (one.vy = (y - one.y) / dt), (one.vz = (z - one.z) / dt);
       } else {
         if (this.pieceCount === MOST_PIECES) continue;
-        one = pieces[this.pieceCount++] ??= { id, colour, x, y, z, vx: 0, vy: 0, vz: 0, radius: 0, seen: true };
-        (one.id = id), (one.colour = colour), (one.vx = one.vy = one.vz = 0);
+        one = pieces[this.pieceCount++] ??= { id, colour: own, x, y, z, vx: 0, vy: 0, vz: 0, radius: 0, seen: true };
+        (one.id = id), (one.colour = own), (one.vx = one.vy = one.vz = 0);
         one.radius = Math.min(0.7, Math.hypot(position[0]! - x, position[1]! - y, position[2]! - z));
       }
       (one.x = x), (one.y = y), (one.z = z), (one.seen = true);

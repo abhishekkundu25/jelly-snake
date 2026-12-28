@@ -79,11 +79,11 @@ test("a pointer led just in front of the head leads it, however slowly", () => {
   expect(Math.abs(wrap(rules.truth.head.heading - 2400 / 700))).toBeLessThan(0.35);
 });
 
-test("a pointer beside the dish leads along the rim", () => {
+test("a pointer beyond the edge leads along it", () => {
   const { rules, go } = table();
   go(1.9, (_, hand, now) => hand.mouse(POINTS * Math.min(11, now / 100), POINTS * 20, now));
   expect(rules.truth.phase).toBe("running");
-  expect(rules.truth.head.z).toBeGreaterThan(6.2);
+  expect(rules.truth.head.z).toBeGreaterThan(6);
 });
 
 test("keys: a tap turns all the way, two go slanted, the last of two let go together does not count", () => {

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { GameEvent, Rules, Wish } from "../src/contract";
 import { createRules, NUMBERS } from "../src/rules";
-import { fromRim } from "../src/rules/dish";
+import { fromEdge } from "../src/rules/dish";
 import { LAZY, middle, person, play, SKILLS } from "./players";
 
 function run(rules: Rules, seconds: number, wish: (rules: Rules) => Wish = () => null, dt = 1 / 60): GameEvent[] {
@@ -66,7 +66,7 @@ test("straight into the rim is a bite, and only after it could be felt", () => {
   const events = run(rules, 5, () => {
     time += 1 / 60;
     if (!touched && rules.truth.press.depth > 0) touched = time;
-    if (rules.truth.phase === "running") expect(fromRim(rules.truth.dish, rules.truth.head.x, rules.truth.head.z).inside).toBeGreaterThan(-0.02);
+    if (rules.truth.phase === "running") expect(fromEdge(rules.truth.dish, rules.truth.head.x, rules.truth.head.z)).toBeGreaterThan(-0.02);
     return { x: 1, z: 0 };
   });
   const kinds = events.map(({ kind }) => kind).filter((kind) => kind !== "fruit" && kind !== "gulp" && kind !== "grown");
@@ -77,9 +77,10 @@ test("straight into the rim is a bite, and only after it could be felt", () => {
 test("along the rim at a flat angle is free for as long as one likes", () => {
   const rules = createRules({ seed: 1 });
   rules.restart(1, true);
-  // Always 30 degrees into the rim that is nearest.
+  // Always 30 degrees into the edge that is nearest.
   run(rules, 20, ({ truth: { dish, head } }) => {
-    const { nx, nz } = fromRim(dish, head.x, head.z), angle = Math.atan2(nz, nx) - (Math.PI * 2) / 3;
+    const isSide = dish.halfWidth - Math.abs(head.x) < dish.halfDepth - Math.abs(head.z), nx = isSide ? -Math.sign(head.x) : 0, nz = isSide ? 0 : -Math.sign(head.z);
+    const angle = Math.atan2(nz, nx) - (Math.PI * 2) / 3;
     return { x: Math.cos(angle), z: Math.sin(angle) };
   });
   expect(rules.truth.phase).toBe("running");
@@ -111,9 +112,28 @@ test("fruit never lies under the snake or too close to the rim", () => {
     const { truth } = createRules({ seed, length: 5 + seed * 2 });
     if (!truth.fruit) continue;
     const { x, z, radius } = truth.fruit;
-    expect(fromRim(truth.dish, x, z).inside).toBeGreaterThan(radius + 0.3);
+    expect(fromEdge(truth.dish, x, z)).toBeGreaterThan(radius + 0.3);
     for (let i = 0; i < truth.length / truth.spacing; i++) expect(Math.hypot(truth.way[i * 2]! - x, truth.way[i * 2 + 1]! - z)).toBeGreaterThan(radius + 0.4);
   }
+});
+
+test("the field has the shape of any screen and about the same area", () => {
+  for (const [wide, high] of [[1440, 900], [1920, 1080], [390, 763], [844, 390], [820, 1180], [1000, 1000]] as const) {
+    const { halfWidth, halfDepth } = createRules({ seed: 1, aspect: wide / high }).truth.dish;
+    expect(halfWidth / halfDepth).toBeCloseTo(wide / high, 5);
+    expect(4 * halfWidth * halfDepth).toBeGreaterThan(355);
+    expect(4 * halfWidth * halfDepth).toBeLessThan(400);
+  }
+});
+
+test("no fruit under the number, on any screen", () => {
+  for (const aspect of [0.51, 1.6, 2.1])
+    for (let seed = 1; seed < 80; seed++) {
+      const { truth } = createRules({ seed, aspect, length: 4 + (seed % 40), taken: [{ left: 0, top: 0, right: 0.3, bottom: 0.2 }] });
+      if (!truth.fruit) continue;
+      const { x, z, radius } = truth.fruit, { halfWidth, halfDepth } = truth.dish;
+      expect(x - radius > -0.4 * halfWidth || z - radius > -0.6 * halfDepth).toBe(true);
+    }
 });
 
 test("people have good rounds, lazy ones do not win", () => {

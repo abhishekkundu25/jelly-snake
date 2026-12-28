@@ -1,5 +1,5 @@
 import type { Dish, GameEvent, GamePhase, Lump, Rules, Truth, Wish } from "../contract.ts";
-import { createDish, fromRim, type Rim } from "./dish.ts";
+import { createDish, fromEdge } from "./dish.ts";
 import { NUMBERS } from "./numbers.ts";
 import { createRandom } from "./random.ts";
 import { measureRoom } from "./room.ts";
@@ -16,19 +16,23 @@ const BEYOND = 3;
 
 export interface RulesOptions {
   readonly seed: number;
-  /** A dish that is higher than wide. */
-  readonly upright?: boolean;
+  /** The shape of the screen: how much wider than high. */
+  readonly aspect?: number;
+  /** Where no fruit may lie, because something else is shown there: from and to, as parts of the field from 0 to 1. */
+  readonly taken?: readonly Taken[];
   readonly best?: number;
   /** To look at long snakes. */
   readonly length?: number;
 }
+
+export interface Taken { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number }
 
 type Writable<T> = { -readonly [K in keyof T]: T[K] };
 
 export const wrap = (angle: number) => angle - 2 * Math.PI * Math.round(angle / (2 * Math.PI));
 
 export function createRules(options: RulesOptions): Rules {
-  const dish: Dish = createDish(options.upright ?? false), upright = options.upright ?? false;
+  const { aspect = 1.6, taken = [] } = options, dish: Dish = createDish(aspect), upright = aspect < 1;
   const { start, speed: pace, turn, press: PRESS, fruit: FRUIT, lump: LUMP, heat: HEAT, letGo } = NUMBERS;
   const firstLength = Math.min(NUMBERS.longest, Math.max(start.length, Math.round(options.length ?? start.length)));
   const trail = createTrail();
@@ -42,7 +46,6 @@ export function createRules(options: RulesOptions): Rules {
     length: 0, score: 0, best: options.best ?? 0, heat: 0, colours, fruit: null, press,
   };
   let random = createRandom(options.seed), told: GameEvent[] = [], heard: GameEvent[] = [];
-  const rim: Rim = { inside: 0, nx: 0, nz: 0 }, held: Rim = { inside: 0, nx: 0, nz: 0 };
   let x = 0, z = 0, heading = 0, movedX = 0, movedZ = 0;
   /** What the rules hold for the body: a new tail grows into it, so that nobody is bitten by a place that was free just now. */
   let solid = 0;
@@ -131,7 +134,8 @@ export function createRules(options: RulesOptions): Rules {
         // At last it may also lie where there is no way to just now: the snake moves on and opens one.
         if (strict ? swim > most / strict || swim < least * (0.6 + 0.4 * strict) : Math.hypot(px - x, pz - z) < least) continue;
         if (Math.abs(wrap(Math.atan2(pz - z, px - x) - heading)) > Math.PI - 1.6 * ease * strict) continue;
-        if (fromRim(dish, px, pz, rim).inside < radius + 0.3 + (1.1 + 0.6 * ease) * strict) continue;
+        if (fromEdge(dish, px, pz) < radius + 0.3 + (1.1 + 0.6 * ease) * strict) continue;
+        if (taken.some((part) => isUnder(part, px, pz, radius + 0.2))) continue;
         const clear = radius + 0.5 + (0.35 + 0.6 * ease) * strict;
         let isFree = true;
         for (let i = 0; i < body.length && isFree; i += 2) isFree = Math.hypot(body[i]! - px, body[i + 1]! - pz) >= clear;
@@ -142,6 +146,11 @@ export function createRules(options: RulesOptions): Rules {
       return serve(cellX(cell), cellZ(cell));
     }
     retryIn = 0.15;
+  }
+
+  function isUnder({ left, top, right, bottom }: Taken, px: number, pz: number, around: number): boolean {
+    const u = px + dish.halfWidth, v = pz + dish.halfDepth, wide = 2 * dish.halfWidth, deep = 2 * dish.halfDepth;
+    return u > left * wide - around && u < right * wide + around && v > top * deep - around && v < bottom * deep + around;
   }
 
   function steer(wish: Wish, speed: number): void {
@@ -155,14 +164,14 @@ export function createRules(options: RulesOptions): Rules {
   /** How free it is where a U-turn to this side would end. */
   function roomBeside(side: 1 | -1): number {
     const px = x - Math.sin(heading) * side * 2 * turn, pz = z + Math.cos(heading) * side * 2 * turn;
-    let room = Math.min(3, fromRim(dish, px, pz, rim).inside + 0.5);
+    let room = Math.min(3, fromEdge(dish, px, pz) + 0.5);
     for (let i = Math.ceil(PRESS.neck / FINE); i * FINE < solid && i < trail.count; i += 2 * COARSE) room = Math.min(room, Math.hypot(trail.x(i) - px, trail.z(i) - pz));
     return room;
   }
 
   function yieldAt(place: number, byX: number, byZ: number): void {
-    // The rim holds it.
-    if (fromRim(dish, trail.x(place) + byX, trail.z(place) + byZ, held).inside < 0.5) return;
+    // The edge holds it.
+    if (fromEdge(dish, trail.x(place) + byX, trail.z(place) + byZ) < 0.5) return;
     trail.shove(place, Math.round(PRESS.yieldsOver / FINE), PRESS.yieldsMost, byX, byZ);
   }
 
@@ -180,7 +189,6 @@ export function createRules(options: RulesOptions): Rules {
     x += Math.cos(heading) * speed * TICK;
     z += Math.sin(heading) * speed * TICK;
     feelSelf();
-    const rimDeep = 0.5 - fromRim(dish, x, z, rim).inside;
     // Pushed back the harder the deeper: at a flat angle it comes to rest above `deep` and slides on.
     const back = (speed * PRESS.slides) / PRESS.deep;
     let deepest = 0;
@@ -199,7 +207,8 @@ export function createRules(options: RulesOptions): Rules {
       press.z = z - nz * half;
     };
     for (const side of sides) push(side.deep, side.nx, side.nz, "self", side.place);
-    push(rimDeep, rim.nx, rim.nz, "rim", 0);
+    push(0.5 - dish.halfWidth + Math.abs(x), -Math.sign(x), 0, "rim", 0);
+    push(0.5 - dish.halfDepth + Math.abs(z), 0, -Math.sign(z), "rim", 0);
     if (!isSteered && deepest > 0 && deepest < PRESS.deep) follow();
     movedX = (x - beforeX) / TICK;
     movedZ = (z - beforeZ) / TICK;
@@ -279,6 +288,7 @@ export function createRules(options: RulesOptions): Rules {
   function finish(): void {
     const { score, best } = truth, isBest = score > best;
     truth.phase = "over";
+    truth.fruit = null;
     truth.best = Math.max(best, score);
     told.push({ kind: "over", score, isBest, missing: Math.max(0, best - score + 1) });
   }

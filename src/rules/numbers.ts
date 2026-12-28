@@ -1,6 +1,7 @@
 /** Everything that can be tuned about the rules. Widths and seconds. */
 export const NUMBERS = {
-  dish: { long: 24, short: 15, corner: 3 },
+  /** The field has the shape of the screen and this area. Only very long shapes get less. */
+  dish: { area: 380, longest: 30, narrowest: 9 },
   start: { length: 4, speed: 6.5 },
   /** The speed goes towards `top`; after `over` points a bit less than two thirds of the way is done. */
   speed: { top: 8.5, over: 40 },

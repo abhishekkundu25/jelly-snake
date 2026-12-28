@@ -1,7 +1,7 @@
-// People of code at human speed: node tests/players.ts [rounds] [name]
+// People of code at human speed: node tests/players.ts [rounds] [name] [width by height of the screen]
 import type { GameEvent, Rules } from "../src/contract.ts";
 import { createHand, type ToTable } from "../src/hand/index.ts";
-import { clampInto, fromRim } from "../src/rules/dish.ts";
+import { clampInto, fromEdge } from "../src/rules/dish.ts";
 import { createRules, NUMBERS, wrap } from "../src/rules/index.ts";
 import { createRandom } from "../src/rules/random.ts";
 import { measureRoom, type Room } from "../src/rules/room.ts";
@@ -100,7 +100,7 @@ function plan(truth: Rules["truth"], then: Going, late: number, { clear, ahead: 
         break;
       }
       at = goOn(at, choice, speed, 0.1);
-      const beside = fromRim(dish, at.x, at.z).inside;
+      const beside = fromEdge(dish, at.x, at.z);
       if (beside < 0.75) cost += (0.75 - beside) * 25 * (1.3 - (0.9 * ahead) / most);
       const last = 2 * Math.ceil((length - speed * (late + ahead)) * (1 / spacing / 4));
       let near = 9;
@@ -161,8 +161,8 @@ export const LAZY: Record<string, (seed: number) => Aim> = {
 
 export interface Round { readonly seconds: number; readonly score: number; readonly bites: number[]; readonly feast: number; readonly against: string; readonly passed: boolean }
 
-export function play(aim: Aim, seed: number, best = 0): Round {
-  const rules = createRules({ seed, best }), hand = createHand(), bites: number[] = [];
+export function play(aim: Aim, seed: number, aspect = 1.6): Round {
+  const rules = createRules({ seed, aspect }), hand = createHand(), bites: number[] = [];
   let feast = Infinity, against = "nothing", passed = false, time = 0;
   rules.restart(seed, true);
   hand.mouse(0, 0, 0);
@@ -181,12 +181,12 @@ export function play(aim: Aim, seed: number, best = 0): Round {
 export const middle = (values: readonly number[], part = 0.5) => [...values].sort((a, b) => a - b)[Math.floor((values.length - 1) * part)]!;
 
 if (import.meta.main) {
-  const rounds = Number(process.argv[2] ?? 200), only = process.argv[3];
+  const rounds = Number(process.argv[2] ?? 200), only = process.argv[3], aspect = Number(process.argv[4] ?? 1.6);
   const table: Record<string, Record<string, string | number>> = {};
   const people = Object.entries(SKILLS).map(([name, skill]) => [name, (seed: number) => person(skill, seed)] as const);
   for (const [name, make] of [...people, ...Object.entries(LAZY)]) {
     if (only && name !== only) continue;
-    const all = Array.from({ length: rounds }, (_, i) => play(make(i + 1), i + 1)), seconds = all.map((round) => round.seconds);
+    const all = Array.from({ length: rounds }, (_, i) => play(make(i + 1), i + 1, aspect)), seconds = all.map((round) => round.seconds);
     const gaps = all.flatMap(({ bites }) => bites.slice(1).map((at, i) => at - bites[i]!));
     let news = 0;
     for (let i = 0; i + 5 <= rounds; i += 5) if (all.slice(i + 1, i + 5).some((round, j) => round.score > Math.max(...all.slice(i, i + 1 + j).map((r) => r.score)))) news++;

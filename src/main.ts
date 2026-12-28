@@ -28,12 +28,14 @@ const query = new URLSearchParams(location.search);
 /** Rounds that begin with a long snake or a made-up best are only for looking at. */
 const isLook = query.has("length") || query.has("best");
 const canvas = document.getElementById("scene") as HTMLCanvasElement;
-const isUpright = () => innerHeight > innerWidth;
+/** All of the page but the notch and the home bar. */
+const field = document.getElementById("field")!;
 const newSeed = () => (query.has("seed") ? Number(query.get("seed")) : Math.floor(Math.random() * 2 ** 32));
-const newRules = (upright: boolean) => createRules({ seed: newSeed(), upright, best: Math.max(readBest(), Number(query.get("best")) || 0), length: Number(query.get("length")) || undefined });
+const aspectNow = () => field.clientWidth / Math.max(1, field.clientHeight);
+const newRules = () => createRules({ seed: newSeed(), aspect: (aspect = aspectNow()), taken: signs.places(), best: Math.max(readBest(), Number(query.get("best")) || 0), length: Number(query.get("length")) || undefined });
 
-let upright = isUpright(), rules = newRules(upright);
-const hand = createHand(), signs = createSigns(), sound = createSound();
+const hand = createHand(), signs = createSigns(field), sound = createSound();
+let aspect = 0, rules = newRules();
 const body = createBody(), picture = createPicture(canvas);
 const juice = createJuice(COLOURS.map(({ dye: [red, green, blue] }) => [red / 255, green / 255, blue / 255]));
 
@@ -42,8 +44,9 @@ const nothing: readonly GameEvent[] = [];
 const times = { script: new Float32Array(600), count: 0 };
 
 function resize(): void {
-  picture.resize(innerWidth, innerHeight, Math.min(2, devicePixelRatio));
-  if (isUpright() !== upright && rules.truth.phase === "waiting") rules = newRules((upright = isUpright()));
+  const { left, top, width, height } = field.getBoundingClientRect();
+  picture.resize(innerWidth, innerHeight, Math.min(2, devicePixelRatio), { left, top, width, height });
+  if (rules.truth.phase === "waiting" && aspectNow() !== aspect) rules = newRules();
   isFirst = true;
 }
 
@@ -54,7 +57,7 @@ function begin(): boolean {
   if (phase !== "waiting") {
     // A click or a tap is never steering. An arrow is, until the round is over and was to be seen.
     if (ask.kind === "move" || ask.since < bittenAt + PAGE.guard || (ask.kind === "arrow" && phase !== "over")) return false;
-    if (isUpright() !== upright) rules = newRules((upright = isUpright()));
+    if (aspectNow() !== aspect) rules = newRules();
     hand.fresh(ask.since);
   }
   rules.restart(newSeed(), true);
@@ -110,6 +113,7 @@ addEventListener("pointermove", (event) => {
 });
 addEventListener("pointerdown", (event) => {
   comeBack();
+  signs.isTouched(event.pointerType !== "mouse");
   if (!event.isPrimary || signs.button.contains(event.target as Node)) return;
   sound.unlock();
   if (event.pointerType === "mouse") hand.click(event.timeStamp);

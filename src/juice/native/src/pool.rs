@@ -10,7 +10,7 @@ use crate::loose::walls::{Ball, Walls, within};
 use crate::shape::{MOST_VERTICES, Shape};
 use core::ptr::addr_of_mut;
 
-pub const WIDE: usize = 272;
+pub const WIDE: usize = 304;
 pub const CELL: f32 = 0.1;
 const ALL: usize = WIDE * WIDE;
 const TILE: usize = 8;

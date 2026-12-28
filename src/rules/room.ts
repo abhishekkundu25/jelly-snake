@@ -1,10 +1,10 @@
 import type { Dish } from "../contract.ts";
-import { fromRim } from "./dish.ts";
+import { fromEdge } from "./dish.ts";
 
 const CELL = 0.5;
 const STRAIGHT = 5, SLANT = 7;
 
-/** The dish in squares: how far it is from the head to each of them, round the snake. */
+/** The field in squares, about half a width each: how far it is from the head to each of them, round the snake. */
 export interface Room {
   readonly columns: number;
   readonly rows: number;
@@ -21,13 +21,14 @@ export interface Room {
  */
 export function measureRoom(dish: Dish, body: ArrayLike<number>, clear: number, fromX: number, fromZ: number): Room {
   const columns = Math.round((dish.halfWidth * 2) / CELL), rows = Math.round((dish.halfDepth * 2) / CELL);
+  const wide = (dish.halfWidth * 2) / columns, deep = (dish.halfDepth * 2) / rows;
   const far = new Float32Array(columns * rows).fill(Infinity), isTaken = new Uint8Array(columns * rows);
-  const x = (cell: number) => ((cell % columns) + 0.5) * CELL - dish.halfWidth;
-  const z = (cell: number) => (Math.floor(cell / columns) + 0.5) * CELL - dish.halfDepth;
+  const x = (cell: number) => ((cell % columns) + 0.5) * wide - dish.halfWidth;
+  const z = (cell: number) => (Math.floor(cell / columns) + 0.5) * deep - dish.halfDepth;
   const at = (px: number, pz: number) =>
-    Math.min(columns - 1, Math.max(0, Math.floor((px + dish.halfWidth) / CELL))) + columns * Math.min(rows - 1, Math.max(0, Math.floor((pz + dish.halfDepth) / CELL)));
-  for (let cell = 0; cell < isTaken.length; cell++) if (fromRim(dish, x(cell), z(cell)).inside < 0.5) isTaken[cell] = 1;
-  const reach = Math.ceil(clear / CELL);
+    Math.min(columns - 1, Math.max(0, Math.floor((px + dish.halfWidth) / wide))) + columns * Math.min(rows - 1, Math.max(0, Math.floor((pz + dish.halfDepth) / deep)));
+  for (let cell = 0; cell < isTaken.length; cell++) if (fromEdge(dish, x(cell), z(cell)) < 0.5) isTaken[cell] = 1;
+  const reach = Math.ceil(clear / Math.min(wide, deep));
   for (let i = 0; i < body.length; i += 2) {
     const middle = at(body[i]!, body[i + 1]!), column = middle % columns, row = Math.floor(middle / columns);
     for (let r = Math.max(0, row - reach); r <= Math.min(rows - 1, row + reach); r++)
