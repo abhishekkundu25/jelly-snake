@@ -1,7 +1,7 @@
 import type { Mood } from "../../picture/moods";
 import type { Colour } from "../../picture/colours";
 import type { Ink, Stuff } from "../world";
-import { css, even, type Rgb } from "./colour";
+import { css, even, light, type Rgb } from "./colour";
 
 /** What the screen shows of so much light, as in tone.glsl. */
 export function shown(light: Rgb): Rgb {
@@ -53,3 +53,11 @@ const BLIND: readonly (readonly number[])[] = [
   [1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.303900],
 ];
 export const blind = (rgb: Rgb): readonly Rgb[] => BLIND.map((m) => [0, 1, 2].map((k) => Math.max(0, Math.min(1, m[3 * k]! * rgb[0] + m[3 * k + 1]! * rgb[1] + m[3 * k + 2]! * rgb[2]))) as unknown as Rgb);
+
+/** A mood in which the bare ground is shown in just this colour. */
+export function moodOf([L, C, hue]: Rgb, lamp: Rgb, room: Rgb, caught: number): Mood {
+  const wanted = light(L, C, hue).map((v) => Math.max(v, 0.001)) as unknown as Rgb, peak = Math.max(...wanted);
+  // Back through `shown`: what is bright was rolled off.
+  const steep = peak < 0.6 ? peak : 0.6 - 0.4 * Math.log(Math.max(0.02, 1 - (peak - 0.6) / 0.4)), before = (steep + Math.sqrt(steep * steep + 0.12 * steep)) / 2 / peak;
+  return { lamp, room, floor: wanted.map((v, k) => (v * before) / (0.86 * lamp[k]! + 0.4 * room[k]!)) as unknown as Rgb, caught: [caught, caught * 0.98, caught * 1.02] };
+}

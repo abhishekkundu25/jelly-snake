@@ -20,12 +20,16 @@ export type FamilyId = "orchard" | "midnight" | "sweets";
 
 /** Owned by whoever builds the picture. */
 export interface Look {
+  /** What sets this one apart in its family, such as "blue moon", to be shown behind the name of the family. */
+  readonly title: string;
+  /** One in fifty is made in a way of its own. */
+  readonly rare: boolean;
   /** The juices, one for each fruit in the order of `Fruit.colour`, and the head at the end. */
   readonly colours: readonly Colour[];
   /** At the start, and at 25, 50, 75 and 100. */
   readonly moods: readonly Mood[];
   readonly ground: Ground;
-  /** One for each colour that is a fruit. */
+  /** One for each colour that is a fruit, and that of the rainbow at the end. */
   readonly fruits: readonly FruitRecipe[];
   readonly pattern: Pattern;
   readonly jelly: Stuff;

@@ -1,28 +1,67 @@
 import type { Mood } from "../../picture/moods";
-import type { Look } from "../world";
+import type { FruitRecipe, Look, Pattern } from "../world";
 import { juice, type Rgb } from "./colour";
-import { inksOf } from "./seen";
+import { dice, type Dice } from "./dice";
+import { mended, type Tone } from "./mend";
+import { inksOf, moodOf } from "./seen";
 
-export function sweets(_seed: number): Look {
-  const day = (floor: Rgb, room: Rgb = [1.06, 0.98, 0.96], lamp: Rgb = [2.25, 2.05, 1.95], caught: Rgb = [0.46, 0.44, 0.44]): Mood => ({ lamp, room, floor, caught });
-  const moods = [
-    day([0.44, 0.275, 0.300]), day([0.235, 0.410, 0.345]), day([0.300, 0.270, 0.440]),
-    day([0.024, 0.0085, 0.0040], [1.1, 0.9, 0.75], [3.1, 2.6, 2.1], [0.32, 0.29, 0.25]), day([0.030, 0.0030, 0.0140], [1.2, 0.9, 0.95], [3.2, 2.6, 2.2], [0.34, 0.29, 0.28]),
-  ];
-  const cream = juice("vanilla", 0.97, 0.03, 90);
+/** What the counter is covered with, and the light on it. */
+interface Counter { readonly title: string; readonly ground: Rgb; readonly lamp: Rgb; readonly room: Rgb }
+const DAY: Rgb = [2.25, 2.08, 1.95], AIR: Rgb = [1.06, 0.99, 0.97], EVENING: Rgb = [3.1, 2.6, 2.1], WARM: Rgb = [1.1, 0.92, 0.80];
+const counter = (title: string, ground: Rgb, lamp = DAY, room = AIR): Counter => ({ title, ground, lamp, room });
+const PALE: readonly Counter[] = [
+  counter("strawberry milk", [0.855, 0.060, 8]), counter("pistachio cream", [0.895, 0.065, 140]), counter("sugar sky", [0.860, 0.060, 238]), counter("lavender sugar", [0.825, 0.065, 305]),
+  counter("vanilla", [0.930, 0.060, 95]), counter("peach fluff", [0.880, 0.070, 58]), counter("mint milk", [0.900, 0.055, 182]), counter("whipped cream", [0.945, 0.012, 60]),
+];
+const DARK: readonly Counter[] = [
+  counter("chocolate", [0.29, 0.050, 45], EVENING, WARM), counter("blackberry", [0.27, 0.090, 330], EVENING, [1.1, 0.88, 1.0]), counter("blueberry", [0.28, 0.085, 272], [2.8, 2.6, 2.6], [0.95, 0.95, 1.1]), counter("cherry liquor", [0.27, 0.090, 12], EVENING, WARM),
+];
+
+/** Juices that belong together, and the head at the end. */
+const CHORDS: readonly (readonly Tone[])[] = [
+  [["strawberry", 0.63, 0.25, 12], ["tangerine", 0.72, 0.19, 52], ["custard", 0.90, 0.16, 96], ["pistachio", 0.85, 0.17, 145], ["bubblegum", 0.72, 0.14, 235], ["violet", 0.62, 0.22, 305], ["cream", 0.93, 0.06, 350]],
+  [["raspberry", 0.60, 0.25, 0], ["blueberry", 0.52, 0.19, 275], ["rose", 0.78, 0.15, 355], ["cassis", 0.54, 0.22, 325], ["lilac", 0.76, 0.13, 305], ["currant", 0.60, 0.24, 25], ["cream", 0.95, 0.04, 80]],
+  [["grapefruit", 0.70, 0.20, 18], ["orange", 0.76, 0.18, 58], ["lemon", 0.92, 0.17, 102], ["lime", 0.86, 0.21, 128], ["blood orange", 0.62, 0.23, 32], ["lemonade", 0.80, 0.12, 200], ["sherbet", 0.93, 0.08, 95]],
+  [["blue raspberry", 0.68, 0.16, 240], ["spearmint", 0.80, 0.15, 165], ["bubble", 0.78, 0.17, 350], ["grape soda", 0.58, 0.22, 300], ["sea", 0.76, 0.12, 205], ["banana", 0.92, 0.13, 98], ["marshmallow", 0.93, 0.05, 340]],
+  [["mango", 0.82, 0.17, 75], ["kiwi", 0.80, 0.20, 135], ["guava", 0.70, 0.20, 15], ["dragonfruit", 0.62, 0.26, 345], ["passion fruit", 0.60, 0.22, 310], ["papaya", 0.74, 0.18, 45], ["lychee", 0.93, 0.05, 20]],
+  [["cotton candy", 0.80, 0.14, 350], ["baby blue", 0.78, 0.11, 235], ["fondant", 0.88, 0.11, 160], ["parma violet", 0.68, 0.17, 300], ["butter", 0.93, 0.11, 95], ["red heart", 0.62, 0.24, 22], ["icing", 0.94, 0.04, 220]],
+];
+const CREAMS: readonly Tone[] = [["vanilla", 0.97, 0.03, 90], ["coconut", 0.98, 0.01, 90], ["rose cream", 0.92, 0.07, 0], ["lemon cream", 0.96, 0.08, 100]];
+
+type Maker = (chance: Dice, other: FruitRecipe["other"]) => Partial<FruitRecipe>;
+const GREEN: Rgb = [0.10, 0.42, 0.14];
+const KINDS: Readonly<Record<string, Maker>> = {
+  wrapped: (chance, other) => ({ other, milk: 0.15, leaf: chance.pick<Rgb>([[1.15, 1.10, 1.04], [1.15, 0.86, 0.90], [0.86, 1.10, 1.12], [1.18, 1.05, 0.66]]) }),
+  drop: (chance) => ({ sugar: chance.next() < 0.6 ? 0.85 : 0, milk: 0.1 }),
+  lolly: (_, other) => ({ other, milk: 0.35 }),
+  slice: () => ({ sugar: 0.75 }),
+  ring: (_, other) => ({ other, sugar: 0.7 }),
+  doughnut: () => ({ milk: 0.75 }),
+  bean: (_, other) => ({ other, milk: 0.88 }),
+  heart: (chance) => (chance.next() < 0.5 ? { sugar: 0.75, milk: 0.1 } : { milk: 0.3 }),
+  cube: (_, other) => ({ other, sugar: 0.35, milk: 0.85 }),
+  cane: (_, other) => ({ other, milk: 0.3 }),
+  cherry: () => ({ sugar: 0.65, leaf: GREEN }),
+  strawberry: () => ({ sugar: 0.6, leaf: GREEN }),
+  raspberry: () => ({ sugar: 0.6, leaf: GREEN }),
+};
+
+export function sweets(seed: number): Look {
+  const chance = dice(seed + 7), rare = seed !== 0 && chance.next() < 0.02, first = rare ? DARK[0]! : seed === 0 ? PALE[0]! : chance.pick(PALE);
+  const far = (a: Counter, b: Counter): boolean => Math.abs(((a.ground[2] - b.ground[2] + 540) % 360) - 180) > 60;
+  const pale: Counter[] = [], others = chance.mixed(PALE.slice(0, 7)), dark = chance.mixed(DARK.slice(rare ? 1 : 0));
+  for (const next of others) if (pale.length < 2 && next !== first && far(next, pale.at(-1) ?? first)) pale.push(next);
+  const moods: Mood[] = [first, ...pale, dark[0]!, dark[1]!].map(({ ground: [L, C, hue], lamp, room }) => moodOf([L + chance.sway(0.012), C, hue + chance.sway(7)], lamp, room, L > 0.6 ? 0.45 : 0.31));
+  const wanted = (seed === 0 ? CHORDS[0]! : chance.pick(CHORDS)).map(([name, L, C, hue]): Tone => [name, L + chance.sway(0.02), C, hue + chance.sway(8)]);
+  const cream = juice(...chance.pick(seed === 0 ? CREAMS.slice(0, 1) : CREAMS)), kinds = seed === 0 ? ["wrapped", "slice", "drop", "bean", "lolly", "heart", "ring"] : chance.mixed(Object.keys(KINDS)).slice(0, 7);
+  const fruits = kinds.map((kind): FruitRecipe => ({ kind, seed: chance.whole(), ...KINDS[kind]!(chance, cream) })).map((recipe, i) => ({ ...recipe, sugar: (recipe.sugar ?? 0) * (i < 6 && wanted[i]![1] > 0.84 ? 0.35 : 1) }));
+  const stuff = { deep: 1.5, murk: 0.7, cloud: chance.between(0.8, 1.15), glow: 0 }, ink = chance.pick<Rgb>([[1.00, 0.95, 0.88], [1.02, 1.00, 0.97], [1.05, 0.84, 0.88], [1.05, 0.98, 0.76]]);
+  const pattern: Pattern = seed === 0 ? { kind: "bands", size: 0.95, strength: 1, turns: 1, ink: [1, 0.95, 0.88] }
+    : chance.next() < 0.62 ? { kind: "bands", size: chance.between(0.55, 1.5), strength: 1, turns: chance.pick([-2, -1, 0, 1, 1, 2]), ink } : { kind: "pearls", size: chance.between(0.30, 0.55), strength: 1, ink };
   return {
-    colours: [
-      juice("strawberry", 0.63, 0.25, 12), juice("tangerine", 0.72, 0.19, 52), juice("custard", 0.90, 0.15, 96),
-      juice("pistachio", 0.85, 0.17, 145), juice("bubblegum", 0.72, 0.14, 235), juice("violet", 0.62, 0.22, 305), juice("cream", 0.93, 0.06, 350),
-    ],
-    moods, ink: inksOf(moods),
-    ground: { material: "pearl", grain: 0.07, gloss: 0 },
-    jelly: { deep: 1.5, murk: 0.7, cloud: 1.0, glow: 0 },
-    lamp: { from: [-0.62, 0.62, -0.60], window: [18, 17.5, 17.5], wall: [0.18, 0.15, 0.17], round: 0 },
-    pattern: { kind: "bands", size: 0.95, strength: 1, turns: 1, ink: [1, 0.95, 0.90] },
-    fruits: [
-      { kind: "wrapped", seed: 1, other: cream, milk: 0.2 }, { kind: "slice", seed: 2, sugar: 0.8 }, { kind: "drop", seed: 3, sugar: 1 },
-      { kind: "bean", seed: 4, milk: 0.88 }, { kind: "lolly", seed: 5, other: cream }, { kind: "heart", seed: 6, sugar: 0.8 }, { kind: "ring", seed: 7, sugar: 0.7 },
-    ],
+    title: first.title, rare, moods, ink: inksOf(moods), fruits, pattern, jelly: stuff,
+    colours: mended(wanted, { moods, fruits, jelly: stuff }),
+    ground: { material: "pearl", grain: rare ? 0.05 : chance.between(0.05, 0.12), gloss: 0 },
+    lamp: { from: [(chance.next() < 0.3 && seed !== 0 ? 1 : -1) * 0.62, 0.62, -0.60], window: [18, 17.5, 17.5], wall: [0.18, 0.15, 0.17], round: 0 },
   };
 }
