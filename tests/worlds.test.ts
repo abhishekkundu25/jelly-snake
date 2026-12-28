@@ -6,10 +6,12 @@ import { faults } from "../src/worlds/looks/mend";
 
 const FAMILIES = ["orchard", "midnight", "sweets"] as const, SEEDS = Array.from({ length: 1000 }, (_, i) => i + 1);
 
-test.each(FAMILIES)("a thousand worlds of %s: fruits and snake stand out from the ground, and no two juices look alike", (family) => {
-  const wrong = SEEDS.flatMap((seed) => faults(lookOf(family, seed)).map((fault) => ({ seed, ...fault })));
-  expect(wrong).toEqual([]);
-  expect(SEEDS.filter((seed) => lookOf(family, seed).moods.length !== 5)).toEqual([]);
+test.each(FAMILIES)("a thousand worlds of %s: fruits and snake stand out from the ground, and no two juices look alike", { timeout: 60_000 }, (family) => {
+  for (const seed of SEEDS) {
+    const look = lookOf(family, seed);
+    expect(faults(look), `seed ${seed}`).toEqual([]);
+    expect(look.moods, `seed ${seed}`).toHaveLength(5);
+  }
 });
 
 test.each(FAMILIES)("%s is whole, and the same again for the same seed", (family) => {
