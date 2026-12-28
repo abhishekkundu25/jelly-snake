@@ -21,9 +21,9 @@ Milliseconds of script a picture on this Mac, everything of the juice together (
 | | Middle | 95% | Worst |
 |---|---|---|---|
 | Length 80, nothing outside | 0.4 | 0.5 | 0.6 |
-| Big fruit | 0.4 | 2.7 | 3.5 |
-| End at length 30 | 1.2 | 3.2 | 3.5 |
-| End at length 80, when the solver of the body has little left to do | 2.3 | 5.8 | 6.3 |
+| Big fruit | 0.3 | 2.6 | 3.5 |
+| End at length 30 | 1.3 | 3.1 | 3.4 |
+| End at length 80, when the solver of the body has little left to do | 2.1 | 5.8 | 7.3 |
 
 ## Look at it
 `node src/juice/look/film.mjs <name> --length 30 --from 119 --frames 300 --do "119:fall"` plays body, juice and picture headless on port 5214 and writes a film and a sheet to `.builds/juice`. `--do` takes a frame and what happens then: a number serves a fruit of that colour, `big1`, `rare`, `best`, `heat0.5`, `fall`.
