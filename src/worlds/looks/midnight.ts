@@ -59,8 +59,7 @@ export function midnight(seed: number): Look {
   const wanted = (seed === 0 ? CHORDS[0]! : chance.pick(CHORDS)).map(([name, L, C, hue]): Tone => [name, L + chance.sway(0.02), C, hue + chance.sway(9)]);
   const fruits = fruitsOf(chance, wanted, start.leaf), stuff = { deep: 2.0, murk: 0.5, cloud: 0.28, glow: chance.between(0.14, 0.20) };
   const pattern: Pattern = rare ? { kind: "stars", size: 0.17, strength: 2.4, ink: [1.3, 1.05, 0.6] }
-    : chance.next() < 0.88 || seed === 0 ? { kind: "stars", size: chance.between(0.19, 0.34), strength: chance.between(1.2, 1.9), ink: chance.pick<Rgb>([[0.85, 0.95, 1.10], [1.15, 1.00, 0.70], [1.10, 0.85, 1.05]]) }
-      : { kind: "pearls", size: chance.between(0.38, 0.56), strength: 0.9, ink: chance.pick<Rgb>([[0.80, 0.84, 0.95], [0.95, 0.82, 0.60]]) };
+    : { kind: "stars", ...chance.pick([{ size: 0.15, strength: 1.3 }, { size: 0.22, strength: 1.5 }, { size: 0.24, strength: 1.6 }, { size: 0.36, strength: 2.2 }]), ink: chance.pick<Rgb>([[0.85, 0.95, 1.10], [1.15, 1.00, 0.70], [1.10, 0.85, 1.05]]) };
   return {
     title: start.title, rare, moods, ink: inksOf(moods), fruits, pattern, jelly: stuff,
     colours: mended(wanted, { moods, fruits, jelly: stuff }),

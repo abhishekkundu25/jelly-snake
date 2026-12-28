@@ -30,7 +30,7 @@ const TONES: readonly Tone[] = [["cherry", 0.63, 0.25, 20], ["orange", 0.74, 0.1
 const flesh = (chance: Dice, L: number, C: number, hue: number): Partial<FruitRecipe> => ({ other: juice("", L, C, hue + chance.sway(8)) });
 /** A cut fruit is firmer than its juice, or a pale one would be lost on pale ground. */
 const cut = (chance: Dice, L: number, C: number, hue: number): Partial<FruitRecipe> => ({ ...flesh(chance, L, C, hue), milk: 0.6 });
-const LIME: readonly (readonly [string, ((chance: Dice) => Partial<FruitRecipe>)?])[] = [["half"], ["half", (chance) => cut(chance, 0.84, 0.20, 128)], ["apple"], ["pear"], ["grape"]];
+const LIME: readonly (readonly [string, ((chance: Dice) => Partial<FruitRecipe>)?])[] = [["half", (chance) => cut(chance, 0.84, 0.20, 128)], ["half", (chance) => cut(chance, 0.84, 0.20, 128)], ["apple"], ["pear"], ["grape"]];
 /** What a juice may have been squeezed from. */
 const SLOTS: readonly typeof LIME[] = [
   [["cherry"], ["cherry"], ["strawberry"], ["apple"], ["raspberry"]],

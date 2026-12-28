@@ -52,5 +52,5 @@ test("every fruit is a closed skin of about its size", () => {
       expect([...edges.values()].filter(Boolean), recipe.kind).toEqual([]);
     });
   }
-  expect(seen.size).toBeGreaterThan(28);
+  expect(seen.size).toBeGreaterThan(25);
 });
