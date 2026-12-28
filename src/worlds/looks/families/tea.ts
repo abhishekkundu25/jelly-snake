@@ -13,12 +13,12 @@ interface Room { readonly title: string; readonly of: number; readonly before: n
 const room = (title: string, of: number, before: number, ground: Rgb, second: Rgb, shade: Rgb = [0.80, 0.78, 0.80], lamp: Rgb = [2.35, 2.05, 1.65], air: Rgb = [1.08, 0.98, 0.88]): Room => ({ title, of, before, ground, lamp, room: air, second, shade });
 const EVENING: Rgb = [3.2, 2.6, 1.9], WARM: Rgb = [1.15, 0.94, 0.76];
 const ROOMS: readonly Room[] = [
-  room("morning light", MAT, LATTICE, [0.915, 0.038, 90], [0.20, 0.33, 0.27], [0.84, 0.77, 0.72]),
+  room("morning light", MAT, LATTICE, [0.915, 0.038, 90], [0.46, 0.57, 0.48], [0.84, 0.77, 0.72]),
   room("cherry blossom", WOOD, BRANCH, [0.900, 0.036, 55], [0.86, 0.72, 0.60], [0.82, 0.72, 0.74], [2.35, 2.0, 1.75], [1.08, 0.96, 0.94]),
   room("bamboo grove", BAMBOO, STEMS, [0.915, 0.042, 112], [0.86, 0.86, 0.62], [0.74, 0.84, 0.72], [2.25, 2.12, 1.6], [0.98, 1.04, 0.86]),
   room("by lantern", WOOD, LATTICE, [0.330, 0.050, 42], [0.62, 0.50, 0.42], [0.66, 0.60, 0.60], EVENING, WARM),
-  room("autumn sun", MAT, BRANCH, [0.900, 0.045, 65], [0.42, 0.12, 0.10], [0.84, 0.72, 0.62], [2.5, 2.0, 1.45], [1.12, 0.96, 0.78]),
-  room("new straw", MAT, STEMS, [0.920, 0.038, 122], [0.14, 0.20, 0.36], [0.76, 0.86, 0.74], [2.2, 2.1, 1.7], [0.98, 1.04, 0.88]),
+  room("autumn sun", MAT, BRANCH, [0.900, 0.045, 65], [0.66, 0.36, 0.30], [0.84, 0.72, 0.62], [2.5, 2.0, 1.45], [1.12, 0.96, 0.78]),
+  room("new straw", MAT, STEMS, [0.920, 0.038, 122], [0.42, 0.50, 0.64], [0.76, 0.86, 0.74], [2.2, 2.1, 1.7], [0.98, 1.04, 0.88]),
   room("after the rain", WOOD, STEMS, [0.900, 0.016, 200], [0.80, 0.78, 0.76], [0.78, 0.84, 0.86], [2.05, 2.08, 2.05], [0.92, 1.02, 1.08]),
 ];
 /** What one finds later: the light goes on through the day, and into a night with lanterns. Only the light changes, the room stays. */
@@ -34,10 +34,10 @@ const LIGHTS = 0.45;
 /** Juices that belong together, each with what it may have come from, the likeliest first. The head is at the end. */
 type Tray = readonly (readonly [Tone, ...string[]])[];
 const TRAYS: readonly Tray[] = [
-  [[["peach", 0.803, 0.154, -6], "peach"], [["persimmon", 0.640, 0.223, 35], "persimmon"], [["muscat", 0.830, 0.200, 140], "muscat"], [["cherry", 0.535, 0.217, 0], "cherry", "lychee"], [["wisteria", 0.646, 0.182, 307], "dango", "plumhalf"], [["bellflower", 0.566, 0.165, 270], "blossom"], [["honey", 0.810, 0.174, 78]]],
-  [[["lychee", 0.607, 0.230, 7], "lychee", "daifuku"], [["mikan", 0.783, 0.171, 58], "mikan", "peach"], [["honey", 0.840, 0.178, 96], "honey", "yuzu"], [["matcha", 0.804, 0.181, 147], "blossom", "muscat"], [["iris", 0.540, 0.190, 295], "plumhalf", "dango"], [["sakura", 0.809, 0.142, 348], "dango", "peach"], [["morning", 0.740, 0.120, 232]]],
-  [[["strawberry", 0.603, 0.242, 25], "daifuku", "strawberry"], [["apricot", 0.787, 0.164, 65], "plumhalf", "mikan"], [["muscat", 0.834, 0.220, 132], "muscat", "yuzu"], [["wisteria", 0.660, 0.170, 305], "blossom", "dango"], [["cherry", 0.551, 0.187, 2], "cherry", "lychee"], [["peach blossom", 0.748, 0.178, 345], "peach", "lychee"], [["brook", 0.760, 0.120, 205]]],
-  [[["yuzu", 0.838, 0.188, 95], "yuzu", "honey"], [["wild plum", 0.540, 0.225, 352], "plumhalf", "lychee"], [["persimmon", 0.690, 0.195, 45], "mikan", "persimmon"], [["rose", 0.829, 0.145, -5], "peach", "dango"], [["bellflower", 0.560, 0.190, 280], "blossom"], [["melon", 0.849, 0.190, 147], "muscat", "dango"], [["heather", 0.690, 0.180, 322]]],
+  [[["peach", 0.849, 0.129, 20], "peach"], [["amber", 0.687, 0.166, 48], "persimmon", "mikan"], [["matcha", 0.768, 0.114, 134], "muscat"], [["cherry", 0.549, 0.201, 2], "cherry", "lychee"], [["plum", 0.544, 0.177, 329], "plumhalf"], [["sakura", 0.723, 0.152, 337], "blossom", "dango"], [["honey", 0.754, 0.155, 95]]],
+  [[["lychee", 0.561, 0.172, -4], "lychee", "cherry"], [["mikan", 0.839, 0.195, 58], "mikan", "peach"], [["yuzu", 0.802, 0.172, 103], "yuzu", "honey"], [["matcha", 0.749, 0.125, 132], "blossom", "muscat"], [["iris", 0.560, 0.160, 298], "plumhalf", "dango"], [["peach", 0.837, 0.125, -8], "peach", "dango"], [["amber", 0.640, 0.185, 42]]],
+  [[["strawberry", 0.591, 0.221, 25], "daifuku", "strawberry"], [["apricot", 0.830, 0.145, 68], "honey", "mikan"], [["muscat", 0.829, 0.188, 141], "muscat", "blossom"], [["wisteria", 0.680, 0.120, 305], "blossom", "dango"], [["cherry", 0.553, 0.195, -12], "cherry", "plumhalf"], [["peach blossom", 0.800, 0.135, 351], "peach", "lychee"], [["honey", 0.715, 0.156, 101]]],
+  [[["yuzu", 0.805, 0.203, 110], "yuzu"], [["wild plum", 0.560, 0.190, 345], "plumhalf", "lychee"], [["persimmon", 0.670, 0.190, 44], "mikan", "persimmon"], [["rose", 0.799, 0.145, -5], "peach", "dango"], [["melon", 0.749, 0.120, 140], "muscat", "blossom"], [["heather", 0.670, 0.135, 315], "blossom", "dango"], [["honey", 0.759, 0.123, 79]]],
 ];
 /** Which hues they can have (OKLCH, in degrees, below 0 for what lies before red), and how light they are at least. */
 const RIPE: Readonly<Record<string, readonly [from: number, to: number, least?: number]>> = { peach: [-25, 75, 0.66], persimmon: [22, 78], lychee: [-25, 32], yuzu: [55, 135, 0.74], mikan: [28, 80], daifuku: [0, 36, 0.56], honey: [48, 104, 0.70], muscat: [100, 152], plumhalf: [-75, 60], cherry: [-30, 36], strawberry: [0, 36, 0.58] };
@@ -77,10 +77,10 @@ export function tea(seed: number): Look {
   const [L, C, hue] = start.ground, later = HOURS.map((hours) => (seed === 0 ? hours[0]! : chance.pick(hours)));
   const moods: Mood[] = [moodOf([L + chance.sway(0.01), C, hue + chance.sway(6)], start.lamp, start.room, 0.45), ...later.map(([ground, lamp, air, caught, below]) => ({ ...moodOf([ground[0], ground[1], ground[2] + chance.sway(8)], lamp, air, caught), below }))];
   const tray = seed === 0 ? TRAYS[0]! : chance.pick(TRAYS), wanted = tray.map(([[name, L, C, hue]]): Tone => [name, L + chance.sway(0.02), C, hue + chance.sway(7)]);
-  const fruits = fruitsOf(chance, tray, wanted, seed === 0), stuff = { deep: 1.7, murk: 0.6, cloud: chance.between(0.5, 0.7), glow: 0 };
-  const milk: Mark = { kind: "clouds", size: chance.between(0.45, 0.8), strength: 1.5, form: 1, speed: 1.2, ink: [1.5, 1.4, 1.25] }, petals: Mark = { kind: "flakes", size: seed === 0 ? 1.25 : chance.between(1.0, 1.5), strength: 0.95, form: 0.35, shine: 0, speed: 0.7, ink: rare ? [1.65, 1.65, 1.70] : seed === 0 ? [1.60, 1.08, 1.16] : chance.pick<Rgb>([[1.60, 1.08, 1.16], [1.62, 1.50, 1.44], [1.65, 1.35, 0.85], [1.55, 0.88, 0.98]]) };
+  const fruits = fruitsOf(chance, tray, wanted, seed === 0), stuff = { deep: 1.5, murk: 0.6, cloud: chance.between(0.6, 0.8), glow: 0 };
+  const milk: Mark = { kind: "clouds", size: chance.between(0.45, 0.8), strength: 1.5, form: 1, speed: 1.2, ink: [1.5, 1.4, 1.25] }, petals: Mark = { kind: "flakes", size: seed === 0 ? 1.0 : chance.between(0.85, 1.2), strength: 0.95, form: 0.5, shine: 0, speed: 0.9, ink: rare ? [1.65, 1.65, 1.70] : seed === 0 ? [1.60, 1.08, 1.16] : chance.pick<Rgb>([[1.60, 1.08, 1.16], [1.62, 1.50, 1.44], [1.65, 1.35, 0.85], [1.55, 0.88, 0.98]]) };
   return {
-    title: start.title, rare, moods, ink: inksOf(moods, LIGHTS), fruits, kinds: FRUITS, marks: [seed !== 0 && !rare && chance.next() < 0.25 ? milk : petals], jelly: stuff,
+    title: start.title, rare, moods, ink: inksOf(moods, LIGHTS), fruits, kinds: FRUITS, dew: 0.45, marks: [seed !== 0 && !rare && chance.next() < 0.25 ? milk : petals], jelly: stuff,
     colours: mended(wanted, { moods, fruits, jelly: stuff, ground: { lights: LIGHTS } }),
     ground: { material: tea_, grain: 1, gloss: 0, lights: LIGHTS, at: [chance.between(0, 30), seed === 0 ? 2.2 : chance.between(0, 30)], more: [start.of, start.before], inks: [start.second, start.shade] },
     lamp: { from: [(seed !== 0 && chance.next() < 0.35 ? 0.62 : -0.62) + chance.sway(0.08), 0.62, -0.60 + chance.sway(0.06)], window: [18, 17, 15.5], wall: [0.18, 0.155, 0.13], round: 0 },

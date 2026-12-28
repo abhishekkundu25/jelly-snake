@@ -144,6 +144,21 @@ export const FRUITS: Kinds = {
       plant: new Shape(),
     };
   },
+  /** Its point is towards the eye. Each seed lies in a small hollow of its own. */
+  strawberry: ({ own, leaf = LEAF, stalk = STALK }) => {
+    const seeds = Array.from({ length: 44 }, (_, i): Point => {
+      const z = -0.66 + (1.50 * (i + 0.5)) / 44, out = Math.sqrt(1 - z * z), turn = i * 2.39996;
+      return [out * Math.cos(turn), out * Math.sin(turn), z];
+    }).filter(([, y]) => y > -0.35);
+    const at = (x: number, y: number, z: number): Point => {
+      const down = 0.5 + 0.5 * z, slim = 1.04 - 0.50 * smooth(0.35, 1.05, down) - 0.16 * (1 - down) ** 3, near = Math.min(...seeds.map(([a, b, c]) => Math.hypot(x - a, y - b, z - c))), out = 1 - 0.045 * hill(near, 0.085);
+      return [0.98 * x * slim * out, 0.82 * y * slim * out - 0.18, 1.12 * z * out - 0.02];
+    };
+    const jelly = new Shape().ball([0, 0, 0], at, { rows: 64, round: 84, paint: (x, _y, z) => ({ dye: mixed(own, [255, 226, 200], 0.55 * smooth(-0.62, -0.98, z) + 0.10 * smooth(0.2, 0.9, x)) }) }), plant = new Shape();
+    for (const [x, y, z] of seeds) jelly.ball(at(x, y, z), (a, b, c) => [0.026 * a * (1 - 0.4 * c), 0.018 * b, 0.044 * c], { rows: 7, round: 8, paint: () => ({ dye: [252, 214, 118], milk: 0.75 }) });
+    for (let i = 0; i < 7; i++) plant.leaf([0, 0.10, -0.86], (TURN * (i + 0.3)) / 7, i % 2 ? 0.70 : 0.58, leaf, 0.30, { rise: 0.35, bend: 0.75 });
+    return { jelly, plant: plant.stalk([[0, 0.10, -0.86], [0.03, 0.30, -1.05], [0.14, 0.42, -1.25]], stalk, 0.06) };
+  },
   /** A heavy drop of honey, with a little air in it. */
   honey: ({ own, other }) => {
     const turn = -0.75, cx = Math.cos(turn), cz = Math.sin(turn), at = (a: number, along: number, b: number): Point => {
