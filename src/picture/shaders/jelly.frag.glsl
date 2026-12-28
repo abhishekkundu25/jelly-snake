@@ -304,6 +304,8 @@ uniform vec3 uPalette[PALETTE];
 // over 4 x 4 of them, which gives a line without steps between two juices, and only then the larger share wins.
 vec3 stainAt(vec2 xz, float pixel, vec3 usual) {
   vec2 at = xz / uCell + 0.5 * vec2(textureSize(uStain, 0)) - 0.5, f = fract(at), g = 1.0 - f;
+  vec4 here = texelFetch(uStain, ivec2(floor(at + 0.5)), 0);
+  if (here.b > 0.5 && here.a > 0.0) return uPalette[int(here.r * 255.0 + 0.5) & 7];
   ivec2 from = ivec2(floor(at)) - 1;
   vec4 wx = vec4(g.x * g.x * g.x, 4.0 + 3.0 * f.x * f.x * (f.x - 2.0), 4.0 + 3.0 * g.x * g.x * (g.x - 2.0), f.x * f.x * f.x) / 6.0;
   vec4 wz = vec4(g.y * g.y * g.y, 4.0 + 3.0 * f.y * f.y * (f.y - 2.0), 4.0 + 3.0 * g.y * g.y * (g.y - 2.0), f.y * f.y * f.y) / 6.0;

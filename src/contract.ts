@@ -147,7 +147,7 @@ export interface Juice {
   /**
    * The colours of what lies on the ground, in square cells around the middle of the field, `wide` in a row along x, row by row
    * along z. Four bytes each: which two colours there are most of (the second times 16), how much of both is the first,
-   * nothing, and how much juice there is, 0 for none. They change together with `skin.version`.
+   * 255 where there is only that one far and wide, and how much juice there is, 0 for none. They change together with `skin.version`.
    */
   readonly stain: { readonly cells: Uint8Array; readonly wide: number; readonly cell: number };
   step(dt: number, truth: Truth, lumps: readonly Lump[], body: SnakeBody, events: readonly GameEvent[]): void;

@@ -65,8 +65,11 @@ pub struct Pool {
     high: [f32; ALL],
     vertex: [[u32; 3]; ALL],
     /// For the picture: the two colours of which there is most in a cell, the second in the upper four bits, how much of both
-    /// is the first, and how much juice there is.
+    /// is the first, whether all around is only that one, and how much juice there is.
     pub stain: [[u8; 4]; ALL],
+    /// Which juices are in a cell, one bit for each, and in the five in a row around it.
+    kinds: [u8; ALL],
+    row: [u8; ALL],
     seed: u32,
     /// Seconds until it has come to rest.
     pub moves: f32,
@@ -245,6 +248,7 @@ impl Pool {
     fn forget(&mut self, t: usize) {
         for c in (0..TILE).flat_map(|j| (0..TILE).map(move |i| corner(t) + i + WIDE * j)) {
             (self.flux[c], self.soft[c], self.seen[c], self.high[c], self.vertex[c], self.stain[c]) = ([0.0; 2], 0.0, -EDGE, 0.0, [NOBODY; 3], [0; 4]);
+            (self.kinds[c], self.row[c]) = (0, 0);
         }
     }
 
@@ -513,7 +517,22 @@ impl Pool {
             };
             (*me).cells(|c| {
                 (*me).soft[c] = smooth(&(*me).depth, c);
-                (*me).stain[c] = stain((*me).depth[c], (*me).share[c]);
+                let [who, part, _, much] = stain((*me).depth[c], (*me).share[c]);
+                (*me).stain[c] = [who, part, 0, much];
+                // One that hardly has any of a second counts as one.
+                (*me).kinds[c] = if much == 0 { 0 } else if part > 205 { 1 << (who & 7) } else { 255 };
+            });
+            // Where the picture would only find one juice it need not look for others.
+            (*me).cells(|c| {
+                if c > 2 && c < ALL - 2 {
+                    (*me).row[c] = (c - 2..=c + 2).fold(0, |all, n| all | (*me).kinds[n]);
+                }
+            });
+            (*me).cells(|c| {
+                if c > 2 * WIDE && c < ALL - 2 * WIDE {
+                    let all = [c - 2 * WIDE, c - WIDE, c, c + WIDE, c + 2 * WIDE].into_iter().fold(0, |all, n| all | (*me).row[n]);
+                    (*me).stain[c][2] = if all == 1 << ((*me).stain[c][0] & 7) { 255 } else { 0 };
+                }
             });
             (*me).cells(|c| {
                 (*me).vertex[c] = [NOBODY; 3];
