@@ -42,7 +42,7 @@ export interface Look {
 export interface Ink { readonly letters: string; readonly halo: string; readonly bar: string }
 
 /** What it lies on. Quiet: one material, seen at a glance, never in the way of snake and fruit. */
-export interface Ground { readonly material: "porcelain" | "slate" | "pearl"; /** 0 to 1: how much of its grain one sees. */ readonly grain: number; /** 0 = matt, 1 = a mirror. */ readonly gloss: number }
+export interface Ground { readonly material: "porcelain" | "slate" | "pearl"; /** 0 to 1: how much of its grain one sees. */ readonly grain: number; /** 0 = matt, 1 = a mirror. */ readonly gloss: number; /** Which piece of it lies there. */ readonly at: readonly [number, number] }
 
 type Rgb = readonly [number, number, number];
 

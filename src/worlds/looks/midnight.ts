@@ -16,7 +16,7 @@ const NIGHTS: readonly Night[] = [
   night("black water", [0.17, 0.012, 260], [3.2, 3.1, 3.0], [0.70, 0.74, 0.80], [0.16, 0.19, 0.20]),
   night("silver frost", [0.38, 0.030, 245], [2.9, 3.0, 3.2], [0.75, 0.85, 1.00], [0.26, 0.32, 0.34]),
   night("deep wood", [0.24, 0.050, 150], [3.0, 3.0, 2.4], [0.65, 0.85, 0.60], [0.08, 0.22, 0.08]),
-  night("harvest moon", [0.25, 0.045, 55], [3.5, 2.8, 1.9], [1.00, 0.80, 0.55], [0.26, 0.20, 0.08]),
+  night("harvest moon", [0.21, 0.024, 62], [3.7, 2.9, 1.7], [1.00, 0.80, 0.55], [0.26, 0.20, 0.08]),
   night("deep sea", [0.29, 0.065, 222], [2.6, 2.9, 3.1], [0.45, 0.80, 1.00], [0.08, 0.24, 0.26]),
 ];
 /** Where it all ends, at 100. */
@@ -59,12 +59,12 @@ export function midnight(seed: number): Look {
   const wanted = (seed === 0 ? CHORDS[0]! : chance.pick(CHORDS)).map(([name, L, C, hue]): Tone => [name, L + chance.sway(0.02), C, hue + chance.sway(9)]);
   const fruits = fruitsOf(chance, wanted, start.leaf), stuff = { deep: 2.0, murk: 0.5, cloud: 0.28, glow: chance.between(0.14, 0.20) };
   const pattern: Pattern = rare ? { kind: "stars", size: 0.17, strength: 2.4, ink: [1.3, 1.05, 0.6] }
-    : chance.next() < 0.78 || seed === 0 ? { kind: "stars", size: chance.between(0.19, 0.34), strength: chance.between(1.2, 1.9), ink: chance.pick<Rgb>([[0.85, 0.95, 1.10], [1.15, 1.00, 0.70], [1.10, 0.85, 1.05]]) }
-      : { kind: "pearls", size: chance.between(0.30, 0.46), strength: 0.92, ink: chance.pick<Rgb>([[0.95, 0.97, 1.05], [1.05, 0.95, 0.78]]) };
+    : chance.next() < 0.88 || seed === 0 ? { kind: "stars", size: chance.between(0.19, 0.34), strength: chance.between(1.2, 1.9), ink: chance.pick<Rgb>([[0.85, 0.95, 1.10], [1.15, 1.00, 0.70], [1.10, 0.85, 1.05]]) }
+      : { kind: "pearls", size: chance.between(0.38, 0.56), strength: 0.9, ink: chance.pick<Rgb>([[0.80, 0.84, 0.95], [0.95, 0.82, 0.60]]) };
   return {
     title: start.title, rare, moods, ink: inksOf(moods), fruits, pattern, jelly: stuff,
     colours: mended(wanted, { moods, fruits, jelly: stuff }),
-    ground: { material: "slate", grain: chance.between(0.5, 1), gloss: chance.between(0.10, 0.18) },
+    ground: { material: "slate", grain: chance.between(0.5, 1), gloss: chance.between(0.10, 0.18), at: [chance.between(0, 30), chance.between(0, 30)] },
     lamp: { from: [side * (0.62 + slant), 0.62, -0.60 + slant], window: start.lamp.map((v) => 7.6 * v) as unknown as Rgb, wall: start.room.map((v) => 0.06 * v) as unknown as Rgb, round: 1 },
   };
 }

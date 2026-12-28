@@ -28,15 +28,15 @@ const PLACES: readonly (readonly Mood[])[] = [
 
 const TONES: readonly Tone[] = [["cherry", 0.63, 0.25, 20], ["orange", 0.74, 0.185, 58], ["lemon", 0.89, 0.18, 96], ["lime", 0.82, 0.23, 135], ["blueberry", 0.52, 0.22, 268], ["grape", 0.60, 0.26, 306], ["mint", 0.83, 0.15, 178]];
 const flesh = (chance: Dice, L: number, C: number, hue: number): Partial<FruitRecipe> => ({ other: juice("", L, C, hue + chance.sway(8)) });
-const LIME: readonly (readonly [string, ((chance: Dice) => Partial<FruitRecipe>)?])[] = [["half"], ["half", (chance) => flesh(chance, 0.90, 0.14, 125)], ["apple"], ["pear"], ["grape"]];
+const LIME: readonly (readonly [string, ((chance: Dice) => Partial<FruitRecipe>)?])[] = [["half"], ["half", (chance) => flesh(chance, 0.84, 0.20, 128)], ["apple"], ["pear"], ["grape"]];
 /** What a juice may have been squeezed from. */
 const SLOTS: readonly typeof LIME[] = [
   [["cherry"], ["cherry"], ["strawberry"], ["apple"], ["raspberry"]],
-  [["orange"], ["orange"], ["plum", (chance) => flesh(chance, 0.66, 0.22, 28)], ["half", (chance) => flesh(chance, 0.84, 0.15, 65)]],
-  [["lemon"], ["lemon"], ["pear"], ["half", (chance) => flesh(chance, 0.95, 0.12, 102)], ["apple"]],
+  [["orange"], ["orange"], ["plum", (chance) => flesh(chance, 0.66, 0.22, 28)], ["half", (chance) => flesh(chance, 0.76, 0.18, 60)]],
+  [["lemon"], ["lemon"], ["pear"], ["half", (chance) => flesh(chance, 0.91, 0.17, 100)], ["apple"]],
   LIME,
   [["blueberry"], ["blueberry"], ["plum", (chance) => flesh(chance, 0.55, 0.22, 310)]],
-  [["grape"], ["grape"], ["raspberry"], ["plum", (chance) => flesh(chance, 0.62, 0.22, 0)], ["half", (chance) => flesh(chance, 0.78, 0.18, 0)]],
+  [["grape"], ["grape"], ["raspberry"], ["plum", (chance) => flesh(chance, 0.62, 0.22, 0)], ["half", (chance) => flesh(chance, 0.70, 0.22, 2)]],
   [["apple"], ["pear"], ["strawberry"], ["grape"], ["cherry"]],
 ];
 
@@ -54,7 +54,7 @@ export function orchard(seed: number): Look {
   // As it was before there were worlds.
   if (seed === 0) return {
     title: "", rare: false, colours: COLOURS, moods: MOODS, ink: inksOf(MOODS), jelly, pattern: clear,
-    ground: { material: "porcelain", grain: 0, gloss: 0 }, lamp: { from: TO_LAMP, window: WINDOW, wall: WALL, round: 0 },
+    ground: { material: "porcelain", grain: 0, gloss: 0, at: [0, 0] }, lamp: { from: TO_LAMP, window: WINDOW, wall: WALL, round: 0 },
     fruits: ["cherry", "orange", "lemon", "half", "blueberry", "grape", "apple"].map((kind) => ({ kind, seed: 1 })),
   };
   const chance = dice(seed + 3), rare = chance.next() < 0.02, first = chance.pick(HOURS), [L, C, hue] = first.ground;
@@ -64,7 +64,7 @@ export function orchard(seed: number): Look {
   return {
     title: rare ? "golden hour" : first.title, rare, moods, ink: inksOf(moods), fruits, jelly: stuff,
     colours: mended(wanted, { moods, fruits, jelly: stuff }),
-    ground: { material: "porcelain", grain: 0, gloss: 0 },
+    ground: { material: "porcelain", grain: 0, gloss: 0, at: [0, 0] },
     pattern: rare ? { kind: "pearls", size: 0.40, strength: 1, ink: [1.25, 0.95, 0.42] } : clear,
     lamp: { from: [TO_LAMP[0] + chance.sway(0.08), first.high, TO_LAMP[2] + chance.sway(0.08)], window: WINDOW, wall: WALL, round: 0 },
   };

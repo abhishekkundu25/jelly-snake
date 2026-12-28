@@ -61,7 +61,7 @@ export function sweets(seed: number): Look {
   return {
     title: first.title, rare, moods, ink: inksOf(moods), fruits, pattern, jelly: stuff,
     colours: mended(wanted, { moods, fruits, jelly: stuff }),
-    ground: { material: "pearl", grain: rare ? 0.05 : chance.between(0.05, 0.12), gloss: 0 },
+    ground: { material: "pearl", grain: rare ? 0.05 : chance.between(0.05, 0.10), gloss: 0, at: [chance.between(0, 30), chance.between(0, 30)] },
     lamp: { from: [(chance.next() < 0.3 && seed !== 0 ? 1 : -1) * 0.62, 0.62, -0.60], window: [18, 17.5, 17.5], wall: [0.18, 0.15, 0.17], round: 0 },
   };
 }

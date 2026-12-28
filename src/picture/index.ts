@@ -116,7 +116,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   const mapHalf = [1, 1], field = [1, 1], screen = [1, 1], flood: Triple = [0, 0, 0], gush = [-9, 0], lumpAt: number[] = Array(4 * LUMPS).fill(0), lumpDye: number[] = Array(3 * LUMPS).fill(0);
   const shared = {
     uEye: { value: eye.place }, uViewProjection: { value: eye.viewProjection }, uClock: { value: 0 }, uHeat: { value: 0 }, uFine: { value: true as boolean },
-    uRoom: { value: room.texture }, uToLamp: { value: [0, 1, 0] as Triple }, uSpill: { value: 0 }, uGround: { value: [0, 0, 0, 0] }, uStuff: { value: [0, 0, 0, 0] }, uPattern: { value: [0, 1, 0, 0] }, uPatternInk: { value: [1, 1, 1] as Readonly<Triple> }, uLampColor: { value: light.now.lamp }, uRoomColor: { value: light.now.room }, uFloor: { value: light.now.floor }, uCaught: { value: light.now.caught },
+    uRoom: { value: room.texture }, uToLamp: { value: [0, 1, 0] as Triple }, uSpill: { value: 0 }, uGround: { value: [0, 0, 0] }, uGroundAt: { value: [0, 0] as readonly number[] }, uStuff: { value: [0, 0, 0, 0] }, uPattern: { value: [0, 1, 0, 0] }, uPatternInk: { value: [1, 1, 1] as Readonly<Triple> }, uLampColor: { value: light.now.lamp }, uRoomColor: { value: light.now.room }, uFloor: { value: light.now.floor }, uCaught: { value: light.now.caught },
     uKeyMap: { value: key.texture }, uGlowMap: { value: glow[1]!.texture }, uMapHalf: { value: mapHalf }, uMapMiddle: { value: eye.middle }, uField: { value: field }, uMapSize: { value: [1, 1] }, uGrid: { value: [1, 1] },
     uNear: { value: near.texture }, uDepth: { value: depth.texture }, uPhotons: { value: photons.texture }, uBusy: { value: busy.texture }, uNoise: { value: gpu.texture(32, 32, { format: BYTES, data: noise(32), filter: "linear", layers: 32 }) },
     uBack: { value: back.texture }, uScreen: { value: screen }, uMirror: { value: mirrorSoft.texture },
@@ -215,7 +215,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     ({ colours } = look);
     light.enter(look.moods), fruits.enter(look.fruits, colours), pieces.forget();
     shared.uToLamp.value = normalize([...lamp.from]), shared.uSpill.value = 0.05 + 0.8 * stuff.glow;
-    shared.uGround.value = [GROUNDS[ground.material], ground.grain, 0.10, ground.gloss];
+    shared.uGround.value = [GROUNDS[ground.material], ground.grain, ground.gloss], shared.uGroundAt.value = ground.at;
     shared.uStuff.value = [stuff.deep, stuff.murk, stuff.cloud, stuff.glow];
     shared.uPattern.value = [PATTERNS[pattern.kind], pattern.size, pattern.strength, pattern.turns ?? 0], shared.uPatternInk.value = pattern.ink ?? [1, 1, 1];
     shared.uLidDye.value = colours[HEAD]!.dye.map((byte) => byte / 255);
