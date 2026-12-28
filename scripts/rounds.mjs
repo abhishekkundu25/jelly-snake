@@ -102,9 +102,10 @@ for (const [first, isTouch, second, third] of SCREENS) {
   };
   /** The page is told of it only in a picture of the browser itself. */
   const turn = async (to) => {
+    const isOther = (await page.evaluate(() => innerWidth)) !== to[0];
+    await page.evaluate(() => ((window.told = false), addEventListener("resize", () => (window.told = true), { once: true })));
     await page.setViewportSize(size(to));
-    await page.waitForTimeout(200);
-    assert.equal(await page.evaluate(() => innerWidth), to[0]);
+    if (isOther) await page.waitForFunction(() => window.told, null, { polling: 20 });
   };
   assert.equal(await page.evaluate(() => (window.rest(0.5), window.again())), "running");
   const one = await round(200, 1);
