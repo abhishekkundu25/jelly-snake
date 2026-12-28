@@ -3,7 +3,7 @@ export const NUMBERS = {
   dish: { long: 24, short: 15, corner: 3 },
   start: { length: 4, speed: 6.5 },
   /** The speed goes towards `top`; after `over` points a bit less than two thirds of the way is done. */
-  speed: { top: 10, over: 40 },
+  speed: { top: 9, over: 40 },
   /** Radius of the middle of the snake in its tightest turn. A U-turn then lies side by side with itself. */
   turn: 0.6,
   /** Whoever wants to go back turns to the side with more room, when it is this far round. */
@@ -34,11 +34,11 @@ export const NUMBERS = {
   press: {
     /** So deep and so long is a bite. */
     deep: 0.35,
-    long: 0.15,
+    long: 0.2,
     /** Nothing gets in further than this. */
     stop: 0.44,
     /** Sine of the steepest angle at which the head slides off by itself. */
-    slides: 0.62,
+    slides: 0.75,
     /** This part of the push goes into the body that is pressed: it gives way, so that the head never gets stuck. */
     yields: 0.4,
     yieldsOver: 1.6,
