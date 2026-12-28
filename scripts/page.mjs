@@ -4,6 +4,7 @@ import { mkdirSync } from "node:fs";
 import * as browsers from "./silent.mjs";
 
 const [kind = "chromium", address = "http://localhost:5213/"] = process.argv.slice(2);
+process.chdir(new URL("..", import.meta.url).pathname);
 mkdirSync(".shots", { recursive: true });
 const browser = await browsers[kind].launch();
 const truth = (page) => page.evaluate(() => {
@@ -132,5 +133,38 @@ const wide = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 };
   assert.deepEqual(errors, []);
   await context.close();
   console.log(kind, "touch: ok");
+}
+{
+  const { page, errors, context } = await open(wide);
+  const rest = await page.evaluate(async () => {
+    const { times } = window.jellysnake, before = times.count;
+    await new Promise((done) => setTimeout(done, 1000));
+    return times.count - before;
+  });
+  assert.ok(rest <= 33, `at most 30 pictures a second at rest, got ${rest}`);
+  const late = await page.evaluate(async () => {
+    const { truth } = window.jellysnake;
+    dispatchEvent(new KeyboardEvent("keydown", { code: "ArrowUp" }));
+    let pictures = 0;
+    while (truth.head.heading === 0 && pictures < 20) await new Promise(requestAnimationFrame), pictures++;
+    return pictures;
+  });
+  assert.ok(late <= 2, `the head answers in the next picture out of rest, got ${late}`);
+  const away = await page.evaluate(async () => {
+    const { truth } = window.jellysnake, wait = (time) => new Promise((done) => setTimeout(done, time)), at = () => [truth.head.x, truth.head.z].join();
+    dispatchEvent(new Event("blur"));
+    const left = at();
+    await wait(700);
+    const still = at() === left;
+    dispatchEvent(new Event("focus"));
+    await wait(500);
+    const waits = at() === left;
+    await wait(800);
+    return { still, waits, goes: at() !== left };
+  });
+  assert.deepEqual(away, { still: true, waits: true, goes: true });
+  assert.deepEqual(errors, []);
+  await context.close();
+  console.log(kind, "rest and pause: ok, pictures in a second at rest", rest);
 }
 await browser.close();

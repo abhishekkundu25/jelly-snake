@@ -1,10 +1,15 @@
 #!/bin/sh
-# Builds a copy of its own, so that nobody who saves a file reloads the page in the middle of a check.
+# Checks what is committed, in a copy of its own: others may be in the middle of a change in this folder.
 set -e
 cd "$(dirname "$0")/.."
-node_modules/.bin/vite build --outDir .builds/check --emptyOutDir --logLevel warn
-node_modules/.bin/vite preview --outDir .builds/check --port 5213 --strictPort >/dev/null &
+rm -rf .builds/tree
+mkdir -p .builds/tree
+git archive HEAD | tar -x -C .builds/tree
+ln -s ../../node_modules .builds/tree/node_modules
+cd .builds/tree
+node_modules/.bin/vite build --logLevel error
+node_modules/.bin/vite preview --port 5213 --strictPort >/dev/null &
 server=$!
 trap 'kill $server' EXIT
 sleep 1
-for kind in ${KINDS:-chromium webkit}; do node "${1:-scripts/page.mjs}" "$kind"; done
+for kind in ${KINDS:-chromium webkit}; do node "../../${1:-scripts/page.mjs}" "$kind"; done
