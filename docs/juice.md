@@ -12,6 +12,7 @@ All of it is one compiled module, `src/juice/native`, built with `node src/juice
 
 - Inside, a colour that has been carried off comes back by itself once it is calm (`HOME` in `inner.rs`), so that it always ends as `truth.colours`.
 - Before the first round one hidden step of a splash runs in each picture. That gets everything compiled, and finds out how fast the device is: slow ones get down to 40 % of the particles.
+- A big fruit gushes `HOLD` (0.08 s, `src/body/gulp.ts`) after `gulp`. Inside, a lump is where `seenAt` has it: it stays in the throat for a moment and then catches up with the rules.
 - While something flies, the pool flows in one step and is drawn in the next.
 - `start` wipes the table within two seconds.
 

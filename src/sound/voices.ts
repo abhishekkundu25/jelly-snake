@@ -1,3 +1,5 @@
+import { HOLD } from "../body/gulp";
+
 // Make the short pull and the two bubbles on either side of the pop before the first bite.
 function suction(ctx: BaseAudioContext) {
   const rate = 24000, clip = ctx.createBuffer(1, rate * .32, rate);
@@ -136,6 +138,8 @@ export function voices(ctx: BaseAudioContext) {
       wet.start(at);
       spring(out, pop + .004, f, .424 * Math.min(1, 530 / f));
       if (big) {
+        // It is held in the mouth for a moment, and gushes only then (`HOLD` in src/body/gulp.ts).
+        const pop = at + HOLD - .005;
         tone(out, pop, 86, .505, .009, .16, 354 / size, .033);
         tone(out, pop, 172, .214, .014, .135, 336, .033);
         for (const side of [-1, 1]) {

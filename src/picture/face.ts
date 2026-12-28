@@ -50,8 +50,8 @@ export class Face {
     this.blinking = Math.max(0, this.blinking - dt);
     const shut = Math.sin((Math.PI * this.blinking) / BLINK.long);
     // They make room for the mouth.
-    const calm = 1 - Math.max(this.wide, this.care, Math.max(0, face.mouth)), proud = Math.min(1, 4 * this.pride) * calm;
     const open = Math.max(0, face.mouth), near = NEAR + 0.30 * open;
+    const proud = Math.min(1, 4 * this.pride) * (1 - Math.max(this.wide, this.care, Math.min(1, open)));
     [face.left, face.right].forEach((place, i) => {
       const other = i ? face.left : face.right;
       for (let k = 0; k < 3; k++) at.setComponent(k, place[k]! * (0.5 + near / 2) + other[k]! * (0.5 - near / 2));

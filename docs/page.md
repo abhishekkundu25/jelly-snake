@@ -25,6 +25,9 @@ While the shaders compile, a round that nobody sees is played on the real body, 
 - The number jumps like jelly at each bite, and higher at a big one. The bars of a phone take the colour of the ground.
 - With "reduce motion" the picture does not shake, there is no wave of light, a big fruit does not gush, and the number stands still (`calm.ts`). The jelly itself wobbles as always, since that is the game.
 
+## The picture of the end (src/page/souvenir.ts)
+A small arrow in the lower right corner, there 1 s after `over`. It keeps what the canvas shows, with the number in the lower left corner and nothing else, as `jelly-snake-28.jpg`: through the window for sharing on phones, otherwise as a file. A press on it never reaches the game, a press anywhere else starts the next round as before. The copy is made right after a picture was drawn (`signs.show` comes after `picture.draw`), because the browser forgets the canvas then.
+
 ## Checks
 ```sh
 npx vite build --outDir .builds/page/site --emptyOutDir

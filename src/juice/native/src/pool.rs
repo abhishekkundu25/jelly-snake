@@ -495,20 +495,16 @@ impl Pool {
             });
             let colour = |c: usize| {
                 let mut mix = NONE;
-                // The edge can be two cells away from the next juice.
-                for wide in [1, 2] {
+                // Over two cells, since the edge can be so far from the next juice, and colours would meet in steps.
+                for (wide, share) in [(1, 1.0), (2, 0.8)] {
                     for (k, m) in AROUND {
                         let n = (c + wide * (k % WIDE) + wide * (k / WIDE) * WIDE).wrapping_sub(wide * (WIDE + 1));
                         if n >= ALL {
                             continue;
                         }
-                        let much = m * (*me).depth[n];
+                        let much = m * share * (*me).depth[n];
                         mix[0] += (*me).share[n][0] * much;
                         mix[1] += (*me).share[n][1] * much;
-                    }
-                    let any = mix[0] + mix[1];
-                    if any.x() + any.y() + any.z() + any.w() > 0.0 {
-                        break;
                     }
                 }
                 mixer.bytes(mix, 255)

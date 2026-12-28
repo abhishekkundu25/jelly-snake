@@ -19,7 +19,7 @@ const server = createServer(({ url }, answer) => {
   answer.writeHead(200, { "content-type": TYPES[extname(path)] ?? "application/octet-stream" });
   createReadStream(path).pipe(answer);
 });
-await new Promise((done) => server.listen(Number(option("port", 5217)), done));
+await new Promise((done) => server.listen(Number(option("port", 5217)), "127.0.0.1", done));
 const { port } = server.address();
 const { output: [{ code }] } = await (await rolldown({ input: option("players", "tests/players.ts"), platform: "browser", logLevel: "silent" })).generate({ format: "iife", name: "players" });
 const browser = await chromium.launch();
@@ -46,7 +46,7 @@ async function open() {
       (type === "pointerdown" ? document.getElementById("scene") : window).dispatchEvent(event);
     };
   });
-  await page.goto(`http://localhost:${port}/?${query}`);
+  await page.goto(`http://127.0.0.1:${port}/?${query}`);
   await page.waitForFunction(() => (window.advance(1000 / 60), window.jellysnake && !document.getElementById("wake")), null, { polling: 5 });
   await page.addScriptTag({ content: code });
   await page.evaluate(({ skill, still }) => {
