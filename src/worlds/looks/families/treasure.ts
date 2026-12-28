@@ -48,7 +48,7 @@ function fruitsOf(chance: Dice, casket: Casket, tones: readonly Tone[], isFirst:
 }
 
 export function treasure(seed: number): Look {
-  const chance = dice(seed + 47), rare = seed !== 0 && chance.next() < 0.026, first = seed === 0 ? CLOTHS[0]! : chance.pick(CLOTHS), lights = rare ? HOARD : LIGHTS;
+  const chance = dice(seed + 47), rare = seed !== 0 && chance.next() < 0.035, first = seed === 0 ? CLOTHS[0]! : chance.pick(CLOTHS), lights = rare ? HOARD : LIGHTS;
   const far = (a: Cloth, b: Cloth): boolean => Math.abs(((a.ground[2] - b.ground[2] + 540) % 360) - 180) > 50;
   const others = seed === 0 ? [CLOTHS[3]!, CLOTHS[2]!, CLOTHS[1]!] : chance.row(CLOTHS, 3, first, far), hoard = cloth("dragon's hoard", COINS, [0.230, 0.075, 78]), start = rare ? hoard : first;
   const moods: Mood[] = [start, ...others, LAST].map(({ ground: [L, C, hue], lamp, room }, i) => ({ ...moodOf([L + chance.sway(0.012), C, hue + chance.sway(7)], lamp, room, 0.18), below: rare ? [0.42, 0.235, 0.036] : i === 4 ? THREAD.map((v) => 1.5 * v) as unknown as Rgb : THREAD }));
