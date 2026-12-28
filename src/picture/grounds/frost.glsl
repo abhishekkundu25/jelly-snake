@@ -33,7 +33,7 @@ vec4 groundMap(vec2 xz) {
 // Frost is white whatever the ice below it, and its grains glint as if one moved one's head. In the dark the sky dances in it.
 vec3 groundLight(vec3 light, vec2 xz, vec4 key, vec3 view) {
   vec2 on = xz + uGroundAt;
-  float white = clamp(1.1 * mapped(xz, 0.0).g - 1.2, 0.0, 1.0), night = smoothstep(0.10, 0.02, luminance(uFloor));
+  float white = clamp(1.1 * mapped(xz, 0.0).g - 1.2, 0.0, 1.0), night = smoothstep(0.060, 0.018, luminance(uFloor));
   light = mix(light, vec3(0.96, 1.0, 1.04) * max(light.r, max(light.g, light.b)), 0.62 * white) * (1.0 + 1.4 * night * white);
   if (night > 0.0) {
     // Curtains of light: a fold that wanders, sharp below and fading upwards, with rays in it.

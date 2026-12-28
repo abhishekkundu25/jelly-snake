@@ -374,6 +374,7 @@ uniform float uWet; // 1 while juice is fresh and once the snake has let go, 0 w
 uniform sampler2D uStain; // which juices lie in the cells of the ground, how much of the first there is, and how much of both
 uniform float uCell;
 uniform float uSheen; // whether the moon lies on the ground
+uniform float uLit; // whether juice on the ground is clear, with the light of the ground coming through it
 uniform vec3 uPalette[PALETTE];
 
 // The dye of what lies here. The cells are far larger than a point of the picture, so the share of each juice is read softly
@@ -465,6 +466,20 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
     vec3 ground_ = floorAt(far.xz, 0.5), glass = (uSheen > 0.0 ? moonlit(ground_, far.xz) : ground_) * exp(-stain * 0.30 * there) + lampNow * there * glowing(exp(-stain * (0.30 + 0.50 * there))) * (0.12 + 0.22 * broad + 0.50 * net + 0.55 * rim * (0.9 + 0.5 * dot(normal, -uToLamp)));
     light = mix(light, glass, low);
   }
+  // On lit ice it is as clear as syrup on a window: deep in its colour where it is thick, pale where it is thin, and what lies
+  // below is seen through it, bent, with light that gathers in it.
+  if (uLit > 0.0 && low > 0.0) {
+    vec3 a = textureLod(uNoise, vec3(0.12 * vWorld.xz, 0.15 + 0.014 * uClock), 0.0).rgb;
+    float thick = 1.0 - exp(-4.0 * max(vHeight - 0.012, 0.0)), net = pow(max(1.0 - 3.0 * abs(a.r - a.g), 0.0), 3.0);
+    vec3 stain = takes - MURK, ground_ = floorAt(far.xz + 0.5 * normal.xz, 0.0);
+    // The lamps below are whiter than the ice, or pale juice would be grey over it.
+    ground_ = 1.95 * mix(ground_, vec3(max(ground_.r, max(ground_.g, ground_.b))), 0.75);
+    // It is thick to its very edge, where it curves down: there runs a line of light, white towards the lamp.
+    float curve = smoothstep(0.015, 0.05, vHeight) * smoothstep(0.13, 0.06, vHeight), towards = 0.5 - 0.5 * sidewards / max(length(normal.xz), 1e-3);
+    vec3 syrup = ground_ * exp(-stain * (0.24 + 2.0 * thick)) * (0.88 + 1.6 * net * thick) * (1.0 + 0.55 * curve * (1.0 - towards) - 0.22 * curve * towards);
+    syrup += 0.48 * lampNow * curve * pow(towards, 6.0);
+    light = mix(light, syrup, low * uLit * smoothstep(0.0, 0.10, thick));
+  }
 #endif
 #ifdef PIECE
   // Cream throws the light back before it gets deep.
@@ -484,7 +499,7 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   float turn = 1.0 - max(-dot(view, normal), 0.0);
   float edge = smoothstep(0.55, 1.0, turn) * (1.0 - exp(-6.0 * reach));
 #ifndef PIECE
-  edge *= (1.0 - settled) * (GLOW > 0.0 ? 1.0 - low : 1.0);
+  edge *= (1.0 - settled) * (GLOW + uLit > 0.0 ? 1.0 - low : 1.0);
 #endif
 #ifdef PIECE
   edge *= (1.0 - 0.7 * max(vFinish.z, vFinish.x)) * (GLOW > 0.0 ? 0.7 : 1.0);

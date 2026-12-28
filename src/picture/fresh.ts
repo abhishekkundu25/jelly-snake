@@ -28,6 +28,8 @@ export const spun = (turn: number) => ((c, s) => (x: number, y: number, z: numbe
 export const boxy = (v: number, round: number): number => Math.sign(v) * Math.abs(v) ** round;
 export const paler = (dye: Point, part: number): Point => mixed(dye, WHITE, part);
 export const deeper = (dye: Point, part: number): Point => dye.map((v) => 255 * (v / 255) ** (1 + part)) as unknown as Point;
+/** The same dye, as bright as it can be and so much stronger: what is creamy would be beige otherwise. */
+export const vivid = (dye: Point, part: number): Point => ((most) => dye.map((v) => 255 * (v / most) ** (1 + part)) as unknown as Point)(Math.max(...dye));
 const hash = (n: number): number => ((v) => v - Math.floor(v))(Math.sin(n * 127.1 + 3.7) * 43758.5453);
 
 export interface Cut { readonly middle?: Point; readonly size?: number; readonly rind: Point; readonly flesh: Point; readonly pith?: Point; readonly parts?: number; /** How deep the bowl below the cut is. */ readonly deep?: number; readonly light?: number; readonly seed?: number }

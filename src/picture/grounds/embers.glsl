@@ -19,17 +19,16 @@ vec4 plates(vec2 p) {
   return vec4(edge, own, side);
 }
 vec4 groundMap(vec2 xz) {
-  vec2 on = xz + uGroundAt;
-  vec4 broad = textureLod(uNoise, vec3(0.030 * on, 0.4), 0.0), fine = textureLod(uNoise, vec3(0.33 * on, 0.7), 0.0);
+  vec2 on = xz + uGroundAt, out_ = (xz - uMapMiddle) / uMapHalf;
+  vec4 broad = textureLod(uNoise, vec3(0.026 * on, 0.4), 0.0), fine = textureLod(uNoise, vec3(0.33 * on, 0.7), 0.0);
   float size = uGround.z;
   vec4 plate = plates(on / size);
-  // Only here and there one looks down to the light.
-  float edge = plate.x * size, open_ = mix(0.10, 1.0, smoothstep(0.53, 0.90, broad.r));
-  // Each plate is a cushion of its own that turns to the lamp on one side, and at the cracks one sees that it is thick.
-  float slope = dot(plate.zw, normalize(uToLamp.xz)) * exp(-4.0 * edge), wide = 0.012 + 0.15 * open_;
-  float cushion = 0.86 + 0.30 * plate.y + 0.45 * slope + 0.34 * (fine.r - 0.5) * uGround.x, groove = 1.0 - 0.70 * smoothstep(wide + 0.07, wide, edge);
-  float hot = pow(smoothstep(wide, 0.0, edge), 1.4) * smoothstep(0.0, 0.30, open_), warm = open_ * open_ * (0.36 * exp(-3.0 * edge) + 0.14 * exp(-1.0 * edge));
-  return vec4(vec3(cushion * groove), min(hot + warm, 1.0));
+  // The light is where nobody plays, near the edge. In the middle the crust is whole, and one only feels its plates.
+  float aside = smoothstep(0.45, 1.0, max(abs(out_.x), abs(out_.y))), edge = plate.x * size, open_ = aside * smoothstep(0.38, 0.72, broad.r);
+  float slope = dot(plate.zw, normalize(uToLamp.xz)) * exp(-1.6 * edge), wide = 0.06 + 0.34 * open_;
+  float cushion = 0.90 + 0.22 * plate.y * aside + (0.10 + 0.30 * aside) * slope + 0.30 * (fine.r - 0.5) * uGround.x + 0.5 * (broad.g - 0.5), groove = 1.0 - (0.16 + 0.34 * aside) * smoothstep(wide + 0.16, 0.2 * wide, edge);
+  float deep = smoothstep(wide, 0.0, edge), hot = deep * sqrt(deep) * smoothstep(0.02, 0.45, open_), warm = open_ * (0.36 * exp(-1.6 * edge) + 0.12 * exp(-0.6 * edge));
+  return vec4(vec3(cushion * groove), min(0.58 * hot + warm, 1.0));
 }
 // The heat in it breathes, and is the brighter the deeper one looks.
 vec3 groundLight(vec3 light, vec2 xz, vec4 key, vec3 view) {

@@ -1,5 +1,5 @@
 // What one eats at the ice bar: lollies, sorbet, frozen berries, and fruit in clear cubes.
-import { blueberries, boxy, cherries, citrus, grapes, half, ICE, mixed, PITH, raspberry, slice, spun, strawberry, WHITE, WOOD } from "../../../picture/fresh";
+import { blueberries, boxy, cherries, citrus, grapes, half, ICE, mixed, PITH, raspberry, slice, spun, strawberry, vivid, WHITE, WOOD } from "../../../picture/fresh";
 import { CREAM, LEAF, smooth, TURN, type Asked, type Built, type Kinds } from "../../../picture/kinds";
 import { Shape, type Paint, type Point } from "../../../picture/shape";
 
@@ -40,13 +40,15 @@ const pop = ({ own, other, random }: Asked): Built => {
   return { jelly, plant };
 };
 
-/** Clear ice with slices of fruit in it. */
+/** Slices of strawberry. */
+const BERRY: Point = [255, 52, 84];
+/** Ice with a little of its juice, and slices of fruit in it. */
 const fruitpop = ({ own, random }: Asked): Built => {
   const jelly = new Shape(), plant = new Shape(), side = random() < 0.5 ? 1 : -1, turn = spun(LEAN), isGreen = random() < 0.5, kind = isGreen ? "kiwi" : "citrus", second: Point = isGreen ? [140, 214, 60] : [255, 158, 40];
-  lolly(jelly, plant, () => ({ dye: mixed(ICE, own, 0.20), milk: 0.02, matt: 0.55 }), { grooves: 0 });
+  lolly(jelly, plant, () => ({ dye: mixed(ICE, own, 0.30), milk: 0.50, glow: 0.22, matt: 0.55 }), { grooves: 0 });
   for (const [along, across, r, isOwn] of [[0.60, 0.04, 0.38, true], [0.00, 0.28, 0.30, false], [-0.02, -0.36, 0.25, true], [-0.62, -0.20, 0.32, false], [-0.58, 0.38, 0.23, true]] as const) {
     const [x, , z] = turn(side * across, 0, -along * 1.12 - 0.10);
-    slice(jelly, [x, -0.215, z], r, isOwn ? own : second, isOwn ? "berry" : kind, 2.2 + 3 * along);
+    slice(jelly, [x, -0.215, z], r, isOwn ? BERRY : second, isOwn ? "berry" : kind, 2.2 + 3 * along);
   }
   return { jelly, plant };
 };
@@ -97,7 +99,7 @@ const cube = ({ own, leaf = LEAF, random }: Asked): Built => {
     const b = (Math.PI * (i - TOP)) / SIDE, up = boxy(Math.cos(b), 0.35), out = i === TOP + SIDE ? 0 : wide * Math.max(Math.sin(b) ** 0.35, i < TOP + SIDE / 2 ? 0.93 : 0);
     return turn(x * out, -0.21 + HIGH * up, z * out);
   }, (_x, y) => ({ dye: ICE, matt: y > 0.45 ? 0.45 : 0 }));
-  for (const [x, , z] of berries) jelly.ball([x, HIGH - 0.13, z], (a, b, c) => [R * a, R * b, R * c], { rows: 20, round: 30, paint: (a, b, c) => ({ dye: mixed(own, WHITE, 0.25 * smooth(0, 1, 0.5 * a + 0.2 * b + 0.7 * c)), milk: 0.35 }) });
+  for (const [x, , z] of berries) jelly.ball([x, HIGH - 0.13, z], (a, b, c) => [R * a, R * b, R * c], { rows: 20, round: 30, paint: (a, b, c) => ({ dye: mixed(vivid(own, 0.8), WHITE, 0.15 * smooth(0, 1, 0.5 * a + 0.2 * b + 0.7 * c)), milk: 0.2 }) });
   return { jelly, plant: new Shape().leaf([0.05, 0.90, -0.30], -0.9, 0.72, leaf, 0.42) };
 };
 
@@ -115,7 +117,7 @@ function scoop(jelly: Shape, middle: Point, size: number, paint: Paint, random: 
 const sorbet = ({ own, other, leaf = LEAF, random }: Asked): Built => {
   const jelly = new Shape();
   citrus(jelly, { middle: [0, -0.10, 0.06], size: 1.0, rind: own, flesh: other?.dye ?? own, deep: 0.88 });
-  scoop(jelly, [0, 0.36, -0.02], 0.70, { dye: mixed(own, CREAM, 0.30), milk: 0.94, matt: 0.7, sugar: 0.12 }, random, 0.7);
+  scoop(jelly, [0, 0.36, -0.02], 0.70, { dye: vivid(own, 0.9), milk: 0.94, glow: 0.24, matt: 0.7, sugar: 0.12 }, random, 0.7);
   return { jelly, plant: new Shape().leaf([0.10, 0.98, -0.16], -0.5, 0.62, leaf, 0.44).leaf([0.08, 0.98, -0.16], -2.3, 0.52, leaf, 0.44) };
 };
 
@@ -131,8 +133,8 @@ const cone = ({ own, other, random }: Asked): Built => {
     return { dye: mixed([255, 208, 128], [244, 160, 72], smooth(0.05, 0.5, net)), milk: 0.85, matt: 0.5 };
   }, { painted: (row, round) => [row, round, 0] });
   const [ax, , az] = turn(0.02, 0, -0.20), [bx, , bz] = turn(0, 0, -0.86);
-  const ball = (x: number, y: number, z: number, size: number, dye: Point): void => scoop(jelly, [x, y, z], size, { dye, milk: 0.92, matt: 0.6 }, random, 0.55);
-  ball(ax, -0.32, az, 0.70, mixed(second, CREAM, 0.15)), ball(bx, -0.26, bz, 0.66, mixed(own, CREAM, 0.10));
+  const ball = (x: number, y: number, z: number, size: number, dye: Point): void => scoop(jelly, [x, y, z], size, { dye, milk: 0.92, glow: 0.24, matt: 0.6 }, random, 0.55);
+  ball(ax, -0.32, az, 0.70, vivid(second, 0.6)), ball(bx, -0.26, bz, 0.66, vivid(own, 0.8));
   return { jelly, plant: new Shape() };
 };
 

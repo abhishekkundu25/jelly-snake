@@ -78,6 +78,8 @@ export interface Stuff {
   readonly cloud: number;
   /** How much light of its own it has, 0 in daylight. */
   readonly glow: number;
+  /** 1 where juice lies on a ground that shines by itself: clear and wet, with the light of the ground coming through it. Only without `glow`. */
+  readonly lit?: number;
   /** What the skin of the snake takes from light besides, for one that is darker than its juice. */
   readonly shell?: Rgb;
 }

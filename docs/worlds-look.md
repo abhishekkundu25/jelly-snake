@@ -53,13 +53,16 @@ node scripts/perf-build.mjs new only=moments && node scripts/perf-picture.mjs ne
 ## Ice, lava, arcade
 | | Ice bar | Lava | Neon arcade |
 |---|---|---|---|
-| Ground | `frost.glsl`: lit glass, frost that grows from the edges, more so where it is dark; there the sky dances too | `embers.glsl`: smooth dark plates, caramel light in the cracks that breathes | `neon.glsl`: black glass, a grid that takes the colour of the jelly near by (`glowAt`), a tinted lamp that lies on it (`moonlit`), and one across in the colour of `Mood.below` |
+| Ground | `frost.glsl`: lit glass, frost that grows from the edges, more so where it is dark; there the sky dances too | `embers.glsl`: smooth dark plates, wide warm light near the edges that breathes, and a calm middle | `neon.glsl`: black glass, a grid that takes the colour of the jelly near by (`glowAt`), a tinted lamp that lies on it (`moonlit`), and one across in the colour of `Mood.below` |
 | Jelly | clear, no light of its own | with light of its own | with light of its own |
-| Marks | chips of clear ice, and frost lines, bubbles or threads | sparks and faint threads of fire | thin lines of light that wind around the juice, sparks |
-| Eaten | lollies, sorbet in its shell, cones, berries in melting ice, frosted fruit | blood orange, dipped strawberry, caramel, waffle with honey, small cake with a warm heart, ripe fruit | the fruits of the reels, clear jellies, rings, hearts |
+| Flavours | sorbets, pale, with one or two strong berries; each menu only on bars where all of it is seen | honey, caramel, blood orange, cherry, plum: one family, told apart by how light they are | all of them, loud |
+| Marks | clouds of cream, chips of clear ice | a thread of chocolate and embers, or embers and faint threads of fire | thin lines of light that wind around the juice, sparks |
+| Eaten | lollies, sorbet in its shell, cones, berries in melting ice, frosted fruit | blood orange, dipped strawberry, caramel, flan, waffle with honey, ripe fruit | the fruits of the reels, clear jellies, rings, hearts |
 | Rare | northern lights | blue flame | sunrise |
 
 - **A flavour is a juice with the kinds that it really comes in**, so there is no blue pear, and a juice stays with its fruit. Those with the fewest kinds choose first.
 - **`src/picture/fresh.ts`** has what more than one of them serves. Edges of colours are lines of the mesh, never something painted across it: `citrus` runs along the skins between its segments, each of which is a small wet cushion. What is poured (`poured` in lava-fruits.ts) goes under the skin below its edge, and what lies in ice is a skin of its own that looks out of it.
 - **The rainbow fruit** only turns those points that have just the fruit's own dye. So it is a kind that has them, and `mixed` in `fresh.ts` gives back the dye itself at both ends.
 - A ground that lights only in lines tells the test the light of the rest, not the mean (`lights` of lava is 0.02), or the reds are mended to pink.
+- **A narrow family of flavours is looked for, not mended.** `mended` pushes juices apart by hue and ends at all hues at once. Here the numbers were searched with `faults` against all grounds they are served on, within the hues of the family, so there is nothing left to mend.
+- **`Stuff.lit`**: juice on a ground that shines by itself is clear like syrup on a window, with the frost seen through it and a line of light at its edge. Only for jelly without `glow`.

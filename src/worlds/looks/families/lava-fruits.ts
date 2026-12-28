@@ -51,25 +51,18 @@ const dipped = (asked: Asked): Built => {
   return { jelly, plant };
 };
 
-/** A small chocolate cake, still warm, with its heart running out. */
-const fondant = ({ own, random }: Asked): Built => {
-  // From the middle of its top down its side, by how far one has gone.
-  const place = (s: number): [number, number, number, number] => {
-    if (s < 0.78) return [s, 0.06 + 0.05 * Math.sin(3 * s), 0, 1];
-    const a = Math.min(Math.PI / 2 - 0.10, (s - 0.78) / 0.20), down = Math.max(0, s - 0.78 - 0.20 * (Math.PI / 2 - 0.10));
-    return [0.78 + 0.20 * Math.sin(a) + 0.10 * down, 0.095 - 0.20 * (1 - Math.cos(a)) - down, Math.sin(a), Math.cos(a)];
-  };
-  const a = TURN * random(), END = 1.86, crumb = (x: number, z: number): number => 0.012 * Math.sin(9 * x + 4 * z) * Math.sin(8 * z - 5 * x + 2);
-  const jelly = new Shape().skin(36, 72, (row, round) => {
-    const b = TURN * round, t = row < 0.92 ? row / 0.92 : 1, [out, up] = place(t * END), far = row < 0.92 ? out : out * (1 - (row - 0.92) / 0.08), fold = t > 0.55 ? 0.018 * Math.cos(14 * b) : 0;
-    return [(far + (row > 0 && row < 1 ? fold : 0)) * Math.cos(b), Math.max(-1, up + crumb(far * Math.cos(b), far * Math.sin(b))), (far + (row > 0 && row < 1 ? fold : 0)) * Math.sin(b)];
-  }, () => ({ dye: CHOCOLATE, milk: 0.72, matt: 0.85 }));
-  const runs = (b: number): number => 0.92 + 0.07 * Math.sin(3 * b + a) + 0.08 * Math.sin(5 * b + 2 * a) + 0.10 * Math.max(0, Math.sin(9 * b + 3 * a)) ** 2;
-  jelly.skin(38, 96, (row, round) => {
-    const b = TURN * round, isTop = row < 0.7, t = isTop ? row / 0.7 : 1 - (row - 0.7) / 0.3, s = t * runs(b), [out, up, nx, ny] = place(s), lift = isTop ? 0.09 * (1 - t ** 5) ** 0.5 + 0.03 * Math.exp(-(((t - 0.90) / 0.09) ** 2)) + 0.01 : -0.06 * smooth(1, 0.8, t);
-    return [(out + lift * nx) * Math.cos(b), up + lift * ny, (out + lift * nx) * Math.sin(b)];
-  }, () => ({ dye: mixed(own, [255, 128, 24], 0.60), milk: 0.12, matt: 0.35 }));
-  return { jelly, plant: new Shape().leaf([-0.30, 0.18, -0.38], -2.5, 0.55, LEAF, 0.44).leaf([-0.24, 0.18, -0.42], -1.3, 0.48, LEAF, 0.44) };
+/** A caramel flan, as it slips out of the mould. */
+const flan = ({ own }: Asked): Built => {
+  const jelly = new Shape(), syrup = mixed(own, [255, 132, 30], 0.55), SIDE = 30, TOP = -0.02, line: [number, number][] = [];
+  // From the middle of its top over a round edge down to a wider foot.
+  for (let i = 0; i <= 8; i++) line.push([(0.68 * i) / 8, TOP - 0.03 * (1 - (i / 8) ** 2)]);
+  for (let i = 1; i <= 8; i++) ((a) => line.push([0.68 + 0.14 * Math.sin(a), TOP - 0.14 * (1 - Math.cos(a))]))((i / 8) * 1.4);
+  for (let i = 1; i <= 10; i++) line.push([0.818 + 0.22 * (i / 10), TOP - 0.116 - 0.84 * (i / 10)]);
+  line.push([0.5, -0.985], [0, -0.985]);
+  jelly.turned(line, () => ({ dye: [255, 224, 146], milk: 0.88, matt: 0.15 }), 2 * SIDE);
+  const glaze: [number, number][] = line.slice(0, 17).map(([out, up], i) => [out + 0.03 * Math.min(1, i / 9), up + 0.05]);
+  jelly.turned([...glaze, [0.86, TOP - 0.17], [0.80, TOP - 0.19], [0, TOP - 0.19]], () => ({ dye: syrup, milk: 0.10 }), 2 * SIDE);
+  return { jelly, plant: new Shape() };
 };
 
 /** A cushion of soft caramel under a glaze, with flakes of salt. */
@@ -181,4 +174,7 @@ export const plum = ({ own, leaf = LEAF, stalk = STALK }: Asked): Built => ({
   plant: new Shape().stalk([[0, 0.66, 0], [0.03, 0.92, -0.04], [0.14, 1.14, -0.12]], stalk, 0.06).leaf([0.04, 0.88, -0.02], -0.5, 1.05, leaf, 0.36),
 });
 
-export const WARM: Kinds = { toffee, dipped, fondant, caramel, waffle, chilli, peach, mandarin, half, plum, cherry: cherries, grape: grapes, raspberry, strawberry };
+export const WARM: Kinds = { toffee, dipped, flan, caramel, waffle, chilli, peach, mandarin, half, cherry: cherries, strawberry, raspberry,
+  // Their juice is pale enough to be told from the rock, and their skins are darker than that.
+  plum: (asked) => plum({ ...asked, own: deeper(asked.own, 0.25) }), grape: (asked) => grapes({ ...asked, own: deeper(asked.own, 0.6) }),
+};
