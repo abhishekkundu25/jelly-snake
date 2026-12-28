@@ -6,6 +6,8 @@ import { chromium, webkit } from "./silent.mjs";
 import { middle, option, serve } from "./perf-serve.mjs";
 
 const [old, now, ...rest] = process.argv.slice(2), only = option("only")?.split(","), rounds = Number(option("rounds", 7)), walk = Number(option("walk", 0));
+/** So many pictures of each are in a typical minute: 5 seconds of waiting, 47 of a round that gets longer, 8 of its end. */
+const MINUTE = { waiting: 75, short: 600, bite: 300, middle: 900, feast: 300, long: 720, ending: 180, over: 240 };
 const SIZES = { phone: [390, 844, 3], desk: [1440, 900, 2] };
 const server = await serve(Number(option("port", 5231))), browser = await (rest.includes("webkit") ? webkit : chromium).launch();
 const keep = (folder, name, url) => (mkdirSync(`.builds/perf/${folder}`, { recursive: true }), writeFileSync(`.builds/perf/${folder}/${name}.png`, Buffer.from(url.split(",")[1], "base64")));
@@ -31,7 +33,7 @@ try {
       }
       return sides[0].names;
     }, { builds: [old, now], shape, detail: Number(option("detail", 0)) });
-    const total = [0, 0];
+    const total = [0, 0], minute = [0, 0];
     let most = 0;
     for (const [at, name] of [...names.filter((name) => (only ? only.includes(name) : true)), ...Array(walk).fill("walk")].entries()) {
       const label = `${size}-${name}${name === "walk" ? at : ""}`;
@@ -74,12 +76,14 @@ try {
         }, rounds);
         const [a, b] = times.map((one) => middle(one.graphics)), change = middle(times[0].graphics.map((t, i) => times[1].graphics[i] / t - 1)), [c, d] = times.map((one) => middle(one.script));
         total[0] += a, total[1] += b;
+        minute[0] += (MINUTE[name] ?? 0) * a, minute[1] += (MINUTE[name] ?? 0) * b;
         cost = ` graphics ${a.toFixed(2)} -> ${b.toFixed(2)} ms (${(100 * change).toFixed(1)} %), script ${c.toFixed(2)} -> ${d.toFixed(2)}`;
       }
       console.log(size, name.padEnd(12), JSON.stringify(result), cost);
     }
     if (walk) console.log(size, "walk of", walk, "pictures, worst", most);
     if (total[0]) console.log(size, "all of them", `${total[0].toFixed(1)} -> ${total[1].toFixed(1)} ms (${(100 * (total[1] / total[0] - 1)).toFixed(1)} %)`);
+    if (total[0] && !only) console.log(size, "a typical minute", `${minute[0].toFixed(0)} -> ${minute[1].toFixed(0)} ms (${(100 * (minute[1] / minute[0] - 1)).toFixed(0)} %)`);
     await page.close();
   }
 } finally {

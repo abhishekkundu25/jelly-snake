@@ -58,13 +58,7 @@
     settled() { begin(14, 7), until(isBig), go(200); },
     best() { begin(30), go(30), go(20, [{ kind: "best" }]); },
     pressed() { begin(12), until(({ kind }) => kind === "press", true), go(4, [], true); },
-    bitten() { begin(30), until(({ kind }) => kind === "bitten", true), go(12, [], true); },
-    ending() { begin(30), until(({ kind }) => kind === "bitten", true), go(40, [], true); },
-    "ending-long"() { begin(84), until(({ kind }) => kind === "bitten", true), go(50, [], true); },
-    over() { begin(30), until(({ kind }) => kind === "bitten", true), go(420, [], true); },
     rose() { begin(27), go(250, [{ kind: "place", step: 1 }]); },
-    night() { begin(75), go(250, [{ kind: "place", step: 3 }]); },
-    "night-over"() { scenes.night(), until(({ kind }) => kind === "bitten", true), go(100, [], true); },
   };
   for (const [colour, name] of ["cherry", "orange", "lemon", "lime", "blueberry", "grape", "rainbow"].entries())
     scenes[name] = () => {
@@ -73,6 +67,16 @@
       fake = { id: 5000 + colour, x: x > 0 ? x - 4 : x + 4, z: z > 0 ? z - 2 : z + 2, radius: 0.55, colour: colour % 6, big: false, rare: colour === 6 };
       go(30, [], true);
     };
+
+  // Last, since after an end the chances inside the next snake fall otherwise in a version that rests once it is gone.
+  Object.assign(scenes, {
+    bitten() { begin(30), until(({ kind }) => kind === "bitten", true), go(12, [], true); },
+    ending() { begin(30), until(({ kind }) => kind === "bitten", true), go(40, [], true); },
+    "ending-long"() { begin(84), until(({ kind }) => kind === "bitten", true), go(50, [], true); },
+    night() { begin(75), go(250, [{ kind: "place", step: 3 }]); },
+    over() { begin(30), until(({ kind }) => kind === "bitten", true), go(420, [], true); },
+    "night-over"() { scenes.night(), until(({ kind }) => kind === "bitten", true), go(100, [], true); },
+  });
 
   // For looking at single pictures of an end: up to `from` pictures after the bite, and then so many more, each with its milliseconds.
   window.finale = (length, from) => { begin(length), until(({ kind }) => kind === "bitten", true), go(from, [], true); };
