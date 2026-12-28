@@ -133,9 +133,9 @@ vec4 flakesAt(int m, vec3 q, vec3 d, vec3 lamp, vec3 lampNow, vec3 under, vec3 t
     vec2 on = vec2(dot(off, axis), dot(off, vec2(-axis.y, axis.x)) / max(abs(cos(tilt)), 0.12));
     // Metal is torn, and a petal is slim where it grew and has a notch at its other end.
     float r = mix(0.16, 0.32, c);
-    on.x += 0.45 * r * (1.0 - form.y);
+    on.x += 0.35 * r * (1.0 - form.y);
     float around = atan(on.y, on.x), petal = 0.62 + 0.38 * cos(around) - 0.22 * exp(-30.0 * around * around);
-    float far = length(on) / (r * mix(1.45 * petal, 0.86 + 0.14 * cos(3.0 * around + way) + 0.14 * cos(around), form.y)), blur = clamp(1.5 * pixel / (r * size), 0.04, 0.6), is_ = step(0.30, a) * (1.0 - smoothstep(1.0 - blur, 1.0 + blur, far));
+    float far = length(on) / (r * mix(1.10 * petal, 0.86 + 0.14 * cos(3.0 * around + way) + 0.14 * cos(around), form.y)), blur = clamp(1.5 * pixel / (r * size), 0.04, 0.6), is_ = step(mix(0.52, 0.30, form.y), a) * (1.0 - smoothstep(1.0 - blur, 1.0 + blur, far));
     vec3 n = vec3(axis.yx * vec2(-1.0, 1.0) * sin(tilt), abs(cos(tilt)));
     float flash = pow(max(dot(n, normalize(lamp - d)), 0.0), 24.0);
     vec3 light = uMarkInks[2 * m] * (lampNow * (0.12 + 0.34 * abs(dot(n, lamp)) + form.y * 5.0 * flash) + 0.35 * under);

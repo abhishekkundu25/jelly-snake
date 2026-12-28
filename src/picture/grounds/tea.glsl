@@ -1,23 +1,16 @@
 // A straw mat, a wooden table or split bamboo, with the morning on it as it comes through a paper window.
 // more: 0 = mat, 1 = wood, 2 = bamboo; and what stands before the window: 0 = its lattice, 1 = a branch in blossom, 2 = bamboo.
-// inks: the cloth along the mat, and what the shade takes from the light. By night the window lies there by itself.
+// inks: what is older or darker in it, and what the shade takes from the light. By night the window lies there by itself.
 float noiseAt(vec2 p, float slice) { return textureLod(uNoise, vec3(p, slice), 0.0).r - 0.5; }
 
 vec3 straw(vec2 p) {
   // Rushes across, each a little rounder than flat, held together by threads that press them down.
-  float mat_ = floor(p.y / 11.0), y = p.y - 11.0 * mat_, rush = p.y / 0.135, own = hash12(vec2(floor(rush), mat_)), across = abs(fract(rush) - 0.5) * 2.0;
+  float rush = p.y / 0.135, own = hash12(vec2(floor(rush), 1.0)), across = abs(fract(rush) - 0.5) * 2.0;
   float thread = p.x / 0.62 + 0.5 * mod(floor(rush), 2.0), press = 1.0 - abs(fract(thread) - 0.5) * 2.0;
   float along = noiseAt(vec2(0.06 * p.x + 7.0 * own, 0.31 * own), 0.3), light = 1.0 + 0.07 * (own - 0.5) + 0.12 * along - 0.12 * across * across - 0.10 * smoothstep(0.75, 1.0, press);
   vec3 dry = mix(vec3(1.0, 1.0, 0.94), vec3(1.04, 0.98, 0.86), smoothstep(-0.25, 0.25, noiseAt(0.03 * p, 0.6)));
-  vec3 color = dry * light;
-  // The cloth where two mats meet.
-  float off = abs(y - 5.5) - 0.42;
-  float weave = 0.93 + 0.07 * sin(46.0 * p.x) * sin(46.0 * p.y);
-  vec2 knot = vec2(fract(p.x / 0.84) - 0.5, (y - 5.5) / 0.84);
-  float pattern = smoothstep(0.03, 0.0, abs(abs(knot.x) + abs(knot.y) - 0.27) - 0.03) + smoothstep(0.02, 0.0, abs(knot.x) + abs(knot.y) - 0.08);
-  vec3 cloth = uGroundInk[0] * weave * (1.0 + 0.7 * pattern);
-  color = mix(cloth, color, smoothstep(-0.02, 0.02, off));
-  return color * (1.0 - 0.30 * smoothstep(0.14, 0.0, off) * step(0.0, off));
+  // Some rushes are older than others.
+  return dry * light * mix(vec3(1.0), uGroundInk[0], 0.7 * step(0.80, own) + 0.4 * smoothstep(0.1, 0.4, along));
 }
 
 vec3 wood(vec2 p) {
