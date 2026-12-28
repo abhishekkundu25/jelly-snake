@@ -1,11 +1,11 @@
 /** Everything that can be tuned about the rules. Widths and seconds. */
 export const NUMBERS = {
   dish: { long: 24, short: 15, corner: 3 },
-  start: { length: 4, speed: 7 },
+  start: { length: 4, speed: 6.5 },
   /** The speed goes towards `top`; after `over` points a bit less than two thirds of the way is done. */
-  speed: { top: 11, over: 32 },
+  speed: { top: 10, over: 40 },
   /** Radius of the middle of the snake in its tightest turn. A U-turn then lies side by side with itself. */
-  turn: 0.55,
+  turn: 0.6,
   /** Whoever wants to go back turns to the side with more room, when it is this far round. */
   back: 2.7,
   fruit: {
@@ -24,7 +24,7 @@ export const NUMBERS = {
     first: 5.5,
     /** So far one swims to a fruit: the first few, and later. */
     near: [4, 8.5],
-    far: [4.5, 17],
+    far: [7, 20],
   },
   /** Bites within `within` seconds make it hotter by one of `steps`, then it cools by `fade` steps a second. */
   heat: { steps: 8, within: 3, fade: 1.1 },
@@ -39,6 +39,11 @@ export const NUMBERS = {
     stop: 0.44,
     /** Sine of the steepest angle at which the head slides off by itself. */
     slides: 0.62,
+    /** This part of the push goes into the body that is pressed: it gives way, so that the head never gets stuck. */
+    yields: 0.4,
+    yieldsOver: 1.6,
+    /** So quickly the head is led along by what it slides on, if nobody steers. Radians a second. */
+    leads: 4,
     /** The snake cannot touch what lies less than this behind its head. */
     neck: 2.2,
     /** The tail gets thinner over so many widths, down to `tip` of half a width. */

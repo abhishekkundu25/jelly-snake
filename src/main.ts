@@ -1,12 +1,12 @@
+import { createBody } from "./body";
 import type { GameEvent } from "./contract";
 import { createHand } from "./hand";
+import { createJuice } from "./juice";
 import { readBest, writeBest } from "./page/keep";
 import { createSigns } from "./page/signs";
-import { COLOURS } from "./picture/colours";
+import { COLOURS, createPicture } from "./picture";
 import { createRules } from "./rules";
 import { createSound } from "./sound";
-import { createBody } from "./standin/body";
-import { createPicture } from "./standin/picture";
 
 const PAGE = {
   /** After a bite nobody starts a new round for so many milliseconds: whoever still steers does not mean that. */
@@ -34,7 +34,8 @@ const newRules = (upright: boolean) => createRules({ seed: newSeed(), upright, b
 
 let upright = isUpright(), rules = newRules(upright);
 const hand = createHand(), signs = createSigns(), sound = createSound();
-const body = createBody(), picture = createPicture(canvas, COLOURS);
+const body = createBody(), picture = createPicture(canvas);
+const juice = createJuice(COLOURS.map(({ dye: [red, green, blue] }) => [red / 255, green / 255, blue / 255]));
 
 let drawn = performance.now(), quietSince = drawn, bittenAt = 0, backAt = -Infinity, isAway = false, isFirst = true;
 const nothing: readonly GameEvent[] = [];
@@ -79,8 +80,9 @@ function frame(now: number): void {
   const wish = hand.wish(now, rules.truth, picture.toTable);
   const events = dt > 0 ? rules.step(dt, wish) : nothing, { truth, lumps } = rules;
   body.step(dt, truth, lumps, events);
+  juice.step(dt, truth, lumps, body, events);
   sound.hear(dt, truth, lumps, body, events);
-  picture.draw(dt, truth, lumps, body, null, events);
+  picture.draw(dt, truth, lumps, body, juice, events);
   signs.show(dt, truth, events);
   for (const event of events) {
     if (event.kind === "bitten") bittenAt = now;
@@ -150,4 +152,4 @@ signs.speaker(sound.muted);
 resize();
 requestAnimationFrame(frame);
 
-Object.defineProperty(window, "jellysnake", { value: { get truth() { return rules.truth; }, get lumps() { return rules.lumps; }, get body() { return body; }, picture, times } });
+Object.defineProperty(window, "jellysnake", { value: { get truth() { return rules.truth; }, get lumps() { return rules.lumps; }, body, juice, picture, times } });

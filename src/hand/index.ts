@@ -90,6 +90,8 @@ export function createHand(): Hand {
     const side = Math.abs(dz * Math.cos(truth.head.heading) - dx * Math.sin(truth.head.heading));
     const isOn = far < HAND.on || far * far < 2 * NUMBERS.turn * side;
     if (far > HAND.on) hold(dx, dz);
+    // On the head it holds its course, and lets itself be led along a rim.
+    if (far < HAND.on) hasWish = false;
     if (isOn && Math.hypot(mouse.speedX, mouse.speedY) < 30) {
       mouse.isThere = true;
       mouse.restX = mouse.x;
@@ -98,6 +100,8 @@ export function createHand(): Hand {
   }
 
   const down = new Map<string, number>();
+  /** The head has got where the last key sent it, and none is held: from here on it goes as it goes. */
+  const hasArrived = ({ head }: Truth) => !down.size && head.speed > 0 && Math.cos(head.heading) * held.x + Math.sin(head.heading) * held.z > 0.9999;
   let released = -Infinity, pressed = -Infinity;
   function followKeys(now: number): void {
     if (!down.size || now - released < HAND.letGo) return;
@@ -190,6 +194,7 @@ export function createHand(): Hand {
       if (charge === "mouse") followMouse(now, truth, toTable);
       else if (charge === "keys") followKeys(now);
       else followFinger(toTable);
+      if (charge === "keys" && hasWish && hasArrived(truth)) hasWish = false;
       return hasWish ? held : null;
     },
   };

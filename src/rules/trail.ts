@@ -9,6 +9,8 @@ export interface Trail {
   clear(x: number, z: number): void;
   /** The head has gone on to x, z in a straight line. */
   go(x: number, z: number): void;
+  /** Pushes what lies `reach` places to each side of a place aside, the most in the middle. */
+  shove(place: number, reach: number, byX: number, byZ: number): void;
   x(place: number): number;
   z(place: number): number;
 }
@@ -42,6 +44,13 @@ export function createTrail(): Trail {
       since += far - done;
       headX = x;
       headZ = z;
+    },
+    shove(place, reach, byX, byZ) {
+      for (let i = Math.max(0, place - reach); i <= Math.min(count - 1, place + reach); i++) {
+        const part = (1 - ((i - place) / reach) ** 2) ** 2, at = ((newest + i) % ROOM) * 2;
+        places[at]! += byX * part;
+        places[at + 1]! += byZ * part;
+      }
     },
     x: (place) => places[((newest + place) % ROOM) * 2]!,
     z: (place) => places[((newest + place) % ROOM) * 2 + 1]!,

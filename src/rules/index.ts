@@ -42,7 +42,7 @@ export function createRules(options: RulesOptions): Rules {
     length: 0, score: 0, best: options.best ?? 0, heat: 0, colours, fruit: null, press,
   };
   let random = createRandom(options.seed), told: GameEvent[] = [], heard: GameEvent[] = [];
-  const rim: Rim = { inside: 0, nx: 0, nz: 0 };
+  const rim: Rim = { inside: 0, nx: 0, nz: 0 }, held: Rim = { inside: 0, nx: 0, nz: 0 };
   let x = 0, z = 0, heading = 0, movedX = 0, movedZ = 0;
   /** What the rules hold for the body: a new tail grows into it, so that nobody is bitten by a place that was free just now. */
   let solid = 0;
@@ -86,7 +86,7 @@ export function createRules(options: RulesOptions): Rules {
   const halfAt = (behind: number) => 0.5 * Math.min(1, PRESS.tip + ((1 - PRESS.tip) * (solid - behind)) / PRESS.taper);
 
   /** Where the head is pressed by its own body, at most once from each side. */
-  const sides = [{ deep: 0, nx: 0, nz: 0 }, { deep: 0, nx: 0, nz: 0 }];
+  const sides = [{ deep: 0, nx: 0, nz: 0, place: 0 }, { deep: 0, nx: 0, nz: 0, place: 0 }];
   function feelSelf(): void {
     sides[0]!.deep = sides[1]!.deep = 0;
     const last = Math.min(trail.count - 2, Math.floor(solid / FINE));
@@ -100,7 +100,7 @@ export function createRules(options: RulesOptions): Rules {
       const nx = dx - (along * tx) / size, nz = dz - (along * tz) / size, near = Math.hypot(nx, nz) || 1e-6;
       const deep = 0.5 + halfAt(place * FINE + trail.since) - near;
       const side = sides[aheadX * nz - aheadZ * nx > 0 ? 0 : 1]!;
-      if (deep > side.deep) side.deep = deep, side.nx = nx / near, side.nz = nz / near;
+      if (deep > side.deep) side.deep = deep, side.nx = nx / near, side.nz = nz / near, side.place = place;
     }
   }
 
@@ -130,7 +130,7 @@ export function createRules(options: RulesOptions): Rules {
         const swim = far[cell]!, px = cellX(cell), pz = cellZ(cell);
         if (swim > most / strict || swim < least * (0.6 + 0.4 * strict)) continue;
         if (Math.abs(wrap(Math.atan2(pz - z, px - x) - heading)) > Math.PI - 1.6 * ease * strict) continue;
-        if (fromRim(dish, px, pz, rim).inside < radius + (0.7 + 1.2 * ease) * strict) continue;
+        if (fromRim(dish, px, pz, rim).inside < radius + (1.4 + 0.6 * ease) * strict) continue;
         const clear = radius + 0.5 + (0.35 + 0.6 * ease) * strict;
         let isFree = true;
         for (let i = 0; i < body.length && isFree; i += 2) isFree = Math.hypot(body[i]! - px, body[i + 1]! - pz) >= clear;
@@ -159,7 +159,22 @@ export function createRules(options: RulesOptions): Rules {
     return room;
   }
 
-  function move(speed: number): void {
+  function yieldAt(place: number, byX: number, byZ: number): void {
+    // The rim holds it.
+    if (fromRim(dish, trail.x(place) + byX, trail.z(place) + byZ, held).inside < 0.5) return;
+    trail.shove(place, Math.round(PRESS.yieldsOver / FINE), byX, byZ);
+  }
+
+  /** Whoever does not steer is led along by what the head slides on. */
+  function follow(): void {
+    const nx = x - press.x, nz = z - press.z, size = Math.hypot(nx, nz) || 1;
+    const into = -(Math.cos(heading) * nx + Math.sin(heading) * nz) / size;
+    if (into <= 0) return;
+    const side = Math.sign(Math.cos(heading) * nz - Math.sin(heading) * nx) || 1;
+    heading = wrap(heading + side * Math.min(into, PRESS.leads * TICK));
+  }
+
+  function move(speed: number, isSteered: boolean): void {
     const beforeX = x, beforeZ = z;
     x += Math.cos(heading) * speed * TICK;
     z += Math.sin(heading) * speed * TICK;
@@ -169,11 +184,12 @@ export function createRules(options: RulesOptions): Rules {
     const back = (speed * PRESS.slides) / PRESS.deep;
     let deepest = 0;
     press.against = "none";
-    const push = (deep: number, nx: number, nz: number, against: "rim" | "self") => {
+    const push = (deep: number, nx: number, nz: number, against: "rim" | "self", place: number) => {
       if (deep <= 0) return;
-      const out = Math.max(deep - PRESS.stop, back * deep * TICK);
-      x += nx * out;
-      z += nz * out;
+      const out = (deep > PRESS.stop ? speed : back * deep) * TICK, given = against === "self" ? PRESS.yields : 0;
+      x += nx * out * (1 - given);
+      z += nz * out * (1 - given);
+      if (given) yieldAt(place, -nx * out * given, -nz * out * given);
       if (deep - out <= deepest) return;
       deepest = deep - out;
       press.against = against;
@@ -181,8 +197,9 @@ export function createRules(options: RulesOptions): Rules {
       press.x = x - nx * half;
       press.z = z - nz * half;
     };
-    for (const side of sides) push(side.deep, side.nx, side.nz, "self");
-    push(rimDeep, rim.nx, rim.nz, "rim");
+    for (const side of sides) push(side.deep, side.nx, side.nz, "self", side.place);
+    push(rimDeep, rim.nx, rim.nz, "rim", 0);
+    if (!isSteered && deepest > 0 && deepest < PRESS.deep) follow();
     movedX = (x - beforeX) / TICK;
     movedZ = (z - beforeZ) / TICK;
     trail.go(x, z);
@@ -316,7 +333,7 @@ export function createRules(options: RulesOptions): Rules {
         if (truth.phase === "running") {
           const speed = speedNow();
           steer(wish, speed);
-          move(speed);
+          move(speed, !!wish);
           if (truth.phase !== "running") continue;
           eat();
           cool();
