@@ -35,7 +35,7 @@ const pop = ({ own, other, random }: Asked): Built => {
   const jelly = new Shape(), plant = new Shape(), second = (other?.dye ?? PITH) as Point, edge = -0.25 + 0.3 * random(), wave = TURN * random();
   lolly(jelly, plant, (a, b) => {
     const part = smooth(edge - 0.10, edge + 0.10, a + 0.10 * Math.sin(5 * b + wave));
-    return { dye: mixed(second, own, part), milk: 0.12, sugar: 0.10 };
+    return { dye: mixed(second, own, part), milk: 0.22, glow: 0.12, sugar: 0.10 };
   });
   return { jelly, plant };
 };
