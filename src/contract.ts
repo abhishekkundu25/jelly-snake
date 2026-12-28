@@ -142,7 +142,7 @@ export interface InnerJuice {
 export interface Juice {
   readonly inner: InnerJuice;
   /** One closed skin for all of it, with a colour for each vertex (red, green, blue, 255). The arrays may be longer than what counts. */
-  readonly skin: { readonly position: Float32Array; readonly normal: Float32Array; readonly colour: Uint8Array; readonly index: Uint32Array; readonly vertices: number; readonly indices: number };
+  readonly skin: { readonly position: Float32Array; readonly normal: Float32Array; readonly colour: Uint8Array; readonly index: Uint32Array; readonly vertices: number; readonly indices: number; /** Changes when any of it has changed. */ readonly version: number };
   step(dt: number, truth: Truth, lumps: readonly Lump[], body: SnakeBody, events: readonly GameEvent[]): void;
 }
 

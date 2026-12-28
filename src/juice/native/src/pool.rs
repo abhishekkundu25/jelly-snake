@@ -1,0 +1,500 @@
+//! Juice on the table, as its depth in the cells of a grid, and the share of each colour in that.
+//!
+//! What goes from cell to cell grows with the depth, so a deep pool runs and a thin one stands. The snake sweeps it aside.
+//! Small waves run over it. Its surface starts steeply at the edge, as that of a drop does.
+
+use crate::colour::{Mixer, NONE, Shares, one};
+use crate::lane::sqrt;
+use crate::loose::walls::{Ball, Walls, within};
+use crate::shape::Shape;
+use core::ptr::addr_of_mut;
+
+pub const WIDE: usize = 272;
+pub const CELL: f32 = 0.1;
+const ALL: usize = WIDE * WIDE;
+const TILE: usize = 8;
+const TILES: usize = WIDE / TILE;
+
+/// How readily it runs, and the depth at which it stands.
+const RUNS: f32 = 16.0;
+const STANDS: f32 = 0.034;
+/// The edge of what one sees.
+const EDGE: f32 = 0.016;
+/// How steeply it starts there.
+const ROUND: f32 = 0.05;
+/// What stays under the snake.
+const FILM: f32 = 0.004;
+const NO_ROOF: f32 = 9.0;
+/// Of small waves: how fast they are, and how long they last.
+const RIPPLE: f32 = 5.0;
+const RIPPLE_LASTS: f32 = 0.35;
+const NOBODY: u32 = u32::MAX;
+
+pub struct Pool {
+    pub depth: [f32; ALL],
+    share: [Shares; ALL],
+    was: [Shares; ALL],
+    /// What goes to the next cell along x and along z in a step, as a depth.
+    flux: [[f32; 2]; ALL],
+    /// How high the snake lets it stand, and the ball that says so.
+    roof: [f32; ALL],
+    under: [u16; ALL],
+    /// Whether a cell is in the dish.
+    inside: [bool; ALL],
+    grip: [f32; ALL],
+    ripple: [f32; ALL],
+    ripples: [f32; ALL],
+    /// Tiles with juice, and those and the ones around them.
+    wet: [bool; TILES * TILES],
+    lively: [bool; TILES * TILES],
+    live: [u16; TILES * TILES],
+    lives: usize,
+    roofed: [u32; ALL],
+    roofs: usize,
+    /// The depth as one sees it, less `EDGE`, and the height of the surface.
+    seen: [f32; ALL],
+    high: [f32; ALL],
+    vertex: [[u32; 3]; ALL],
+    seed: u32,
+    /// Seconds until it has come to rest.
+    pub moves: f32,
+}
+
+static mut POOL: Pool = unsafe { core::mem::zeroed() };
+pub fn pool() -> &'static mut Pool {
+    unsafe { &mut *addr_of_mut!(POOL) }
+}
+
+#[inline(always)]
+fn cell(a: f32) -> usize {
+    ((a * (1.0 / CELL) + 0.5 * WIDE as f32).max(1.0) as usize).min(WIDE - 2)
+}
+#[inline(always)]
+fn middle(i: usize) -> f32 {
+    (i as f32 + 0.5 - 0.5 * WIDE as f32) * CELL
+}
+#[inline(always)]
+fn tile(c: usize) -> usize {
+    (c % WIDE) / TILE + TILES * (c / WIDE / TILE)
+}
+
+/// The first cell of a tile.
+#[inline(always)]
+fn corner(t: usize) -> usize {
+    (t % TILES) * TILE + WIDE * TILE * (t / TILES)
+}
+
+impl Pool {
+    pub fn clear(&mut self) {
+        self.depth.fill(0.0);
+        self.share.fill(NONE);
+        self.ripple.fill(0.0);
+        self.ripples.fill(0.0);
+        self.roof.fill(NO_ROOF);
+        self.wet.fill(false);
+        self.lively.fill(false);
+        self.lives = 0;
+        for t in 0..TILES * TILES {
+            self.forget(t);
+        }
+        self.roofs = 0;
+        self.moves = 0.0;
+        self.seed = 7;
+    }
+
+    pub fn is_dry(&self) -> bool {
+        self.lives == 0
+    }
+
+    /// Lets it lie in a dish, and makes each place of that hold it a little differently.
+    pub fn lay(&mut self, dish: &[f32; 3]) {
+        for c in 0..ALL {
+            let (x, z) = (middle(c % WIDE), middle(c / WIDE));
+            self.inside[c] = within(dish, x, z).0 > 0.0 && (1..WIDE - 1).contains(&(c % WIDE)) && (1..WIDE - 1).contains(&(c / WIDE));
+            let sin = crate::inner::sin;
+            self.grip[c] = STANDS * (1.0 + 0.22 * sin(2.3 * x + 1.7 * sin(1.1 * z)) + 0.22 * sin(2.9 * z + 1.9 * sin(1.3 * x) + 2.0));
+        }
+    }
+
+    fn random(&mut self) -> f32 {
+        self.seed = self.seed.wrapping_mul(1664525).wrapping_add(1013904223);
+        (self.seed >> 8) as f32 / 16777216.0
+    }
+
+    #[inline(always)]
+    fn pour(&mut self, c: usize, depth: f32, share: Shares) {
+        let all = self.depth[c] + depth;
+        if all <= 0.0 {
+            return;
+        }
+        let part = depth / all;
+        for h in 0..2 {
+            self.share[c][h] = self.share[c][h] * (1.0 - part) + share[h] * part;
+        }
+        self.depth[c] = all;
+        self.wet[tile(c)] = true;
+    }
+
+    /// Adds juice around a place, with a dent where it came down.
+    pub fn add(&mut self, colour: u8, volume: f32, x: f32, z: f32, radius: f32, blow: f32) {
+        let (from_x, to_x, from_z, to_z) = (cell(x - radius), cell(x + radius), cell(z - radius), cell(z + radius));
+        let much = |c: usize| {
+            let (dx, dz) = (middle(c % WIDE) - x, middle(c / WIDE) - z);
+            (1.1 - (dx * dx + dz * dz) / (radius * radius)).max(0.0)
+        };
+        let mut sum = 0.0;
+        for j in from_z..=to_z {
+            for i in from_x..=to_x {
+                if self.inside[i + WIDE * j] {
+                    sum += much(i + WIDE * j);
+                }
+            }
+        }
+        if sum == 0.0 {
+            return;
+        }
+        for j in from_z..=to_z {
+            for i in from_x..=to_x {
+                let c = i + WIDE * j;
+                if self.inside[c] {
+                    self.pour(c, volume / (CELL * CELL) * much(c) / sum, one(colour as usize & 7));
+                    self.ripples[c] = (self.ripples[c] - blow * much(c)).max(-2.0);
+                }
+            }
+        }
+        self.moves = 1.0;
+    }
+
+    pub fn depth_at(&self, x: f32, z: f32) -> f32 {
+        let depth = self.depth[cell(x) + WIDE * cell(z)];
+        if depth > EDGE { depth } else { 0.0 }
+    }
+
+    /// Finds the tiles to work on.
+    fn look(&mut self) {
+        self.lives = 0;
+        for t in 0..TILES * TILES {
+            let was = self.lively[t];
+            let (x, z) = (t % TILES, t / TILES);
+            let mut any = false;
+            for j in z.max(1) - 1..=(z + 1).min(TILES - 1) {
+                for i in x.max(1) - 1..=(x + 1).min(TILES - 1) {
+                    any |= self.wet[i + TILES * j];
+                }
+            }
+            self.lively[t] = any;
+            if any {
+                self.live[self.lives] = t as u16;
+                self.lives += 1;
+            } else if was {
+                self.forget(t);
+            }
+        }
+    }
+
+    /// Nobody works on this tile any more, but its neighbours look at it.
+    fn forget(&mut self, t: usize) {
+        for c in (0..TILE).flat_map(|j| (0..TILE).map(move |i| corner(t) + i + WIDE * j)) {
+            (self.flux[c], self.seen[c], self.high[c], self.vertex[c]) = ([0.0; 2], -EDGE, 0.0, [NOBODY; 3]);
+        }
+    }
+
+    #[inline(always)]
+    fn cells(&self, mut each: impl FnMut(usize)) {
+        for &t in &self.live[..self.lives] {
+            let corner = corner(t as usize);
+            for j in 0..TILE {
+                for i in 0..TILE {
+                    each(corner + i + WIDE * j);
+                }
+            }
+        }
+    }
+
+    /// The snake puts it aside.
+    pub fn sweep(&mut self, walls: &Walls) {
+        for k in 0..self.roofs {
+            self.roof[self.roofed[k] as usize] = NO_ROOF;
+        }
+        self.roofs = 0;
+        for (i, &Ball { place: [x, y, z], radius, .. }) in walls.balls[..walls.count].iter().enumerate() {
+            // Nothing lies here, as nearly always.
+            let tiles = [cell(x - radius) / TILE, cell(x + radius) / TILE, cell(z - radius) / TILE, cell(z + radius) / TILE];
+            let mut wet = false;
+            for tz in tiles[2]..=tiles[3] {
+                for tx in tiles[0]..=tiles[1] {
+                    wet |= self.wet[tx + TILES * tz];
+                }
+            }
+            if !wet || y - radius > 0.15 {
+                continue;
+            }
+            for j in cell(z - radius)..=cell(z + radius) {
+                let dz = middle(j) - z;
+                for i_x in cell(x - radius)..=cell(x + radius) {
+                    let dx = middle(i_x) - x;
+                    let open = radius * radius - dx * dx - dz * dz;
+                    let c = i_x + WIDE * j;
+                    if open <= 0.0 {
+                        continue;
+                    }
+                    let roof = (y - sqrt(open)).max(FILM);
+                    if roof < self.roof[c] {
+                        if self.roof[c] == NO_ROOF {
+                            self.roofed[self.roofs] = c as u32;
+                            self.roofs += 1;
+                        }
+                        self.roof[c] = roof;
+                        self.under[c] = i as u16;
+                    }
+                }
+            }
+        }
+        for k in 0..self.roofs {
+            let c = self.roofed[k] as usize;
+            let over = self.depth[c] - self.roof[c];
+            if over < 0.002 {
+                continue;
+            }
+            let ball = walls.balls[self.under[c] as usize];
+            let (x, z) = (middle(c % WIDE), middle(c / WIDE));
+            let (mut dx, mut dz) = (x - ball.place[0] + 0.03 * ball.speed[0] + 0.02 * (self.random() - 0.5), z - ball.place[2] + 0.03 * ball.speed[2] + 0.02 * (self.random() - 0.5));
+            let far = sqrt(dx * dx + dz * dz).max(1e-4);
+            (dx, dz) = (dx / far, dz / far);
+            let low = (ball.place[1] - 0.13).clamp(0.0, ball.radius);
+            let out = sqrt(ball.radius * ball.radius - low * low) + CELL * (0.3 + 1.6 * self.random());
+            let to = cell(ball.place[0] + dx * out) + WIDE * cell(ball.place[2] + dz * out);
+            if !self.inside[to] {
+                continue;
+            }
+            self.depth[c] -= over;
+            self.pour(to, over, self.share[c]);
+            self.ripples[to] = (self.ripples[to] + 0.25).min(1.0);
+            self.moves = 1.0;
+        }
+    }
+
+    pub fn flow(&mut self, dt: f32) {
+        self.look();
+        if self.moves <= 0.0 || self.lives == 0 {
+            return;
+        }
+        self.moves -= dt;
+        let mut busy = false;
+        for _ in 0..2 {
+            busy |= self.run();
+        }
+        if busy {
+            self.moves = self.moves.max(0.3);
+        }
+        self.wave(dt);
+        self.look();
+    }
+
+    /// One step from cell to cell. Returns whether anything went anywhere.
+    fn run(&mut self) -> bool {
+        let me = addr_of_mut!(*self);
+        let mut most = 0f32;
+        // The lists are all of the same size, and no cell of a live tile next to the rim of the grid has juice.
+        unsafe {
+            (*me).cells(|c| {
+                let here = (*me).depth[c];
+                for (k, step) in [1, WIDE].into_iter().enumerate() {
+                    let mut q = 0.0;
+                    let n = c + step;
+                    if n < ALL && (*me).inside[c] && (*me).inside[n] {
+                        let there = (*me).depth[n];
+                        let (up, to) = if here > there { (c, n) } else { (n, c) };
+                        let (high, low) = ((*me).depth[up], (*me).depth[to]);
+                        let loose = high - (*me).grip[up];
+                        if loose > 0.0 && low < (*me).roof[to] {
+                            q = (RUNS * loose * (high - low)).min(0.2 * (high - low)).min((*me).roof[to] - low);
+                            most = most.max(q);
+                            if up == n {
+                                q = -q;
+                            }
+                        }
+                    }
+                    (*me).flux[c][k] = q;
+                }
+                (*me).was[c] = (*me).share[c];
+            });
+            if most < 2e-5 {
+                return false;
+            }
+            (*me).cells(|c| {
+                if !(*me).inside[c] {
+                    return;
+                }
+                let ins = [(c - 1, (*me).flux[c - 1][0]), (c - WIDE, (*me).flux[c - WIDE][1]), (c + 1, -(*me).flux[c][0]), (c + WIDE, -(*me).flux[c][1])];
+                let (mut all, mut gone) = (0.0, 0.0);
+                let mut mix = NONE;
+                for (from, q) in ins {
+                    if q > 0.0 {
+                        all += q;
+                        mix[0] += (*me).was[from][0] * q;
+                        mix[1] += (*me).was[from][1] * q;
+                    } else {
+                        gone -= q;
+                    }
+                }
+                let kept = ((*me).depth[c] - gone).max(0.0);
+                if all > 0.0 {
+                    let sum = 1.0 / (kept + all);
+                    (*me).share[c] = [((*me).was[c][0] * kept + mix[0]) * sum, ((*me).was[c][1] * kept + mix[1]) * sum];
+                    if kept + all > 0.001 {
+                        (*me).wet[tile(c)] = true;
+                    }
+                }
+                (*me).high[c] = kept + all;
+            });
+            (*me).cells(|c| {
+                if (*me).inside[c] {
+                    (*me).depth[c] = (*me).high[c];
+                }
+            });
+        }
+        most > 1e-4
+    }
+
+    /// Small waves, on what is deep enough for them.
+    fn wave(&mut self, dt: f32) {
+        let me = addr_of_mut!(*self);
+        let h = 0.5 * dt.min(1.0 / 50.0);
+        let push = h * RIPPLE * RIPPLE / (CELL * CELL);
+        let keep = 1.0 - h / RIPPLE_LASTS;
+        unsafe {
+            for _ in 0..2 {
+                (*me).cells(|c| {
+                    if (*me).depth[c] < EDGE || !(*me).inside[c] {
+                        ((*me).ripples[c], (*me).ripple[c]) = (0.0, 0.0);
+                        return;
+                    }
+                    let here = (*me).ripple[c];
+                    let at = |n: usize| if (*me).depth[n] < EDGE { here } else { (*me).ripple[n] };
+                    let bend = at(c - 1) + at(c + 1) + at(c - WIDE) + at(c + WIDE) - 4.0 * here;
+                    (*me).ripples[c] = ((*me).ripples[c] + push * bend - 160.0 * h * here) * keep;
+                });
+                (*me).cells(|c| (*me).ripple[c] = ((*me).ripple[c] + h * (*me).ripples[c]).clamp(-0.03, 0.03));
+            }
+        }
+    }
+
+    /// Takes this much of its depth away.
+    pub fn dry(&mut self, depth: f32) {
+        let me = addr_of_mut!(*self);
+        unsafe {
+            for k in 0..self.lives {
+                let t = self.live[k] as usize;
+                let corner = corner(t);
+                let mut any = false;
+                for c in (0..TILE).flat_map(|j| (0..TILE).map(move |i| corner + i + WIDE * j)) {
+                    let left = (*me).depth[c] - depth;
+                    (*me).depth[c] = if left < 0.001 { 0.0 } else { left };
+                    any |= left > 0.001;
+                }
+                self.wet[t] = any;
+            }
+        }
+        self.look();
+    }
+
+    /// Adds its surface to the shape.
+    pub fn draw(&mut self, shape: &mut Shape) {
+        let me = addr_of_mut!(*self);
+        let mixer = Mixer::new();
+        const AROUND: [(usize, f32); 9] = [(0, 1.0), (1, 2.0), (2, 1.0), (WIDE, 2.0), (WIDE + 1, 4.0), (WIDE + 2, 2.0), (2 * WIDE, 1.0), (2 * WIDE + 1, 2.0), (2 * WIDE + 2, 1.0)];
+        unsafe {
+            (*me).cells(|c| {
+                (*me).vertex[c] = [NOBODY; 3];
+                let mut sum = 0.0;
+                if c > WIDE && c < ALL - WIDE - 1 {
+                    for (k, m) in AROUND {
+                        sum += (*me).depth[c - WIDE - 1 + k] * m;
+                    }
+                }
+                let over = sum * (1.0 / 16.0) - EDGE;
+                (*me).seen[c] = over;
+                (*me).high[c] = if over > 0.0 { sqrt(over * (over + ROUND)) + (*me).ripple[c] * (over * 40.0).min(1.0) } else { 0.0 };
+            });
+            let colour = |c: usize| {
+                let mut mix = NONE;
+                for (k, m) in AROUND {
+                    let n = c - WIDE - 1 + k;
+                    let much = m * (*me).depth[n];
+                    mix[0] += (*me).share[n][0] * much;
+                    mix[1] += (*me).share[n][1] * much;
+                }
+                mixer.bytes(mix, 255)
+            };
+            let slope = |list: &[f32; ALL], c: usize| ((list[c + 1] - list[c - 1]) * (0.5 / CELL), (list[c + WIDE] - list[c - WIDE]) * (0.5 / CELL));
+            (*me).cells(|c| {
+                if (*me).seen[c] <= 0.0 {
+                    return;
+                }
+                let (gx, gz) = slope(&(*me).high, c);
+                let long = 1.0 / sqrt(gx * gx + gz * gz + 1.0);
+                let (x, y, z) = (middle(c % WIDE), (*me).high[c].max(0.004), middle(c / WIDE));
+                let paint = colour(c);
+                (*me).vertex[c][0] = shape.put([x, y, z], [-gx * long, long, -gz * long], paint);
+                shape.put([x, 0.002, z], [0.0, -1.0, 0.0], paint);
+                // Where the edge goes between this one and one of the four next to it.
+                for (n, k, own) in [(c + 1, 1, c), (c - 1, 1, c - 1), (c + WIDE, 2, c), (c - WIDE, 2, c - WIDE)] {
+                    if (*me).seen[n] > 0.0 {
+                        continue;
+                    }
+                    let part = (*me).seen[c] / ((*me).seen[c] - (*me).seen[n]);
+                    let (ox, oz) = (middle(n % WIDE) - x, middle(n / WIDE) - z);
+                    let (gx, gz) = slope(&(*me).seen, c);
+                    let steep = 1.0 / sqrt(gx * gx + gz * gz).max(1e-5);
+                    let at = [x + ox * part, 0.002, z + oz * part];
+                    (*me).vertex[own][k] = shape.put(at, [-gx * steep * 0.93, 0.36, -gz * steep * 0.93], paint);
+                    shape.put(at, [0.0, -1.0, 0.0], paint);
+                }
+            });
+            (*me).cells(|c| {
+                if c + WIDE + 1 >= ALL {
+                    return;
+                }
+                let v = &(*me).vertex;
+                let round = [v[c][0], v[c][2], v[c + WIDE][0], v[c + WIDE][1], v[c + WIDE + 1][0], v[c + 1][2], v[c + 1][0], v[c][1]];
+                let mut ring = [0; 8];
+                let mut count = 0;
+                let corner = |k: usize| round[k] != NOBODY;
+                for k in 0..8 {
+                    // An edge has a vertex only where one of its ends is dry.
+                    if round[k] != NOBODY && (k % 2 == 0 || corner(k - 1) != corner((k + 1) % 8)) {
+                        ring[count] = round[k];
+                        count += 1;
+                    }
+                }
+                for k in 2..count {
+                    shape.face([ring[0], ring[k - 1], ring[k]]);
+                    shape.face([ring[0] + 1, ring[k] + 1, ring[k - 1] + 1]);
+                }
+            });
+        }
+    }
+
+    /// Lets colours that lie beside each other keep to themselves.
+    pub fn part(&mut self, dt: f32) {
+        let me = addr_of_mut!(*self);
+        unsafe {
+            (*me).cells(|c| {
+                if (*me).depth[c] == 0.0 {
+                    return;
+                }
+                let share = (*me).share[c];
+                let square = [share[0].by(share[0]), share[1].by(share[1])];
+                let whole = |s: Shares| {
+                    let a = s[0] + s[1];
+                    a.x() + a.y() + a.z() + a.w()
+                };
+                let mean = whole(square);
+                let next = [share[0] + (square[0] - share[0] * mean) * (3.0 * dt), share[1] + (square[1] - share[1] * mean) * (3.0 * dt)];
+                let sum = 1.0 / whole(next).max(1e-6);
+                (*me).share[c] = [next[0] * sum, next[1] * sum];
+            });
+        }
+    }
+}

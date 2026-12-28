@@ -3,8 +3,8 @@ import type { GameEvent, InnerJuice, Lump, SnakeBody, Truth } from "../contract"
 /** The same as in native/src/inner.rs. */
 const REACH = 128, PER = 12, LANES = 16, ROW_PER = 8, MOST_LUMPS = 16, MOST_BUBBLES = 160;
 const RAINBOW = 8, LIGHT = 9;
-/** Numbers of the spine in one place, and places in a width. */
-const SPINE = 4, SPINE_PER = 4;
+/** Places of the spine in a width. */
+const SPINE_PER = 4;
 /** The sideways acceleration at which juice leans half as far as it can, in widths a second twice. */
 const HALF = 60;
 /** Seconds over which it is smoothed. */
@@ -18,10 +18,10 @@ export interface InnerKernel {
   inner_wave(): number;
   inner_bubble(): number;
   inner_lump(): number;
-  inner_palette(): number;
   inner_worn(): number;
   inner_owner(): number;
   inner_sway(): number;
+  inner_press(): number;
   inner_reset(kinds: number): void;
   inner_wake(): void;
   inner_step(dt: number, length: number, lumps: number, heat: number): number;
@@ -42,22 +42,20 @@ export class Inner implements InnerJuice {
   bubbleCount = 0;
   private readonly worn: Uint8Array;
   private readonly sway: Float32Array;
+  private readonly press: Float32Array;
   private readonly lump: Float32Array;
   private readonly lumpColour: Int32Array;
   private readonly known: Known[] = Array.from({ length: MOST_LUMPS }, () => ({ at: 0, colour: 0, phase: 0, rare: false, seen: false, used: false }));
-  /** Places and speeds of the spine in the last step, x and z in turn, and how it is pushed sideways. */
-  private readonly place = new Float32Array(2 * REACH * SPINE_PER);
-  private readonly speed = new Float32Array(2 * REACH * SPINE_PER);
+  /** Of each place of the spine: how it is flung sideways, and how much it was drawn out in the last step. */
   private readonly side = new Float32Array(REACH * SPINE_PER);
-  /** How many places of the spine are known, and since how many steps. */
-  private spine = 0;
-  private steps = 0;
+  private readonly stretch = new Float32Array(REACH * SPINE_PER);
+  private isFresh = true;
   /** Where the wave of a new best is, or below 0. */
   private best = -1;
   private seed = 1;
   private begun = false;
 
-  constructor(private readonly kernel: InnerKernel, private readonly palette: readonly (readonly [number, number, number])[]) {
+  constructor(private readonly kernel: InnerKernel, /** So many colours are in the rainbow. */ private readonly kinds: number) {
     const { buffer } = kernel.memory;
     this.dye = new Uint8Array(buffer, kernel.inner_dye(), 4 * REACH * PER * LANES);
     this.wave = new Float32Array(buffer, kernel.inner_wave(), 4 * REACH * ROW_PER);
@@ -66,8 +64,7 @@ export class Inner implements InnerJuice {
     this.sway = new Float32Array(buffer, kernel.inner_sway(), REACH * ROW_PER);
     this.lump = new Float32Array(buffer, kernel.inner_lump(), 6 * MOST_LUMPS);
     this.lumpColour = new Int32Array(buffer, kernel.inner_lump(), 6 * MOST_LUMPS);
-    const colours = new Float32Array(buffer, kernel.inner_palette(), 32);
-    palette.forEach((colour, k) => colours.set(colour, 4 * k));
+    this.press = new Float32Array(buffer, kernel.inner_press(), REACH * ROW_PER);
     // Two colours meet in tongues that reach into each other.
     const owner = new Uint8Array(buffer, kernel.inner_owner(), REACH * PER * LANES);
     for (let c = 0; c < REACH * PER; c++)
@@ -116,12 +113,12 @@ export class Inner implements InnerJuice {
 
   private reset(): void {
     this.begun = true;
-    this.steps = 0;
+    this.isFresh = true;
     this.best = -1;
     this.side.fill(0);
     this.sway.fill(0);
     for (const known of this.known) known.used = false;
-    this.kernel.inner_reset(this.palette.length);
+    this.kernel.inner_reset(this.kinds);
   }
 
   private wear(colours: readonly number[]): void {
@@ -153,29 +150,19 @@ export class Inner implements InnerJuice {
     this.lumpColour[k + 3] = colour;
   }
 
-  /** How strongly each place of the body is pushed sideways, from how its spine has moved. */
-  private lean(dt: number, { spine, spineCount }: SnakeBody): void {
-    const { place, speed, side, sway } = this, count = Math.min(spineCount, REACH * SPINE_PER);
-    const soon = 1 - Math.exp(-dt / SMOOTH), known = Math.min(count, this.spine);
-    for (let i = 0; i < count; i++) {
-      const x = spine[SPINE * i]!, z = spine[SPINE * i + 2]!;
-      const vx = (x - place[2 * i]!) / dt, vz = (z - place[2 * i + 1]!) / dt;
-      // A jump, as with a new round, is no push.
-      const isKnown = i < known && this.steps > 1 && Math.abs(vx) + Math.abs(vz) < 60;
-      const ax = isKnown ? (vx - speed[2 * i]!) / dt : 0, az = isKnown ? (vz - speed[2 * i + 1]!) / dt : 0;
-      const a = SPINE * Math.max(0, i - 1), b = SPINE * Math.min(count - 1, i + 1);
-      const tx = spine[a]! - spine[b]!, tz = spine[a + 2]! - spine[b + 2]!, long = Math.hypot(tx, tz) || 1;
-      side[i]! += ((ax * tz - az * tx) / long - side[i]!) * soon;
-      place[2 * i] = x, place[2 * i + 1] = z;
-      speed[2 * i] = i < known && this.steps > 0 ? vx : 0, speed[2 * i + 1] = i < known && this.steps > 0 ? vz : 0;
-    }
-    this.spine = count;
-    this.steps++;
+  /** How strongly each place of the body is flung sideways, and how quickly it is pressed together. */
+  private lean(dt: number, { spineCount, spineSway, spineStretch }: SnakeBody): void {
+    const { side, stretch, sway, press } = this, count = Math.min(spineCount, REACH * SPINE_PER);
     if (count === 0) return;
+    const soon = 1 - Math.exp(-dt / SMOOTH);
+    for (let i = 0; i < count; i++) side[i]! += (spineSway[i]! - side[i]!) * soon;
     for (let r = 0; r < sway.length; r++) {
-      const push = side[Math.min(count - 1, Math.round(((r + 0.5) / ROW_PER) * SPINE_PER))]!;
+      const i = Math.min(count - 1, Math.round(((r + 0.5) / ROW_PER) * SPINE_PER)), push = side[i]!;
       sway[r] = (1.3 * push) / (Math.abs(push) + HALF);
+      press[r] = this.isFresh ? 0 : Math.max(-6, Math.min(6, (stretch[i]! - spineStretch[i]!) / dt));
     }
+    stretch.set(spineStretch.subarray(0, count));
+    this.isFresh = false;
   }
 
   private random(): number {

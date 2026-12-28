@@ -5,6 +5,7 @@
 //! back at the walls, and rolls that take turns. Both come from a stream function, so nothing is squeezed together.
 //! A colour is not mixed but has a share of each place, and the largest share grows until it has the place for itself.
 
+use crate::colour::{Mixer, one};
 use crate::lane::{Four, V, sqrt};
 use core::ptr::addr_of_mut;
 
@@ -24,6 +25,8 @@ const WAVE_FADES: f32 = 1.5;
 /// How fast it swings sideways, and what part of a swing is lost in a radian.
 const SWING: f32 = 6.2831853 * 2.4;
 const LOST: f32 = 0.085;
+/// How much higher it stands where the body is pressed to half its length.
+const SQUEEZE: f32 = 0.35;
 /// Neighbours along the body take each other along.
 const TOGETHER: f32 = 9.0;
 /// Seconds that a jet and the rolls last.
@@ -67,14 +70,14 @@ pub struct Inner {
     pub wave: [[f32; 4]; ROWS],
     pub bubble: [Bubble; MOST_BUBBLES],
     pub lump: [Lump; MOST_LUMPS],
-    /// Of each colour.
-    pub palette: [[f32; 4]; 8],
     /// Colour of each width.
     pub worn: [u8; REACH],
     /// Which width a cell takes its colour from.
     pub owner: [u8; CELLS],
     /// Sideways acceleration at each row, towards across > 0, already between -1 and 1.
     pub sway: [f32; ROWS],
+    /// How quickly the body is pressed together there, as a part of its length in a second.
+    pub press: [f32; ROWS],
 
     height: [f32; ROWS],
     along: [f32; ROWS + 1],
@@ -112,7 +115,7 @@ macro_rules! addresses {
         }
     )* };
 }
-addresses!(inner_dye = dye, inner_wave = wave, inner_bubble = bubble, inner_lump = lump, inner_palette = palette, inner_worn = worn, inner_owner = owner, inner_sway = sway);
+addresses!(inner_dye = dye, inner_wave = wave, inner_bubble = bubble, inner_lump = lump, inner_worn = worn, inner_owner = owner, inner_sway = sway, inner_press = press);
 
 /// Good to 0.001 everywhere.
 pub fn sin(x: f32) -> f32 {
@@ -156,19 +159,6 @@ pub extern "C" fn inner_reset(kinds: usize) {
 #[inline(always)]
 fn home(w: &Inner, cell: usize) -> [V; 2] {
     one(w.worn[w.owner[cell] as usize] as usize)
-}
-
-/// All of a place for one colour.
-#[inline(always)]
-fn one(colour: usize) -> [V; 2] {
-    const ONE: [V; 5] = [
-        V(core::arch::wasm32::f32x4(1.0, 0.0, 0.0, 0.0)),
-        V(core::arch::wasm32::f32x4(0.0, 1.0, 0.0, 0.0)),
-        V(core::arch::wasm32::f32x4(0.0, 0.0, 1.0, 0.0)),
-        V(core::arch::wasm32::f32x4(0.0, 0.0, 0.0, 1.0)),
-        V::ZERO,
-    ];
-    if colour < 4 { [ONE[colour], V::ZERO] } else { [V::ZERO, ONE[colour & 3]] }
 }
 
 /// The colours of the body have changed.
@@ -245,7 +235,7 @@ fn surface(w: &mut Inner, dt: f32, rows: usize) {
     w.along[0] = 0.0;
     w.along[rows] = 0.0;
     for r in 0..rows {
-        w.height[r] = (w.height[r] - dt * ROW_PER as f32 * (w.along[r + 1] - w.along[r])) * left(dt, 3.0);
+        w.height[r] = (w.height[r] - dt * ROW_PER as f32 * (w.along[r + 1] - w.along[r]) + dt * SQUEEZE * w.press[r]) * left(dt, 3.0);
     }
     let spring = SWING * SWING;
     for r in 0..rows {
@@ -485,31 +475,14 @@ fn soften(w: &mut Inner, columns: usize) {
     }
 }
 
-/// The colours as the picture gets them. Between two of them there is no brown: what lies there is as colourful as both.
+/// The colours as the picture gets them.
 fn show(w: &mut Inner, columns: usize) {
-    let mut rgb = [V::ZERO; 8];
-    for (k, colour) in rgb.iter_mut().enumerate() {
-        let [r, g, b, _] = w.palette[k];
-        *colour = V(core::arch::wasm32::f32x4(r, g, b, r.max(g).max(b) - r.min(g).min(b)));
-    }
-    let lanes = |v: V| [v.x(), v.y(), v.z(), v.w()];
     soften(w, columns);
+    let mixer = Mixer::new();
     for l in 0..LANES {
         for c in 0..columns {
             let k = c + COLUMNS * l;
-            let share = w.was[k];
-            let (a, b) = (lanes(share[0].by(share[0])), lanes(share[1].by(share[1])));
-            let mut sum = V::ZERO;
-            let mut all = 0.0001;
-            for n in 0..4 {
-                sum += rgb[n] * a[n] + rgb[n + 4] * b[n];
-                all += a[n] + b[n];
-            }
-            let [r, g, b, vivid] = lanes(sum * (1.0 / all));
-            let (high, low) = (r.max(g).max(b), r.min(g).min(b));
-            let more = (vivid / (high - low).max(0.02)).clamp(1.0, 2.5);
-            let byte = |v: f32| ((high + (v - high) * more).clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
-            w.dye[k] = [byte(r), byte(g), byte(b), (w.fresh[k].min(1.0) * 255.0) as u8];
+            w.dye[k] = mixer.bytes(w.was[k], (w.fresh[k].min(1.0) * 255.0) as u8);
         }
         let end = w.dye[columns - 1 + COLUMNS * l];
         w.dye[COLUMNS * l + columns..COLUMNS * (l + 1)].fill(end);
