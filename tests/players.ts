@@ -4,7 +4,7 @@ import { createHand, type ToTable } from "../src/hand/index.ts";
 import { clampInto, fromRim } from "../src/rules/dish.ts";
 import { createRules, NUMBERS, wrap } from "../src/rules/index.ts";
 import { createRandom } from "../src/rules/random.ts";
-import { measureRoom } from "../src/rules/room.ts";
+import { measureRoom, type Room } from "../src/rules/room.ts";
 
 const PICTURE = 1 / 60, GLANCE = 1 / 30, LONGEST = 400;
 /** Points of the screen for a width. */
@@ -85,6 +85,7 @@ function plan(truth: Rules["truth"], then: Going, late: number, { clear, ahead: 
   const field = fruit ? measureRoom(dish, lasting, 0.95, fruit.x, fruit.z) : null;
   const choices: Spot[] = [];
   if (fruit) choices.push(fruit);
+  if (field) choices.push(...seenOnTheWay(field, then));
   for (let i = 0; i < 20; i++) {
     const angle = then.heading + (i / 20) * 2 * Math.PI;
     choices.push(clampInto(dish, then.x + Math.cos(angle) * 5, then.z + Math.sin(angle) * 5, 0.6));
@@ -111,6 +112,28 @@ function plan(truth: Rules["truth"], then: Going, late: number, { clear, ahead: 
     if (cost < least) least = cost, best = choice;
   }
   return best;
+}
+
+/** Places along the shortest way to the fruit, as far as one sees them straight from here. */
+function seenOnTheWay(room: Room, from: Spot): Spot[] {
+  let cell = room.at(from.x, from.z);
+  const spots: Spot[] = [];
+  for (let i = 0; i < 60 && room.far[cell]! > 0; i++) {
+    const column = cell % room.columns, row = Math.floor(cell / room.columns);
+    let next = cell;
+    for (let r = Math.max(0, row - 1); r <= Math.min(room.rows - 1, row + 1); r++)
+      for (let c = Math.max(0, column - 1); c <= Math.min(room.columns - 1, column + 1); c++) if (room.far[c + r * room.columns]! < room.far[next]!) next = c + r * room.columns;
+    if (next === cell) break;
+    cell = next;
+    const spot = { x: room.x(cell), z: room.z(cell) };
+    if (i % 4 === 3 && isOpen(room, from, spot)) spots.push(spot);
+  }
+  return spots;
+}
+function isOpen(room: Room, from: Spot, to: Spot): boolean {
+  const steps = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 0.4);
+  for (let i = 1; i < steps; i++) if (room.far[room.at(from.x + ((to.x - from.x) * i) / steps, from.z + ((to.z - from.z) * i) / steps)] === Infinity) return false;
+  return true;
 }
 
 const circle = (radius: number): Aim => (_, time) => {

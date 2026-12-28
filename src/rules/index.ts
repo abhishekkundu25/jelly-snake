@@ -124,13 +124,14 @@ export function createRules(options: RulesOptions): Rules {
     const { far, x: cellX, z: cellZ } = measureRoom(dish, body.slice(6), 0.95, x, z);
     // The first ones lie in the open and near by, later ones wherever there is room.
     const ease = Math.max(0, 1 - eaten / 12), [least, most] = eaten < 5 ? FRUIT.near : FRUIT.far;
-    for (const strict of [1, 0.6, 0.25]) {
+    for (const strict of [1, 0.6, 0.25, 0]) {
       const choices: number[] = [];
       for (let cell = 0; cell < far.length; cell++) {
         const swim = far[cell]!, px = cellX(cell), pz = cellZ(cell);
-        if (swim > most / strict || swim < least * (0.6 + 0.4 * strict)) continue;
+        // At last it may also lie where there is no way to just now: the snake moves on and opens one.
+        if (strict ? swim > most / strict || swim < least * (0.6 + 0.4 * strict) : Math.hypot(px - x, pz - z) < least) continue;
         if (Math.abs(wrap(Math.atan2(pz - z, px - x) - heading)) > Math.PI - 1.6 * ease * strict) continue;
-        if (fromRim(dish, px, pz, rim).inside < radius + (1.4 + 0.6 * ease) * strict) continue;
+        if (fromRim(dish, px, pz, rim).inside < radius + 0.3 + (1.1 + 0.6 * ease) * strict) continue;
         const clear = radius + 0.5 + (0.35 + 0.6 * ease) * strict;
         let isFree = true;
         for (let i = 0; i < body.length && isFree; i += 2) isFree = Math.hypot(body[i]! - px, body[i + 1]! - pz) >= clear;

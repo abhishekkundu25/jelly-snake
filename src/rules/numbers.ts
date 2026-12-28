@@ -3,7 +3,7 @@ export const NUMBERS = {
   dish: { long: 24, short: 15, corner: 3 },
   start: { length: 4, speed: 6.5 },
   /** The speed goes towards `top`; after `over` points a bit less than two thirds of the way is done. */
-  speed: { top: 9, over: 40 },
+  speed: { top: 8.5, over: 40 },
   /** Radius of the middle of the snake in its tightest turn. A U-turn then lies side by side with itself. */
   turn: 0.6,
   /** Whoever wants to go back turns to the side with more room, when it is this far round. */
@@ -24,7 +24,7 @@ export const NUMBERS = {
     first: 5.5,
     /** So far one swims to a fruit: the first few, and later. */
     near: [4, 8.5],
-    far: [7, 20],
+    far: [8.5, 24],
   },
   /** Bites within `within` seconds make it hotter by one of `steps`, then it cools by `fade` steps a second. */
   heat: { steps: 8, within: 3, fade: 1.1 },
@@ -34,7 +34,7 @@ export const NUMBERS = {
   press: {
     /** So deep and so long is a bite. */
     deep: 0.35,
-    long: 0.2,
+    long: 0.28,
     /** Nothing gets in further than this. */
     stop: 0.44,
     /** Sine of the steepest angle at which the head slides off by itself. */
@@ -45,7 +45,7 @@ export const NUMBERS = {
     yieldsOver: 1.6,
     /** Whoever pushes so hard that less than `stuck` of the speed is left is bitten after a while too. */
     stuck: 0.4,
-    stuckLong: 0.45,
+    stuckLong: 0.6,
     /** So quickly the head is led along by what it slides on, if nobody steers. Radians a second. */
     leads: 4,
     /** The snake cannot touch what lies less than this behind its head. */
