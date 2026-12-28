@@ -17,19 +17,7 @@ export function score(ctx: BaseAudioContext, melody = melodyOf("orchard", 0)) {
   const band = voices(ctx);
   let bite = 0;
   let reply: { time: number; x: number; degree: number } | undefined;
-  function enter(next: Melody) {
-    melody = next;
-    bite = 0;
-  }
-
-  function opened(at: number, next: Melody) {
-    clear(at);
-    [0, 3, 5, 8].forEach((d, i) => {
-      band.answer(next.voice, at + [0, .066, .122, .23][i], -.48 + i * .32, pitch(next, 0, d), .16);
-    });
-    return band.until;
-  }
-
+  let from: Melody["voice"] | undefined;
   let place = -1, time = 0, nextRub = 0, nextBubble = 0, deepest = 0;
   let coil = false, pressedX = 0;
   let wave: { start: number; next: number; best: boolean; place: number } | undefined;
@@ -37,8 +25,15 @@ export function score(ctx: BaseAudioContext, melody = melodyOf("orchard", 0)) {
   let ending: { elapsed: number; duration: number; next: number; positions: Float32Array } | undefined;
   const chords: { time: number; x: number; f: number; gain: number; attack: number; decay: number }[] = [];
 
+  function enter(next: Melody, audible = true) {
+    from = audible ? melody.voice : undefined;
+    melody = next;
+    bite = 0;
+  }
+
   function clear(at: number, immediate = false) {
     band.stop(at, immediate);
+    from = undefined;
     wave = release = ending = reply = undefined;
     coil = false;
     place = -1;
@@ -53,6 +48,15 @@ export function score(ctx: BaseAudioContext, melody = melodyOf("orchard", 0)) {
   }
 
   function hear(at: number, dt: number, truth: Truth, lumps: readonly Lump[], body: SnakeBody, events: readonly GameEvent[], previous: Truth["phase"]) {
+    // An entry over the end picture reveals an unlock. An entry with start washes into play.
+    const previousVoice = from;
+    from = undefined;
+    if (previousVoice && previous === "over" && truth.phase === "over") {
+      clear(at);
+      [0, 3, 5, 8].forEach((d, i) => {
+        band.answer(melody.voice, at + [0, .066, .122, .23][i], -.48 + i * .32, pitch(melody, 0, d), .16);
+      });
+    }
     time += dt;
     const width = truth.dish.halfWidth;
     if (place < 0) place = Math.min(4, Math.floor(truth.length / 25));
@@ -68,7 +72,9 @@ export function score(ctx: BaseAudioContext, melody = melodyOf("orchard", 0)) {
           clear(at);
           place = Math.min(4, Math.floor(truth.length / 25));
           bite = 0;
-          if (previous === "bitten" || previous === "over") band.wash(at, head, melody.roots[place]);
+          if (previous === "bitten" || previous === "over") {
+            band.again(at, head, melody.roots[place], !!previousVoice && previousVoice !== melody.voice);
+          }
           break;
         case "gulp": {
           const degree = Math.round(truth.heat * 8);
@@ -213,5 +219,5 @@ export function score(ctx: BaseAudioContext, melody = melodyOf("orchard", 0)) {
     return band.until;
   }
 
-  return { hear, clear, enter, opened };
+  return { hear, clear, enter };
 }

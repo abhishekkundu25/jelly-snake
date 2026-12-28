@@ -61,17 +61,30 @@ function moments() {
   });
 }
 
-async function render({ rate, take }) {
-  const { frames, summary } = Array.isArray(take) ? { frames: take } : window.snake.record(take);
+function transitions() {
+  return Array.from({ length: 300 }, (_, i) => ({
+    family: i === 30 ? "midnight" : i === 210 ? "sweets" : undefined,
+    events: i === 90 || i === 210 ? [{ kind: "start" }] : i === 120 || i === 240 ? [{ kind: "gulp", fruit: {} }] : [],
+    truth: { phase: i < 90 || (i >= 180 && i < 210) ? "over" : "running", heat: 0, length: 4, score: 0,
+      dish: { halfWidth: 12 }, head: { x: 0 }, press: { depth: 0, against: "none" } },
+    body: { spineCount: 0, touches: [] }, lumps: [],
+  }));
+}
+
+async function render({ rate, take, family, worldSeed }) {
+  if (!Array.isArray(take) && window.round?.summary.seed !== take) window.round = window.snake.record(take);
+  const { frames, summary } = Array.isArray(take) ? { frames: take } : window.round;
   let seed = 247;
   Math.random = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
   const ctx = new OfflineAudioContext(2, (frames.length + 120) * rate / 60, rate);
   const music = window.snake.score(ctx);
+  if (family) music.enter(window.snake.melodyOf(family, worldSeed));
   const times = [];
   for (let i = 0; i < frames.length + 120; i++) {
     const { truth, lumps, body, events } = frames[i] ?? frames.at(-1);
     const previous = frames[i - 1]?.truth.phase ?? "waiting";
     const start = performance.now();
+    if (frames[i]?.family) music.enter(window.snake.melodyOf(frames[i].family, 0));
     music.hear(i / 60 + .004, 1 / 60, truth, lumps, body, i < frames.length ? events : [], previous);
     times.push(performance.now() - start);
   }
@@ -186,6 +199,39 @@ function checkMoments(pcm) {
   console.log({ graze, close, feastTailPanDb: side(2.1), bestHeadPanDb: side(3.05), bestTailPanDb: side(4.14) });
 }
 
+function checkTransitions(pcm) {
+  const width = (time, duration) => {
+    let side = 0;
+    for (let i = Math.round(time * rate); i < (time + duration) * rate; i++) side += (pcm[i * 2] - pcm[i * 2 + 1]) ** 2;
+    return 10 * Math.log10(side / (duration * rate));
+  };
+  assert.equal(rms(pcm, 0, .49), -Infinity);
+  assert.ok(rms(pcm, .52, .05) > -34 && rms(pcm, .74, .05) > -34, "unlock sounds across the phrase");
+  assert.equal(rms(pcm, 1.2, .25), -Infinity, "unlock plays once");
+  assert.ok(width(1.5, .24) < -90, "staying in the opened family gives only the centred bloop");
+  assert.ok(width(3.5, .24) > -52, "wash crosses the field");
+  assert.ok(width(2.07, .15) > -44 && width(4.07, .15) < -90, "only the centred glass bite rings in stereo");
+  assert.equal(rms(pcm, 5.5, .4), -Infinity);
+}
+
+async function checkRhythm(page) {
+  // Same D and same wet bite. The large leap in the second tune brings the reply forward.
+  const take = Array.from({ length: 30 }, (_, i) => ({
+    events: i === 0 ? [{ kind: "gulp", fruit: {} }] : [],
+    truth: { phase: "running", heat: 0, length: 4, dish: { halfWidth: 12 }, head: { x: 0 }, press: { depth: 0, against: "none" } },
+    body: { spineCount: 0, touches: [] }, lumps: [],
+  }));
+  const first = async worldSeed => {
+    const { data } = await page.evaluate(render, { rate, take, family: "orchard", worldSeed });
+    const bytes = Buffer.from(data, "base64");
+    return new Float32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4);
+  };
+  const a = await first(0), b = await first(12);
+  const difference = a.map((sample, i) => sample - b[i]);
+  assert.equal(rms(difference, 0, .15), -Infinity);
+  assert.ok(rms(difference, .16, .05) > -32, "the seed changes the answering rhythm in the same key");
+}
+
 async function checkDevice(page) {
   await page.evaluate(() => {
     window.AudioContext = class extends AudioContext {
@@ -241,14 +287,18 @@ console.log(engine === webkit ? "WebKit" : "Chromium", { packed });
 const browser = await engine.launch();
 try {
   const page = await browser.newPage({ hasTouch: true });
-  await page.route("http://127.0.0.1:5215/", route => route.fulfill({ contentType: "text/html", body: "<!doctype html>",
+  await page.route("http://127.0.0.1:5223/", route => route.fulfill({ contentType: "text/html", body: "<!doctype html>",
     headers: { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" } }));
-  await page.goto("http://127.0.0.1:5215/");
+  await page.goto("http://127.0.0.1:5223/");
   await page.addScriptTag({ content: source });
   await checkDevice(page);
   await page.addScriptTag({ content: await bundle("tests/sound-round.mjs") });
-  for (const [name, take] of [["cues", cues()], ["moments", moments()], ["round", 20]]) {
-    const { data, ...ms } = await page.evaluate(render, { rate, take });
+  await checkRhythm(page);
+  const families = ["orchard", "midnight", "sweets"];
+  const rounds = families.flatMap(family => [247, 0, 1, 20].map(seed => [family + "-" + seed, 20, family, seed]));
+  for (const family of families) rounds.push([family + "-long", 2, family, 2]);
+  for (const [name, take, family, worldSeed] of [["transitions", transitions()], ["cues", cues()], ["moments", moments()], ...rounds]) {
+    const { data, ...ms } = await page.evaluate(render, { rate, take, family, worldSeed });
     const raw = Buffer.from(data, "base64");
     const pcm = new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4);
     const phone = ffmpeg(raw, ["-af", "highpass=f=300,highpass=f=300", "-f", "f32le", "-"]).stdout;
@@ -264,6 +314,7 @@ try {
       checkBalance(pcm);
       checkBalance(new Float32Array(phone.buffer, phone.byteOffset, phone.length / 4));
     } else if (name === "moments") checkMoments(pcm);
+    else if (name === "transitions") checkTransitions(pcm);
     else assert.ok(levels.lufs >= -18 && levels.lufs <= -16);
     if (process.argv.includes("--spectrum")) ffmpeg(raw, ["-lavfi", "showspectrumpic=s=1500x500:scale=log:stop=3000", "-frames:v", "1", "-y", "tests/sound-" + name + ".png"]);
   }

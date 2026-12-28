@@ -64,11 +64,7 @@ export function createSound() {
     unlock, rest,
     enter(next: Melody) {
       melody = next;
-      music?.enter(next);
-    },
-    opened(next: Melody) {
-      if (muted || !unlocked || !ctx || !music || document.hidden) return;
-      wake(music.opened(ctx.currentTime + .004, next));
+      music?.enter(next, unlocked && !muted && !document.hidden);
     },
     get muted() { return muted; },
     set muted(value: boolean) {

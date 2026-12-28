@@ -199,10 +199,11 @@ export function voices(ctx: BaseAudioContext) {
       tone(out, at, f, gain, .021, .069, f * .89, .012);
       tone(out, at + .006, f + 6, gain * .49, .023, .053);
     },
-    wash(at: number, x: number, root: number) {
+    again(at: number, x: number, root: number, wash: boolean) {
       const out = pan(x);
       tone(out, at, root * 1.5, .087, .043, .051, root * .59, .045);
       bubble(out, at + .072, root * 1.37, .037);
+      if (!wash) return;
       const tide = pan(-.75);
       tide.pan.setValueAtTime(-.75, at).linearRampToValueAtTime(.75, at + .26);
       spray(tide, at, 410, 1600, .117, .096, .054);

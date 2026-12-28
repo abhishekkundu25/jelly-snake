@@ -2,6 +2,7 @@ import { createBody } from "../src/body/index.ts";
 import { createRules } from "../src/rules/index.ts";
 import { createJuice } from "../src/juice/index.ts";
 import { COLOURS } from "../src/picture/colours.ts";
+export { melodyOf } from "../src/worlds/melodies.ts";
 export { score } from "../src/sound/score.ts";
 
 export function record(seed) {
