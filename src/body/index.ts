@@ -60,8 +60,9 @@ export function createBody(): SnakeBody {
   };
   const spine = new Float32Array(4 * (2 * LONGEST + 4)), spineSway = new Float32Array(2 * LONGEST + 4), spineStretch = new Float32Array(2 * LONGEST + 4);
   const face = { left: new Float32Array(3), right: new Float32Array(3), ahead: new Float32Array([1, 0, 0]), up: new Float32Array([0, 1, 0]), mouth: 0, tight: 0 };
-  /** Where the head pressed last, how deep at most, and whether it still does. The wave of a new best: how far behind the head. */
+  /** Where the head has pressed its own body, and how deep at most, until it is free again. */
   const pressed = { x: 0, z: 0, most: 0 };
+  /** How far behind the head the wave of a new best is, and for how many seconds nothing has been near. */
   let wave = Infinity, calmFor = 0;
   /** The mouth and the head are springs: how far each is out, and how fast. */
   const mouth = { is: 0, speed: 0 }, bulge = { is: 0, speed: 0 }, birth = { is: 0, speed: 0 };
@@ -80,7 +81,9 @@ export function createBody(): SnakeBody {
   const letting = { next: 0, every: 0, isOn: false };
   let pieceIds = 0;
   let chance = 1;
-  let swum = 0, stroke = 1, held = 0;
+  /** Seconds until a big fruit goes down. */
+  let held = 0;
+  let swum = 0, stroke = 1;
 
   const free: Small[] = [];
   const smalls: Small[] = [];
@@ -147,8 +150,7 @@ export function createBody(): SnakeBody {
       if (!isEnding) {
         const t = clamp((end - at) / over, 0, 1);
         want = tail.tip + (1 - tail.tip) * Math.sin((t * Math.PI) / 2);
-        const front = 1 - ease(clamp((at - 0.4) / 0.9, 0, 1));
-        want *= 1 + (FEEL.head - 1) * front;
+        want *= 1 + (FEEL.head - 1) * (1 - ease(clamp((at - 0.4) / 0.9, 0, 1)));
         width[i] = isStill ? want : width[i]! + (want - width[i]!) * follow;
       }
       let size = width[i]! * (1 + (FEEL.mouth.wide * mouth.is + FEEL.gulp.wide * bulge.is) * (1 - ease(clamp((at - 0.2) / 1.5, 0, 1))));
