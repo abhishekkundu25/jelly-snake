@@ -17,6 +17,9 @@ export function createSigns() {
       const { score, length } = truth;
       if (truth.phase !== phase) document.body.className = phase = truth.phase;
       for (const event of events) {
+        // The dish turns dark at the third place: the letters over it go with it.
+        if (event.kind === "start") document.body.dataset.place = "0";
+        if (event.kind === "place") document.body.dataset.place = String(event.step);
         if (event.kind === "bitten") counted = 0, counting = event.time;
         if (event.kind === "over") line.textContent = event.isBest ? "New best" : `${event.missing} more for your best`;
       }

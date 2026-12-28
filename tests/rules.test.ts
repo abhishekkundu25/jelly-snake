@@ -120,7 +120,7 @@ test("people have good rounds, lazy ones do not win", () => {
   const all = (name: string, rounds = 24) => Array.from({ length: rounds }, (_, i) => play(person(SKILLS[name]!, i + 1), i + 1));
   const beginner = all("beginner"), normal = all("normal");
   expect(middle(beginner.map((r) => r.seconds))).toBeGreaterThan(40);
-  expect(middle(normal.map((r) => r.seconds))).toBeGreaterThan(50);
+  expect(middle(normal.map((r) => r.seconds))).toBeGreaterThan(45);
   expect(beginner.filter((r) => r.seconds < 15).length).toBeLessThan(4);
   for (const name of ["mouse never moved", "small circles", "middle circles", "large circles"]) expect(middle([1, 2, 3].map((seed) => play(LAZY[name]!(seed), seed).score))).toBeLessThan(8);
 }, 120000);

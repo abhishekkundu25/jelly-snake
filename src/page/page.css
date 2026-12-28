@@ -1,4 +1,5 @@
-html { background: #4a2021; --ink: #4b1723 }
+html { background: #4a2021; --ink: #4b1723; --halo: #fff }
+[data-place="3"], [data-place="4"] { --ink: #fff3dc; --halo: #14080c }
 * { box-sizing: border-box }
 body {
   margin: 0; overflow: hidden; position: fixed; inset: 0;
@@ -23,11 +24,11 @@ body {
 .running #line, .bitten #line { opacity: 0; transition-duration: .2s }
 
 .bitten #score, .over #score { inset: 0 0 auto; top: 34%; text-align: center; transition: none }
-.bitten #score b, .over #score b { transition: none; font-size: clamp(110px, 26vmin, 230px); color: var(--ink); text-shadow: 0 0 .12em #fffc, 0 0 .4em #fff8 }
+.bitten #score b, .over #score b { transition: none; font-size: clamp(110px, 26vmin, 230px); color: var(--ink); text-shadow: 0 0 .12em color-mix(in srgb, var(--halo) 80%, transparent), 0 0 .4em color-mix(in srgb, var(--halo) 55%, transparent) }
 /* Upright the dish ends higher up. */
 @media (orientation: portrait) { #line { bottom: 27% } }
 .bitten #score i, .over #score i { display: none }
-.over #line { bottom: auto; top: calc(34% + clamp(110px, 26vmin, 230px) + 14px) }
+.over #line { text-shadow: 0 0 .3em var(--halo), 0 0 .8em var(--halo); bottom: auto; top: calc(34% + clamp(110px, 26vmin, 230px) + 14px) }
 
 #sound {
   position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
