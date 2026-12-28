@@ -1,0 +1,17 @@
+{
+  "name": "Jelly Snake",
+  "short_name": "Jelly Snake",
+  "description": "Eat. Grow. Don't bite yourself.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#f3e8d9",
+  "theme_color": "#f8eedf",
+  "categories": ["games"],
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")/.."
 rm -rf .builds/tree
 mkdir -p .builds/tree
-if [ -n "$AS_IS" ]; then cp -R index.html package.json tsconfig.json vite.config.ts src .builds/tree; else git archive HEAD | tar -x -C .builds/tree; fi
+if [ -n "$AS_IS" ]; then cp -R index.html package.json tsconfig.json vite.config.ts src public .builds/tree; else git archive HEAD | tar -x -C .builds/tree; fi
 ln -s ../../node_modules .builds/tree/node_modules
 cd .builds/tree
 node_modules/.bin/vite build --logLevel error

@@ -72,6 +72,8 @@ const AROUND = 1.6;
 export interface FullPicture extends Picture {
   /** Whether its shaders are compiled. Until then `draw` draws nothing. */
   readonly isReady: boolean;
+  /** How much of them is, from 0 to 1. */
+  readonly compiled: number;
   /** Goes to a step of detail, 0 the best, or lets the speed decide. */
   setDetail(step: number | null): void;
   /** Waits until all that was drawn so far is done. For measuring. */
@@ -417,6 +419,10 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   return {
     resize, draw,
     get isReady() { return isReady; },
+    get compiled() {
+      const programs = (renderer.info.programs ?? []) as unknown as { isReady(): boolean }[];
+      return programs.length ? programs.filter((one) => one.isReady()).length / programs.length : 0;
+    },
     toTable: (x, y) => eye.toTable((2 * x) / size[0] - 1, 1 - (2 * y) / size[1]),
     setDetail(step) {
       fixed = step;

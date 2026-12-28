@@ -1,8 +1,12 @@
 import type { GameEvent, Truth } from "../contract";
 import type { Taken } from "../rules";
+import { isCalm } from "./calm";
 
 /** So close to the best the number starts to glow. */
 const NEAR = 5;
+
+/** The ground at each place, for the bars that a phone shows around the page. */
+const BARS = ["#f8eedf", "#feb9bd", "#8ad7e8", "#111936", "#481323"];
 
 /** The number, the one line and the button for the sound. */
 export function createSigns(field: HTMLElement) {
@@ -18,6 +22,21 @@ export function createSigns(field: HTMLElement) {
     press = is ? "Tap" : "Click";
     next.textContent = `${press} ${phase === "over" ? "for another" : "to play"}`;
   };
+  addEventListener("keydown", ({ key }) => {
+    if (key.length > 1 || key === " " || "wasd".includes(key)) next.textContent = "Space for another";
+  });
+  const bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!;
+  const go = (place: number) => {
+    document.body.dataset.place = String(place);
+    bar.content = BARS[place]!;
+  };
+  /** The number is jelly too: pushed flat by what falls on it, it jumps up and comes to rest. */
+  const hop = (by: number) => {
+    if (isCalm()) return;
+    const far = by > 1 ? 1.8 : 1, at = (x: number, y: number) => ({ transform: `scale(${1 + x * far}, ${1 + y * far})` });
+    number.animate([at(0, 0), { ...at(0.10, -0.13), offset: 0.16 }, { ...at(-0.07, 0.15), offset: 0.38 }, { ...at(0.035, -0.05), offset: 0.62 }, { ...at(-0.012, 0.018), offset: 0.82 }, at(0, 0)], { duration: 380 + 120 * far, easing: "ease-in-out" });
+  };
+  let last = 0;
   isTouched(matchMedia("(pointer: coarse)").matches);
   return {
     button, isTouched,
@@ -37,15 +56,19 @@ export function createSigns(field: HTMLElement) {
       }
       for (const event of events) {
         // The dish turns dark at the third place: the letters over it go with it.
-        if (event.kind === "start") document.body.dataset.place = "0";
-        if (event.kind === "place") document.body.dataset.place = String(event.step);
+        if (event.kind === "start") go(0);
+        if (event.kind === "place") go(event.step);
         if (event.kind === "bitten") counted = 0, counting = event.time;
         if (event.kind === "over") line.textContent = event.isBest ? "New best" : `${event.missing} more for your best`;
       }
       if (phase === "bitten") {
         counted += dt;
         say(String(Math.min(score, Math.floor((score + 1) * (counted / counting)))));
-      } else say(String(score));
+      } else {
+        say(String(score));
+        if (phase === "running" && score > last) hop(score - last);
+        last = score;
+      }
       if (phase !== "over" && truth.best !== shownBest) {
         shownBest = truth.best;
         best.textContent = shownBest ? `best ${shownBest}` : "";

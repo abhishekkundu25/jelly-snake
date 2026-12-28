@@ -11,7 +11,7 @@ const truth = (page) => page.evaluate(() => {
   const { phase, head, length, score, best, fruit, press } = window.jellysnake.truth;
   return { phase, head: { ...head }, length, score, best, fruit, press: { ...press } };
 });
-const phase = (page, wanted, timeout = 30000) => page.waitForFunction((wanted) => window.jellysnake.truth.phase === wanted, wanted, { timeout, polling: "raf" });
+const phase = (page, wanted, timeout = 30000) => page.waitForFunction((wanted) => window.jellysnake?.truth.phase === wanted, wanted, { timeout, polling: "raf" });
 const open = async (settings, query = "?seed=5") => {
   const context = await browser.newContext(settings), page = await context.newPage(), errors = [];
   page.on("pageerror", (error) => errors.push(String(error)));

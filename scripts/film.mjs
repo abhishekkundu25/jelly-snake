@@ -30,7 +30,8 @@ await context.addInitScript(() => {
 const page = await context.newPage();
 page.on("pageerror", (error) => console.log(String(error)));
 await page.goto(`http://localhost:5213/?${query}`);
-await page.waitForFunction(() => window.jellysnake);
+// The way into the game runs on the same clock.
+await page.waitForFunction(() => (window.advance(1000 / 60), window.jellysnake && !document.getElementById("wake")), null, { polling: 5 });
 await page.addScriptTag({ content: code });
 await page.evaluate(([skill]) => {
   const { jellysnake: game, players } = window, aim = players.person(players.SKILLS[skill], 7);

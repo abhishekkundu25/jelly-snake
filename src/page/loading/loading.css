@@ -1,0 +1,11 @@
+/* The same porcelain as in the picture, a little darker away from the lamp. */
+#wake {
+  position: absolute; inset: 0; overflow: hidden;
+  background: radial-gradient(ellipse 50% 60% at 55% 78%, #ede2d3, #ede2d300), linear-gradient(140deg, #fdf3e4, #f4e9d9 42%, #f1e6d7 60%, #f2e7d7);
+}
+#wake canvas { position: absolute }
+@media (scripting: none) { #wake { display: none } }
+
+#trouble { position: absolute; left: 0; right: 0; bottom: 13%; margin: 0; padding: 0 24px; text-align: center; text-wrap: balance; font-size: clamp(18px, 2.8vmin, 26px); font-weight: 650 }
+#trouble a { color: inherit; white-space: nowrap; text-underline-offset: .2em; cursor: pointer }
+.stuck #line { visibility: hidden }

@@ -1,4 +1,4 @@
-html { background: #efe5d6; --ink: #4b1723; --halo: #fff; --number: clamp(36px, 6vmin, 56px); --end: clamp(110px, 26vmin, 230px) }
+html { background: #efe5d6; overscroll-behavior: none; touch-action: none; -webkit-text-size-adjust: 100%; --ink: #4b1723; --halo: #fff; --number: clamp(36px, 6vmin, 56px); --end: clamp(110px, 26vmin, 230px) }
 [data-place="3"], [data-place="4"] { --ink: #fff3dc; --halo: #14080c }
 * { box-sizing: border-box }
 body {
@@ -14,24 +14,24 @@ body {
 #corner { left: 0; top: 0; width: calc(var(--number) * 2.2 + 18px); height: calc(var(--number) * 1.4 + 16px) }
 
 #score { top: 14px; left: 18px; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; text-shadow: 0 0 .1em var(--halo), 0 0 .3em var(--halo) }
-#score b { display: block; font-size: var(--number); font-weight: 700; transition: text-shadow .6s }
+#score b { display: block; width: fit-content; font-size: var(--number); font-weight: 700; letter-spacing: -.02em; transform-origin: 50% 85%; transition: text-shadow .6s }
 #score i { display: block; margin-top: 4px; font-style: normal; font-size: clamp(13px, 2vmin, 17px); font-weight: 600; opacity: .75 }
 .waiting #score b { visibility: hidden }
 #score.near b { text-shadow: 0 0 .1em #fff, 0 0 .25em #ffb03a, 0 0 .6em #ff8a12 }
 #score.passed b { text-shadow: 0 0 .1em #fff, 0 0 .2em #ffd23a, 0 0 .45em #ff7a12, 0 0 1em #ff7a12 }
 
-#line, #next { left: 0; right: 0; padding: 0 24px; text-align: center; text-wrap: balance; text-shadow: 0 0 .3em var(--halo), 0 0 .8em var(--halo) }
+#line, #next { left: 0; right: 0; padding: 0 24px; text-align: center; text-wrap: balance; text-shadow: 0 0 .12em var(--halo), 0 0 .3em var(--halo), 0 0 .5em var(--halo), 0 0 .9em var(--halo) }
 #line { bottom: 13%; font-size: clamp(22px, 3.6vmin, 34px); font-weight: 650; transition: opacity .35s }
 .running #line, .bitten #line { opacity: 0; transition-duration: .2s }
-#next { opacity: 0; font-size: clamp(16px, 2.4vmin, 22px); font-weight: 600 }
+#next { opacity: 0; font-size: clamp(16px, 2.4vmin, 22px); font-weight: 650 }
 
 .bitten #score, .over #score { inset: 0 0 auto; top: 30%; text-align: center }
-.bitten #score b, .over #score b { transition: none; font-size: var(--end); text-shadow: 0 0 .06em var(--halo), 0 0 .3em color-mix(in srgb, var(--halo) 60%, transparent) }
+.bitten #score b, .over #score b { width: auto; transition: none; font-size: var(--end); text-shadow: 0 0 .06em var(--halo), 0 0 .3em color-mix(in srgb, var(--halo) 60%, transparent) }
 .bitten #score i, .over #score i { display: none }
 .over #line { bottom: auto; top: calc(30% + var(--end) + 10px) }
 /* Only for whoever does not go on by themselves. */
 .over #next { top: calc(30% + var(--end) + 10px + clamp(34px, 5.4vmin, 50px)); animation: next .5s 1.5s forwards }
-@keyframes next { to { opacity: .8 } }
+@keyframes next { to { opacity: 1 } }
 
 #sound {
   position: absolute; top: 8px; right: 8px;

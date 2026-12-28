@@ -2,8 +2,10 @@ import { createBody } from "./body";
 import type { GameEvent } from "./contract";
 import { createHand } from "./hand";
 import { createJuice } from "./juice";
+import { forJuice, forPicture } from "./page/calm";
 import { readBest, writeBest } from "./page/keep";
 import { createSigns } from "./page/signs";
+import { nextPicture, warmUp } from "./page/warm";
 import { COLOURS, createPicture } from "./picture";
 import { createRules } from "./rules";
 import { createSound } from "./sound";
@@ -39,7 +41,9 @@ const kind = query.get("hand") === "b" ? "b" : "a";
 document.documentElement.dataset.hand = kind;
 const hand = createHand(kind), signs = createSigns(field), sound = createSound();
 let aspect = 0, rules = newRules();
+await nextPicture();
 const body = createBody(), picture = createPicture(canvas);
+await nextPicture();
 const juice = createJuice(COLOURS.map(({ dye: [red, green, blue] }) => [red / 255, green / 255, blue / 255]));
 
 let drawn = performance.now(), quietSince = drawn, bittenAt = 0, backAt = -Infinity, isAway = false, isFirst = true;
@@ -90,9 +94,9 @@ function frame(now: number): void {
   const wish = hand.wish(now, rules.truth, picture.toTable);
   const events = dt > 0 ? rules.step(dt, wish) : nothing, { truth, lumps } = rules;
   body.step(dt, truth, lumps, events);
-  juice.step(dt, truth, lumps, body, events);
+  juice.step(dt, truth, lumps, body, forJuice(events));
   sound.hear(dt, truth, lumps, body, events);
-  picture.draw(dt, truth, lumps, body, juice, events);
+  picture.draw(dt, truth, lumps, body, juice, forPicture(events));
   signs.show(dt, truth, events);
   for (const event of events) {
     if (event.kind === "bitten") bittenAt = now;
@@ -189,6 +193,10 @@ signs.button.addEventListener("click", () => {
 signs.speaker(sound.muted);
 
 resize();
+await warmUp({ body, juice, picture }, () => rules.truth);
+// What was done to the loading snake is not meant for this one.
+hand.take();
 requestAnimationFrame(frame);
+window.loading?.done();
 
 Object.defineProperty(window, "jellysnake", { value: { get truth() { return rules.truth; }, get lumps() { return rules.lumps; }, body, juice, picture, times } });
