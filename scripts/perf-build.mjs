@@ -24,8 +24,9 @@ if (commit) take(commit, OWN);
 cpSync("scripts/perf.html", `${from}/scripts/perf.html`);
 symlinkSync(resolve("node_modules"), `${from}/node_modules`);
 execFileSync("node_modules/.bin/vite", ["build", "--logLevel", "warn", "--outDir", `${out}/game`, "--emptyOutDir"], { cwd: from, stdio: "inherit" });
+const { shaders } = await import(`${from}/vite.config.ts`);
 await build({
-  root: from, base: "./", configFile: false, logLevel: "warn",
+  root: from, base: "./", configFile: false, logLevel: "warn", plugins: [shaders],
   build: { target: "es2023", outDir: `${out}/moments`, emptyOutDir: true, chunkSizeWarningLimit: 1500, rolldownOptions: { input: `${from}/scripts/perf.html` } },
 });
 console.log("Built", name, commit ?? "from the working tree");

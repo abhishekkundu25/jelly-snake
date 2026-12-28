@@ -53,7 +53,7 @@ export class Kernel {
   readonly normal: Float32Array;
 
   constructor() {
-    const module = new WebAssembly.Module(Uint8Array.from(atob(MODULE), (c) => c.charCodeAt(0)));
+    const module = new WebAssembly.Module(Uint8Array.from(MODULE, (letter) => letter.charCodeAt(0)));
     this.code = new WebAssembly.Instance(module).exports as unknown as Exports;
     this.code.prepare();
     const floats = (of: number, length: number) => new Float32Array(this.code.memory.buffer, this.code.address(of), length);
