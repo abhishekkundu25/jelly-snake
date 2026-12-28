@@ -112,6 +112,7 @@ addEventListener("pointermove", (e) => {
   mouse = far > 0.3 ? { x: dx / far, z: dz / far } : null;
 });
 const at = (angle: number): Wish => ({ x: Math.cos(angle), z: Math.sin(angle) });
+const lane = { way: 1 };
 const quarters = [0, 0.5, 1, 0.5, 0, -0.5, -1, -0.5];
 /** Hands that always do the same. */
 const HANDS: Record<string, (t: number) => Wish> = {
@@ -119,6 +120,14 @@ const HANDS: Record<string, (t: number) => Wish> = {
   snake: (t) => at(1.25 * Math.sin(t * 2.2)),
   square: (t) => at(Math.PI * quarters[Math.floor(t / 0.62) % 8]!),
   flick: (t) => at(t % 2.4 < 1.2 ? 0.9 : -0.9 + (t > 6 ? Math.PI : 0)),
+  /** To and fro, lane beside lane. */
+  lanes: () => {
+    const { head } = rules.truth;
+    if (head.x > 6 && lane.way > 0) lane.way = -1;
+    if (head.x < -6 && lane.way < 0) lane.way = 1;
+    const off = Math.atan2(Math.sin(head.heading), Math.cos(head.heading));
+    return lane.way > 0 ? at(off < -0.1 ? off - 0.7 : 0) : at(Math.abs(off) < 3 ? off - 0.7 : Math.PI);
+  },
   round: (t) => at(t * 3.1),
   spiral: (t) => at((40 * Math.log(1 + t / 5)) / 1.6),
   fruit: () => {

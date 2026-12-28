@@ -5,14 +5,14 @@ export const CELL = 0.5;
 /** Angles from the nose to the full round body. */
 const CAP = 6;
 /** Rings on one cell of the body. */
-const DENSE = 2;
+const DENSE = 3;
 /** Rings of a small jelly from pole to pole. */
 const SMALL = 11;
 export const SMALL_POINTS = SMALL * AROUND;
 
 const HEAD_TABLES = 0, TAIL_TABLES = CAP + 1, BALL_TABLES = TAIL_TABLES + CAP + 1, CHUNK_TABLES = BALL_TABLES + SMALL;
 /** Rings that never change stand at the end of the list. */
-export const BALL_RINGS = 1100, CHUNK_RINGS = BALL_RINGS + SMALL;
+export const BALL_RINGS = 1400, CHUNK_RINGS = BALL_RINGS + SMALL;
 export const SMALL_RINGS = SMALL;
 
 /** Quadratic through -1, 0 and 1. */

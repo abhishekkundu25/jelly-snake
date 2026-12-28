@@ -3,8 +3,8 @@ import { MODULE } from "./module.ts";
 /** Sizes of the lists in native/src. */
 export const SLICES = 760;
 export const CHAINS = 144;
-export const AROUND = 20;
-const RINGS = 1200;
+export const AROUND = 16;
+const RINGS = 1500;
 const TABLES = 40;
 const POINTS = 46000;
 const TOUCHES = 48;

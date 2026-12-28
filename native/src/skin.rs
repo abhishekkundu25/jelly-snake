@@ -3,9 +3,9 @@
 use crate::lane::V;
 use crate::{ORDER, X};
 
-const AROUND: usize = 20;
+const AROUND: usize = 16;
 const TABLES: usize = 40;
-const RINGS: usize = 1200;
+const RINGS: usize = 1500;
 const POINTS: usize = 46000;
 
 #[repr(C)]
