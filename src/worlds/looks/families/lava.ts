@@ -43,13 +43,13 @@ export function lava(seed: number): Look {
   const moods = [first, ...chance.row(HEARTHS, 3, first, hues), LAST].map(({ ground: [L, C, hue], lamp, room, below }): Mood => ({ ...moodOf([L + chance.sway(0.012), C, hue + chance.sway(6)], lamp, room, 0.16), below }));
   const chord = seed === 0 ? CHORDS[0]! : chance.mixed(chance.pick(CHORDS)), wanted = [...chord.map(({ tone: [name, L, C, hue] }): Tone => [name, L + chance.sway(0.015), C, hue + chance.sway(5)]), seed === 0 ? HEADS[0]! : chance.pick(HEADS)];
   const taken = new Set<string>(), kindOf = ({ kinds }: Flavour): string => {
-    const free = kinds.filter((kind) => !taken.has(kind)), kind = free.length ? (seed === 0 ? free[0]! : chance.pick(free)) : ["plum", "raspberry", "grape", "cherry"].find((one) => !taken.has(one))!;
+    const free = kinds.filter((kind) => !taken.has(kind)), kind = free.length ? (seed === 0 ? free[0]! : chance.pick(free)) : ["plum", "raspberry", "grape"].find((one) => !taken.has(one)) ?? "cherry";
     return taken.add(kind), kind;
   };
   // Those of which there are few kinds choose first.
   const kinds = new Map([...chord].sort((a, b) => a.kinds.length - b.kinds.length).map((one) => [one, kindOf(one)]));
   const recipe = (kind: string, other?: Tone): FruitRecipe => ({ kind, seed: chance.whole(), leaf: GREEN, stalk: TWIG, ...(other && { other: juice(...other) }) });
-  const fruits = [...chord.map((one) => recipe(kinds.get(one)!, one.other)), recipe(["waffle", "grape", "cherry", "plum", "strawberry", "mandarin", "raspberry"].find((one) => !taken.has(one))!)];
+  const fruits = [...chord.map((one) => recipe(kinds.get(one)!, one.other)), recipe(["cherry", "strawberry"].find((one) => !taken.has(one)) ?? "plum")];
   const stuff = { deep: 1.9, murk: 0.40, cloud: chance.between(0.30, 0.42), glow: chance.between(0.15, 0.20) };
   const ground = { material: embers, sheen: 1, grain: chance.between(0.6, 1), gloss: chance.between(0.14, 0.26), at: seed === 0 ? [19, 7] as const : [chance.between(0, 30), chance.between(0, 30)] as const, more: [seed === 0 ? 4.6 : chance.between(3.4, 6.2), 1] as const, lights };
   const ink: Rgb = rare ? [0.45, 0.80, 1.5] : [1.6, 0.95, 0.35], sparks: Mark = { kind: "points", size: seed === 0 ? 0.24 : chance.between(0.18, 0.34), strength: chance.between(1.5, 2.1), speed: 1.5, ink }, threads: Mark = { kind: "clouds", size: chance.between(0.7, 1.1), strength: 0.18, form: 1, shine: 1, speed: 1.2, ink };

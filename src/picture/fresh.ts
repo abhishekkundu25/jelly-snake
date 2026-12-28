@@ -1,5 +1,5 @@
 // Fruit as one wants to bite into it: cut open, wet, frozen on a stick. For worlds that have fruits of their own.
-import { LEAF, mixed, smooth, STALK, TURN, type Asked, type Built } from "./kinds";
+import { LEAF, mixed as between, smooth, STALK, TURN, type Asked, type Built } from "./kinds";
 import { Shape, type Paint, type Point } from "./shape";
 
 export const PITH: Point = [255, 250, 226], WOOD: Point = [0.86, 0.60, 0.34], WHITE: Point = [255, 255, 255];
@@ -18,6 +18,9 @@ export function slice(jelly: Shape, [x, y, z]: Point, r: number, dye: Point, kin
     return { dye: mixed(mixed(pale, dye, smooth(0.10, 0.45 + 0.25 * ray, out)), deeper(dye, 0.4), smooth(0.80, 1, out)), milk: 0.75, matt: 0.8 };
   }, { painted: (row, turn) => [row, turn, 0] });
 }
+
+/** Two dyes in one. At either end it is just that one, so that a rainbow fruit knows which points are its own. */
+export const mixed = (a: Point, b: Point, part: number): Point => (part <= 0 ? a : part >= 1 ? b : between(a, b, part));
 
 /** Turned around, seen from above. */
 export const spun = (turn: number) => ((c, s) => (x: number, y: number, z: number): Point => [c * x - s * z, y, s * x + c * z])(Math.cos(turn), Math.sin(turn));

@@ -46,3 +46,17 @@ npx vitest run --dir tests tests/worlds.test.ts
 node scripts/perf-build.mjs new only=moments && node scripts/perf-picture.mjs new new world=lagoon:0 cost only=longest,feast,over port=5232
 ```
 `MOOD=1` to `4` shows a still at 25, 50, 75 and 100.
+
+## Ice, lava, arcade
+| | Ice bar | Lava | Neon arcade |
+|---|---|---|---|
+| Ground | `frost.glsl`: lit glass, frost that grows from the edges, more so where it is dark; there the sky dances too | `embers.glsl`: smooth dark plates, caramel light in the cracks that breathes | `neon.glsl`: black glass, a grid that takes the colour of the jelly near by (`glowAt`), one lamp in the colour of `Mood.room`, one in that of `Mood.below` |
+| Jelly | clear, no light of its own | with light of its own | with light of its own |
+| Marks | chips of clear ice, and frost lines, bubbles or threads | sparks and faint threads of fire | thin lines of light that wind around the juice, sparks |
+| Eaten | lollies, sorbet in its shell, cones, berries in melting ice, frosted fruit | blood orange, dipped strawberry, caramel, waffle with honey, small cake with a warm heart, ripe fruit | the fruits of the reels, clear jellies, rings, hearts |
+| Rare | northern lights | blue flame | sunrise |
+
+- **A flavour is a juice with the kinds that it really comes in**, so there is no blue pear, and a juice stays with its fruit. Those with the fewest kinds choose first.
+- **`src/picture/fresh.ts`** has what more than one of them serves. Edges of colours are lines of the mesh, never something painted across it: `citrus` runs along the skins between its segments, each of which is a small wet cushion. What is poured (`poured` in lava-fruits.ts) goes under the skin below its edge, and what lies in ice is a skin of its own that looks out of it.
+- **The rainbow fruit** only turns those points that have just the fruit's own dye. So it is a kind that has them, and `mixed` in `fresh.ts` gives back the dye itself at both ends.
+- A ground that lights only in lines tells the test the light of the rest, not the mean (`lights` of lava is 0.02), or the reds are mended to pink.

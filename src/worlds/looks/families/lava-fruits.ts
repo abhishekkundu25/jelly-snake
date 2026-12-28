@@ -1,6 +1,6 @@
 // What one eats beside the lava: warm out of the oven, glazed, dipped, and ripe to the last.
-import { boxy, cherries, deeper, grapes, half as cutHalf, paler, raspberry, spun, strawberry, WHITE, WOOD } from "../../../picture/fresh";
-import { angleFromTop, LEAF, mixed, smooth, STALK, TURN, type Asked, type Built, type Kinds } from "../../../picture/kinds";
+import { boxy, cherries, deeper, grapes, half as cutHalf, mixed, paler, raspberry, spun, strawberry, WHITE, WOOD } from "../../../picture/fresh";
+import { angleFromTop, LEAF, smooth, STALK, TURN, type Asked, type Built, type Kinds } from "../../../picture/kinds";
 import { Shape, type Paint, type Point } from "../../../picture/shape";
 
 const CARAMEL: Point = [255, 168, 58], CHOCOLATE: Point = [122, 62, 38], HONEY: Point = [255, 200, 64];

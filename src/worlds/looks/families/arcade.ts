@@ -49,9 +49,9 @@ export function arcade(seed: number): Look {
   const kinds = new Map([...chord].sort((a, b) => a.kinds.length - b.kinds.length).map((one) => [one, kindOf(one)])), glow = chance.between(0.05, 0.20);
   const recipe = (kind: string, i: number): FruitRecipe => {
     const [, L, C, hue] = wanted[(i + (seed % 2 ? 2 : 3)) % 6]!;
-    return { kind, seed: chance.whole(), glow, leaf: GREEN, stalk: TWIG, ...(["ring", "cubes", "swirl", "wrapped"].includes(kind) && { other: juice("", L, C, hue) }), ...(kind === "ring" && chance.next() < 0.5 && { sugar: 0.22 }), ...(kind === "wrapped" && { leaf: [1.10, 1.02, 1.15] as const }) };
+    return { kind, seed: chance.whole(), glow, leaf: GREEN, stalk: TWIG, ...(i < 6 && ["ring", "cubes", "swirl", "wrapped"].includes(kind) && { other: juice("", L, C, hue) }), ...(kind === "ring" && chance.next() < 0.5 && { sugar: 0.22 }), ...(kind === "wrapped" && { leaf: [1.10, 1.02, 1.15] as const }) };
   };
-  const fruits = [...chord.map((one, i) => recipe(kinds.get(one)!, i)), recipe(["swirl", "ring", "cubes", "cherry", "strawberry", "raspberry"].find((one) => !taken.has(one))!, 6)];
+  const fruits = [...chord.map((one, i) => recipe(kinds.get(one)!, i)), recipe(["swirl", "cubes", "wrapped"].find((one) => !taken.has(one)) ?? "heart", 6)];
   const stuff = { deep: 2.1, murk: 0.36, cloud: chance.between(0.22, 0.30), glow: chance.between(0.15, 0.18) };
   const ground = { material: neon, grain: chance.between(0.6, 0.9), gloss: chance.between(0.42, 0.60), sheen: 0, at: [chance.between(0, 30), chance.between(0, 30)] as const, more: [seed === 0 ? 1.7 : chance.pick([1.3, 1.7, 2.2]), rare ? 1 : 0] as const, lights };
   const lines: Mark = { kind: "bands", size: seed === 0 ? 5 : chance.pick([3, 5, 8]), strength: 0.65, turns: seed === 0 ? 2 : chance.pick([-3, -2, 2, 3]), form: 0.07, shine: 1, speed: 1.6, ink: chance.pick<Rgb>([[1.0, 1.0, 1.15], [1.15, 0.85, 1.1], [0.8, 1.1, 1.15]]) }, sparks: Mark = { kind: "points", size: 0.30, strength: 1.3, speed: 2, ink: [1.1, 1.0, 1.2] };

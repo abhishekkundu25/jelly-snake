@@ -1,6 +1,6 @@
 // What one wins at the arcade: the fruits of its reels, and soft jellies.
-import { cherries, citrus, deeper, grapes, paler, raspberry, spun, strawberry } from "../../../picture/fresh";
-import { mixed, smooth, TURN, type Asked, type Built, type Kinds } from "../../../picture/kinds";
+import { cherries, citrus, deeper, grapes, mixed, paler, raspberry, spun, strawberry } from "../../../picture/fresh";
+import { smooth, TURN, type Asked, type Built, type Kinds } from "../../../picture/kinds";
 import { Shape, type Point } from "../../../picture/shape";
 import { wedge } from "./ice-fruits";
 import { mandarin, plum } from "./lava-fruits";

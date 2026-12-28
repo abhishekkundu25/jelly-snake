@@ -54,7 +54,7 @@ export function ice(seed: number): Look {
   const moods = [first, ...pale, ...(isDeep ? [] : [deep]), rare ? other : POLAR].map(({ ground: [L, C, hue], lamp, room }) => lifted(moodOf([L + chance.sway(0.012), C, hue + chance.sway(6)], lamp, room, L > 0.6 ? 0.55 : 0.30), lights));
   const chord = seed === 0 ? CHORDS[0]! : chance.mixed(chance.pick(CHORDS)), wanted = [...chord.map(({ tone: [name, L, C, hue] }): Tone => [name, L + chance.sway(0.015), C, hue + chance.sway(5)]), seed === 0 ? HEADS[1]! : chance.pick(HEADS.filter(([, , , hue]) => hues(hue, first.ground[2]) > 30))];
   const taken = new Set<string>(), kindOf = ({ kinds }: Flavour): string => {
-    const free = kinds.filter((kind) => !taken.has(kind)), kind = free.length ? (seed === 0 ? free[0]! : chance.pick(free)) : ["pop", "cone", "sorbet", "cube", "fruitpop"].find((one) => !taken.has(one))!;
+    const free = kinds.filter((kind) => !taken.has(kind)), kind = free.length ? (seed === 0 ? free[0]! : chance.pick(free)) : ["pop", "cone", "cube", "fruitpop"].find((one) => !taken.has(one)) ?? "sorbet";
     return taken.add(kind), kind;
   };
   // Those of which there are few kinds choose first.
@@ -63,7 +63,7 @@ export function ice(seed: number): Look {
     const [, L, C, hue] = kind === "cone" ? (chance.next() < 0.5 ? VANILLA : wanted[(i + 3) % 6]!) : wanted[(i + 2) % 6]!;
     return { kind, seed: chance.whole(), ...(kind !== "half" && kind !== "sorbet" && { other: juice("", L, C, hue) }), leaf: GREEN, stalk: TWIG, ...(HOAR[kind] && { sugar: HOAR[kind] }) };
   };
-  const fruits = [...chord.map((one, i) => recipe(kinds.get(one)!, i)), recipe(["fruitpop", "strawberry", "cone", "raspberry", "sorbet"].find((one) => !taken.has(one))!, 6)];
+  const fruits = [...chord.map((one, i) => recipe(kinds.get(one)!, i)), recipe(["cherry", "strawberry"].find((one) => !taken.has(one)) ?? "pop", 6)];
   const stuff = { deep: 1.75, murk: 0.42, cloud: chance.between(0.42, 0.6), glow: 0 }, ground = { material: frost, grain: rare ? 0.6 : chance.between(0.65, 1), gloss: chance.between(0.10, 0.20), at: [chance.between(0, 30), chance.between(0, 30)] as const, more: [chance.sway(0.7), chance.sway(0.6)] as const, lights };
   const side = seed === 0 || chance.next() < 0.7 ? -1 : 1;
   const crushed: Mark = { kind: "flakes", size: seed === 0 ? 0.42 : chance.between(0.30, 0.62), strength: 0.8, form: 1, shine: 1, speed: 0.5, ink: [0.95, 1.05, 1.12] }, hoar: Mark = chance.pick<Mark>([{ kind: "cells", size: 0.55, strength: 0.35, form: 1, ink: [1.1, 1.15, 1.2] }, { kind: "points", size: 0.30, strength: 1.2, form: 1, ink: [1.0, 1.05, 1.1] }, { kind: "clouds", size: 0.6, strength: 0.8, form: 1, ink: [1.1, 1.15, 1.25] }]);

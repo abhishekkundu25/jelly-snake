@@ -1,6 +1,6 @@
 // What one eats at the ice bar: lollies, sorbet, frozen berries, and fruit in clear cubes.
-import { blueberries, boxy, cherries, citrus, grapes, half, ICE, PITH, raspberry, slice, spun, strawberry, WHITE, WOOD } from "../../../picture/fresh";
-import { CREAM, LEAF, mixed, smooth, TURN, type Asked, type Built, type Kinds } from "../../../picture/kinds";
+import { blueberries, boxy, cherries, citrus, grapes, half, ICE, mixed, PITH, raspberry, slice, spun, strawberry, WHITE, WOOD } from "../../../picture/fresh";
+import { CREAM, LEAF, smooth, TURN, type Asked, type Built, type Kinds } from "../../../picture/kinds";
 import { Shape, type Paint, type Point } from "../../../picture/shape";
 
 const LEAN = -0.95;
