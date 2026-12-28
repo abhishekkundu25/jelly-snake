@@ -64,7 +64,7 @@ export function createBody(): SnakeBody {
   const pressed = { x: 0, z: 0, most: 0 };
   let wave = Infinity, calmFor = 0;
   /** The mouth and the head are springs: how far each is out, and how fast. */
-  const mouth = { is: 0, speed: 0 }, bulge = { is: 0, speed: 0 };
+  const mouth = { is: 0, speed: 0 }, bulge = { is: 0, speed: 0 }, birth = { is: 0, speed: 0 };
   const touchPool: Touch[] = Array.from({ length: 64 }, () => ({ x: 0, y: 0, z: 0, speed: 0, against: "table" }));
   const touches: Touch[] = [];
   const pieces: Piece[] = [];
@@ -158,6 +158,7 @@ export function createBody(): SnakeBody {
         const near = (at - seenAt(l)) / (lump.spread + 0.5 * l.radius);
         if (near * near < 9) more += lump.more * l.radius * swelling(l, truth.length) * (l.big ? lump.moreBig : 1) * Math.exp(-near * near);
       }
+      size *= 1 + birth.is;
       const crest = (at - wave) / FEEL.best.over;
       if (crest * crest < 9) more += FEEL.best.more * Math.exp(-crest * crest);
       size *= Math.min(lump.most, 1 + more);
@@ -208,7 +209,7 @@ export function createBody(): SnakeBody {
     shiver.fill(0);
     felt.fill(0);
     wave = Infinity, face.tight = pressed.most = calmFor = 0;
-    held = mouth.is = mouth.speed = bulge.is = bulge.speed = 0;
+    held = mouth.is = mouth.speed = bulge.is = bulge.speed = birth.is = birth.speed = 0;
     ringsAnew();
   }
 
@@ -248,7 +249,7 @@ export function createBody(): SnakeBody {
       want = ease(clamp(1 - (far - fruit.radius - 0.55) / feel.sees, 0, 1)) * clamp(1.6 * facing - 0.4, 0, 1);
     }
     for (const event of events) if (event.kind === "gulp") bulge.speed += FEEL.gulp.kick * (event.fruit.big ? 1.7 : 1), (mouth.speed -= feel.snap);
-    for (const [spring, goal, often, damp] of [[mouth, want, feel.often, feel.damp], [bulge, FEEL.press.head * press.depth, FEEL.gulp.often, FEEL.gulp.damp]] as const) {
+    for (const [spring, goal, often, damp] of [[mouth, want, feel.often, feel.damp], [bulge, FEEL.press.head * press.depth, FEEL.gulp.often, FEEL.gulp.damp], [birth, 0, FEEL.birth.often, FEEL.birth.damp]] as const) {
       const w = TWO_PI * often;
       for (let k = 0; k < 4; k++) {
         spring.speed += (w * w * (goal - spring.is) - 2 * damp * w * spring.speed) * (dt / 4);
@@ -639,6 +640,8 @@ export function createBody(): SnakeBody {
       if (isNew) {
         for (const small of [...smalls]) drop(small);
         layDown(truth);
+        // It comes back small and jumps up to its size.
+        if (truth.phase === "running") birth.is = -FEEL.birth.from, felt[1]! += FEEL.birth.up;
         wasX = head.x, wasZ = head.z, wasHeading = head.heading;
       }
 

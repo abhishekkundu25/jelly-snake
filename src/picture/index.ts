@@ -309,7 +309,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
 
   function hear(events: readonly GameEvent[]): void {
     for (const event of events) {
-      if (event.kind === "start") bites.length = 0, isWaving = isDressed = false, light.turn(0, true);
+      if (event.kind === "start") bites.length = 0, isWaving = isDressed = false, light.turn(0), face.rejoice(false);
       else if (event.kind === "gulp") {
         const { big, rare, colour } = event.fruit;
         bites.push({ at: 0, shine: big || rare ? 1.6 : 1, rare });

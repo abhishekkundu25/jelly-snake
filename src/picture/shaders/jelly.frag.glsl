@@ -16,6 +16,12 @@ uniform sampler2D uNear; // what the lamp sees first
 uniform vec2 uField; // where the walls are
 uniform bool uFine; // whether there is time for what is small
 
+// How near to the mirror image of the lamp it glints. Pools do so in a broader line along their edge.
+#if defined(SNAKE) || defined(PIECE)
+const float GLINT = 0.9965;
+#else
+const float GLINT = 0.965;
+#endif
 const float IOR = 1.40, BEND = 1.22;
 // How cloudy it is: what a width of it catches from the lamp.
 const float CLOUD = 0.42;
@@ -253,6 +259,12 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   }
   float gathers = pow(max(-dot(farNormal, uToLamp), 0.0), 2.5) * (1.0 - exp(-5.0 * reach));
   vec3 light = beyond * left + caught + 0.55 * lampNow * gathers * exp(-takes * (0.35 + 0.55 * shown));
+#ifndef PIECE
+  // Light runs along inside a pool and comes out at the edge away from the lamp. In a dark room that is most of what one sees of it.
+  float low = smoothstep(0.55, 0.20, vHeight), sidewards = dot(normal.xz, -normalize(uToLamp.xz));
+  light += low * (0.35 + 0.65 * uWet) * lampNow * (0.10 + 0.55 * pow(max(sidewards, 0.0), 1.4)) * exp(-takes * (0.10 + 0.55 * shown)) * smoothstep(0.0, 0.16, vHeight);
+  light *= 1.0 - 0.35 * low * smoothstep(0.25, 0.9, -sidewards);
+#endif
   float turn = 1.0 - max(-dot(view, normal), 0.0);
   float edge = smoothstep(0.55, 1.0, turn) * (1.0 - exp(-6.0 * reach));
 #ifndef PIECE
@@ -270,27 +282,35 @@ void main() {
   if (dot(normal, view) > -0.05) normal = normalize(normal - (dot(normal, view) + 0.05) * view);
   vec3 light = jelly(view, normal, pixel);
   vec3 skinNormal = normal;
-  float wet = 1.0;
+  float wet = 1.0, glint = 1.0;
 #ifdef SNAKE
   // Nothing that was poured is quite even: the window in it swells, breaks and fades along the way.
   vec3 uneven = texture(uNoise, vRest * vec3(0.10, 0.16, 0.16)).rgb - 0.5;
   skinNormal = normalize(normal + vec3(0.55, 0.10, 0.55) * uneven);
   if (dot(skinNormal, view) > -0.05) skinNormal = normal;
   wet = 1.15 * smoothstep(0.47, 0.66, texture(uNoise, vec3(vRest.x * 0.115, 0.4 + 0.22 * vRest.y, 0.6 + 0.22 * vRest.z)).a);
+  glint = min(wet, 1.0);
 #elif !defined(PIECE)
   float settled = (1.0 - uWet) * smoothstep(0.55, 0.20, vHeight);
   // A pool that were quite even would mirror the window all over and lie there like paint. A little uneven it glints here and there.
   vec3 ripple = textureLod(uNoise, vec3(0.11 * vWorld.xz, 0.02 * uClock), 0.0).rgb - 0.5;
   skinNormal = normalize(mix(normal, vec3(0.0, 1.0, 0.0), 0.25 * settled) + vec3(0.62, 0.0, 0.62) * ripple * smoothstep(0.5, 0.1, vHeight) + vec3(0.0, 0.0, 0.10));
-  wet = 1.0 - 0.3 * settled;
+  // The window lies in it as a few broken shapes and not as a veil over all of it, and at the rim, where it is steep.
+  float flat_ = smoothstep(0.5, 0.1, vHeight), shapes = smoothstep(0.555, 0.65, texture(uNoise, vec3(0.085 * vWorld.x + 0.03 * vWorld.z, 0.21 * vWorld.z, 0.55 + 0.01 * uClock)).a);
+  wet = mix(1.0, 0.04 + 0.96 * max(shapes, smoothstep(0.75, 0.45, normal.y)), flat_) * (1.0 - 0.3 * settled);
 #endif
   vec3 off = reflect(view, skinNormal);
   float share = fresnel(max(-dot(view, skinNormal), 0.0), IOR);
+#if !defined(SNAKE) && !defined(PIECE)
+  // The last bit before the ground is all edge: with a mirror on it one would see the grid that the pool is worked out on.
+  float body = smoothstep(0.0, 0.07, vHeight);
+  share *= body, glint = 1.2 * smoothstep(0.03, 0.12, vHeight);
+#endif
   // A jelly beside it is mirrored as well, or its skin would shine where two of them touch.
   vec3 mirrored = off.y < 0.0 ? floorAt(vWorld.xz + off.xz * 0.5, 2.0) : wet * roomAt(off, 2.2);
   // Where it lies flat against the edge of the screen, as on a pane of glass, there is no air between: clear and bright.
   vec2 gap = uField - abs(vWorld.xz);
   float pressed = smoothstep(0.045, 0.0, min(gap.x, gap.y)) * smoothstep(0.35, 0.95, max(abs(normal.x), abs(normal.z)));
   light = mix(light, light * 1.25 + 0.05 * uLampColor, pressed);
-  outColor = developed(max(light * (1.0 - share) + min(mirrored, vec3(9.0)) * share + min(wet, 1.0) * uLampColor * 0.9 * smoothstep(0.9965, 0.9990, dot(reflect(view, normal), uToLamp)), 0.0));
+  outColor = developed(max(light * (1.0 - share) + min(mirrored, vec3(9.0)) * share + glint * uLampColor * 0.9 * smoothstep(GLINT, 0.9990, dot(reflect(view, normal), uToLamp)), 0.0));
 }

@@ -27,6 +27,8 @@ export const FEEL = {
   squeeze: { least: 0.7, back: 2000 },
   /** A new best runs through the snake as a wave: how high, how long, and how fast. */
   best: { side: 6, up: 6, more: 0.6, over: 1.3, speed: 34 },
+  /** With a new round it comes back smaller by this share. */
+  birth: { from: 0.45, up: 5, often: 3.4, damp: 0.24 },
   /** The tail gets thinner over so many widths, down to this share. */
   tail: { over: 2, tip: 0.36 },
   lump: { spread: 0.66, more: 1.35, moreBig: 1.3, most: 2.5 },

@@ -21,8 +21,9 @@ const RUNS: f32 = 30.0;
 const STANDS: f32 = 0.034;
 /// The edge of what one sees.
 const EDGE: f32 = 0.013;
-/// How steeply it starts there.
+/// It starts steeply there, though as a slope and not as a wall, or one would see the steps of the grid.
 const ROUND: f32 = 0.06;
+const FOOT: f32 = 0.04;
 /// How much higher it is drawn than it is deep, since a thin layer has no colour.
 const DRAWN: f32 = 1.7;
 /// What stays under the snake.
@@ -490,7 +491,7 @@ impl Pool {
                 (*me).vertex[c] = [NOBODY; 3];
                 let over = smooth(&(*me).soft, c) - EDGE;
                 (*me).seen[c] = over;
-                (*me).high[c] = if over > 0.0 { DRAWN * sqrt(over * (over + ROUND)) + (*me).ripple[c] * (over * 40.0).min(1.0) } else { 0.0 };
+                (*me).high[c] = if over > 0.0 { DRAWN * over * (over + ROUND) / (over + FOOT) + (*me).ripple[c] * (over * 40.0).min(1.0) } else { 0.0 };
             });
             let colour = |c: usize| {
                 let mut mix = NONE;
@@ -518,7 +519,12 @@ impl Pool {
                 if (*me).seen[c] <= 0.0 || shape.vertices + 10 > MOST_VERTICES {
                     return;
                 }
-                let (gx, gz) = slope(&(*me).high, c);
+                // From the depth, which goes on smoothly past the edge, as the height does not.
+                let over = (*me).seen[c];
+                let rises = DRAWN * ((2.0 * over + ROUND) * (over + FOOT) - over * (over + ROUND)) / ((over + FOOT) * (over + FOOT));
+                let ((sx, sz), (rx, rz)) = (slope(&(*me).seen, c), slope(&(*me).ripple, c));
+                let calm = (over * 40.0).min(1.0);
+                let (gx, gz) = (rises * sx + calm * rx, rises * sz + calm * rz);
                 let long = 1.0 / sqrt(gx * gx + gz * gz + 1.0);
                 let (x, y, z) = (middle(c % WIDE), (*me).high[c].max(0.004), middle(c / WIDE));
                 let paint = colour(c);
@@ -531,7 +537,8 @@ impl Pool {
                     }
                     let part = (*me).seen[c] / ((*me).seen[c] - (*me).seen[n]);
                     let (ox, oz) = (middle(n % WIDE) - x, middle(n / WIDE) - z);
-                    let (gx, gz) = slope(&(*me).seen, c);
+                    let (here, there) = (slope(&(*me).seen, c), slope(&(*me).seen, n));
+                    let (gx, gz) = (here.0 + (there.0 - here.0) * part, here.1 + (there.1 - here.1) * part);
                     let steep = 1.0 / sqrt(gx * gx + gz * gz).max(1e-5);
                     let at = [x + ox * part, 0.002, z + oz * part];
                     (*me).vertex[own][k] = shape.put(at, [-gx * steep * 0.93, 0.36, -gz * steep * 0.93], paint);

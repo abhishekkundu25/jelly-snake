@@ -1,6 +1,7 @@
 import type { GameEvent, Truth } from "../contract";
 import type { Taken } from "../rules";
 import { isCalm } from "./calm";
+import { createSouvenir } from "./souvenir";
 
 /** So close to the best the number starts to glow. */
 const NEAR = 5;
@@ -11,6 +12,7 @@ const BARS = ["#f8eedf", "#feb9bd", "#8ad7e8", "#111936", "#481323"];
 /** The number, the one line and the button for the sound. */
 export function createSigns(field: HTMLElement) {
   const root = document.getElementById("score")!, line = document.getElementById("line")!, button = document.getElementById("sound")!, next = document.getElementById("next")!, corner = document.getElementById("corner")!;
+  const souvenir = createSouvenir(document.getElementById("save")!);
   const number = root.querySelector("b")!, best = root.querySelector("i")!;
   let phase = "", shown = "", shownBest = -1, glow = "", counted = 0, counting = 0;
   const say = (text: string) => {
@@ -50,7 +52,10 @@ export function createSigns(field: HTMLElement) {
     },
     show(dt: number, truth: Truth, events: readonly GameEvent[]): void {
       const { score, length } = truth;
+      souvenir.drawn(shown);
       if (truth.phase !== phase) {
+        // What was said about the last round is gone at once, or it would jump to where the first line stands.
+        if (phase === "over") line.textContent = "";
         document.body.className = phase = truth.phase;
         isTouched(press === "Tap");
       }
