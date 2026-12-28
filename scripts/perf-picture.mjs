@@ -3,9 +3,11 @@
 // `cost` measures the graphics chip, one picture after the other, and `same` leaves out the pixels.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium, webkit } from "./silent.mjs";
-import { middle, option, serve } from "./perf-serve.mjs";
+import { option, serve } from "./perf-serve.mjs";
 
 const [old, now, ...rest] = process.argv.slice(2), only = option("only")?.split(","), rounds = Number(option("rounds", 7)), walk = Number(option("walk", 0));
+/** Whoever else uses the chip only makes a turn longer, so the quicker ones tell the truth. */
+const quiet = (list) => list.toSorted((a, b) => a - b)[Math.floor(list.length / 5)];
 /** So many pictures of each are in a typical minute: 5 seconds of waiting, 47 of a round that gets longer, 8 of its end. */
 const MINUTE = { waiting: 75, short: 600, bite: 300, middle: 900, feast: 300, long: 720, ending: 180, over: 240 };
 const SIZES = { phone: [390, 844, 3], desk: [1440, 900, 2] };
@@ -74,7 +76,7 @@ try {
           }
           return times;
         }, rounds);
-        const [a, b] = times.map((one) => middle(one.graphics)), change = middle(times[0].graphics.map((t, i) => times[1].graphics[i] / t - 1)), [c, d] = times.map((one) => middle(one.script));
+        const [a, b] = times.map((one) => quiet(one.graphics)), change = b / a - 1, [c, d] = times.map((one) => quiet(one.script));
         total[0] += a, total[1] += b;
         minute[0] += (MINUTE[name] ?? 0) * a, minute[1] += (MINUTE[name] ?? 0) * b;
         cost = ` graphics ${a.toFixed(2)} -> ${b.toFixed(2)} ms (${(100 * change).toFixed(1)} %), script ${c.toFixed(2)} -> ${d.toFixed(2)}`;
