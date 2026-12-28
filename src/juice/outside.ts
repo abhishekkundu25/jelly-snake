@@ -7,6 +7,10 @@ const SPINE = 4;
 const MOST_PIECES = 160;
 /** Depth that dries in a second: while one plays, and with a new round, which wants a clean table. */
 const DRIES = 0.007, DRIES_FAST = 0.06;
+/** A big fruit gushes for so many seconds. */
+const GUSH = 0.32;
+/** Hidden steps, and the milliseconds that one of them takes where it begins to be slow. */
+const REHEARSAL = 40, SLOW = 2.5;
 /** Surfaces that only dry are drawn anew this often. */
 const REDRAWN = 1 / 15;
 
@@ -49,6 +53,10 @@ export class Outside {
   private gushColour = 0;
   private due = 0;
   private undrawn = 0;
+  private rehearsals = REHEARSAL;
+  private took = 0;
+  /** Slow devices get fewer particles. */
+  private fine = 1;
   private seed = 1;
 
   constructor(private readonly kernel: OutsideKernel, private readonly kinds: number) {
@@ -64,13 +72,18 @@ export class Outside {
     };
   }
 
-  /** Runs through a hidden splash, so that the first real one finds everything compiled. */
-  rehearse(): void {
-    this.kernel.lay(8, 8, 2);
-    for (let i = 0; i < 6; i++) this.burst(i % this.kinds, 0.6 * i - 1.5, 0.5, 0, 0, 0, 40);
-    for (let i = 0; i < 45; i++) this.kernel.step(1 / 60, 0, DRIES), this.kernel.draw();
-    this.kernel.clear();
-    this.dish = null;
+  /**
+   * One step of a hidden splash, in each picture before the first round, so that the first real one finds everything
+   * compiled. It also tells how fast this device is.
+   */
+  private rehearse(): void {
+    const { kernel } = this, done = REHEARSAL - this.rehearsals--;
+    if (done === 0) for (let i = 0; i < 6; i++) this.burst(i % this.kinds, 0.6 * i - 1.5, 0.5, 0, 0, 0, 50);
+    const start = performance.now();
+    kernel.step(1 / 60, 0, DRIES);
+    kernel.draw();
+    if (done >= REHEARSAL / 2) this.took += performance.now() - start;
+    if (this.rehearsals === 0) (this.fine = Math.max(0.4, Math.min(1, (SLOW * REHEARSAL) / 2 / this.took))), kernel.clear();
   }
 
   step(dt: number, truth: Truth, body: SnakeBody, events: readonly GameEvent[]): void {
@@ -80,14 +93,19 @@ export class Outside {
       kernel.clear();
       kernel.lay(dish.halfWidth, dish.halfDepth, dish.corner);
     }
+    if (this.rehearsals > 0) {
+      if (truth.phase === "waiting") return this.rehearse();
+      this.rehearsals = 0;
+      kernel.clear();
+    }
     for (const event of events) {
       if (event.kind === "start") (this.ends = false), (this.pieceCount = 0), (this.dries = DRIES_FAST), (this.gush = 0);
-      else if (event.kind === "bitten") (this.ends = true), (this.dries = 0), (this.pieceCount = 0), (this.bursts = Math.max(20, Math.min(56, Math.round(2600 / truth.length))));
+      else if (event.kind === "bitten") (this.ends = true), (this.dries = 0), (this.pieceCount = 0), (this.bursts = this.fine * Math.max(16, Math.min(56, 2000 / truth.length)));
       else if (event.kind === "gulp") {
         const { big, rare, colour } = event.fruit;
         this.dries = DRIES;
         this.gushColour = rare ? -1 : colour;
-        if (big) (this.gush = 0.26), (this.due = 0);
+        if (big) (this.gush = GUSH), (this.due = 0);
         else for (let i = 0; i < 4; i++) this.spit(head, 0.35 + 0.3 * this.random(), 4 + 3 * this.random());
       }
     }
@@ -118,16 +136,18 @@ export class Outside {
       0.5 * speed * Math.cos(heading) + fast * Math.cos(way), 3 + 4 * this.random(), 0.5 * speed * Math.sin(heading) + fast * Math.sin(way));
   }
 
-  /** Two jets out of the mouth, which swing outwards and get weaker. */
+  /** A crown around the mouth, and two fans to the sides, which swing outwards and get weaker. */
   private pump(dt: number, { x, z, heading, speed }: Truth["head"]): void {
-    const strong = this.gush / 0.26;
+    const strong = this.gush / GUSH, isFirst = strong === 1;
     this.gush -= dt;
-    this.due += 3400 * dt * (0.5 + 0.5 * strong);
+    this.due += 3300 * this.fine * dt * (0.35 + 0.65 * strong) + (isFirst ? 90 : 0);
+    const ownX = 0.6 * speed * Math.cos(heading), ownZ = 0.6 * speed * Math.sin(heading);
     for (; this.due >= 1; this.due--) {
-      const side = this.due & 1 ? 1 : -1, way = heading + side * (1.9 - 1.3 * strong + 0.16 * (this.random() - 0.5));
-      const fast = (5 + 6.5 * strong) * (0.9 + 0.2 * this.random()), late = this.random() * dt;
-      const vx = 0.6 * speed * Math.cos(heading) + fast * Math.cos(way), vz = 0.6 * speed * Math.sin(heading) + fast * Math.sin(way), vy = 4 + 7 * strong * (0.75 + 0.35 * this.random());
-      this.kernel.throw(this.colour(this.gushColour), 1, x + 0.6 * Math.cos(way) + vx * late + 0.3 * (this.random() - 0.5), 0.55 + vy * late, z + 0.6 * Math.sin(way) + vz * late + 0.3 * (this.random() - 0.5), vx, vy, vz);
+      const isCrown = isFirst && this.due > 60, side = this.due & 1 ? 1 : -1;
+      const way = heading + (isCrown ? 0.07 * this.due : side * (2.1 - 1.5 * strong + 0.35 * Math.sin(31 * this.gush + side) + 0.3 * (this.random() - 0.5)));
+      const fast = (isCrown ? 4.5 : 3.5 + 7.5 * strong) * (0.8 + 0.4 * this.random()), late = this.random() * dt, shake = 0.34 * (this.random() - 0.5);
+      const vx = ownX + fast * Math.cos(way), vz = ownZ + fast * Math.sin(way), vy = isCrown ? 9 + 3 * this.random() : 4 + 8 * strong * (0.6 + 0.6 * this.random());
+      this.kernel.throw(this.colour(this.gushColour), 1, x + 0.6 * Math.cos(way) + vx * late - shake * Math.sin(way), 0.4 + 0.35 * this.random() + vy * late, z + 0.6 * Math.sin(way) + vz * late + shake * Math.cos(way), vx, vy, vz);
     }
   }
 

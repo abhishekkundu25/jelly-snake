@@ -73,6 +73,7 @@ impl Groups {
 }
 
 /// Adds up the kernels of all particles that are not drops by themselves. `off` is in cells.
+#[inline(never)]
 pub unsafe fn spread(skin: &mut Skin, off: f32) {
     unsafe {
         let Skin { lists, count, field, cell, groups, near, .. } = skin;
@@ -183,6 +184,7 @@ unsafe fn spread_wall(field: &mut Field, at: [f32; 3], [nx, ny, nz, far]: [f32; 
 }
 
 /// Turns the sums into how far above the level the field is, and finds the nodes in the liquid.
+#[inline(never)]
 unsafe fn finish(field: &mut Field, block: usize, off: f32) {
     unsafe {
         let Block { at, wall, sheets: [free, ends], .. } = &mut *field.grid.blocks.add(block);
@@ -210,6 +212,7 @@ unsafe fn finish(field: &mut Field, block: usize, off: f32) {
 
 /// Next to a wall part of each kernel is lost behind it. Without that part the liquid would pull itself off the wall, so
 /// the field grows by as much as is missing.
+#[inline(never)]
 unsafe fn finish_walled(field: &mut Field, block: usize, off: f32) {
     unsafe {
         let Block { at, wall, sheets: [free, ends], .. } = &mut *field.grid.blocks.add(block);

@@ -14,7 +14,6 @@ export function createJuice(palette: Palette): Juice {
   const outside = new Outside(kernel, palette.length), inner = new Inner(kernel, palette.length);
   const colours = new Float32Array(kernel.memory.buffer, kernel.palette(), 32);
   palette.forEach((colour, k) => colours.set(colour, 4 * k));
-  outside.rehearse();
   return {
     inner,
     skin: outside.skin,

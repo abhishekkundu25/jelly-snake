@@ -21,6 +21,9 @@ use core::ptr::{addr_of, null_mut};
 const MOST_BLOCKS: usize = 5000;
 /// Edge of the cells in which the surface is looked for. The kernel of a particle grows with it.
 const CELL: f32 = 0.6 * GAP;
+/// With more particles than this it is larger.
+const MANY: usize = 600;
+const COARSE: f32 = 0.75 * GAP;
 /// The surface ends this far off the snake.
 const OFF: f32 = 0.008;
 
@@ -111,13 +114,14 @@ pub fn wrap() {
         if skin.count == 0 {
             return;
         }
-        skin.cell = CELL;
+        let cell = if skin.count > MANY { COARSE } else { CELL };
+        skin.cell = cell;
         (skin.lists.vertices, skin.lists.indices) = (0, 0);
-        skin.near.sort(&skin.lists, skin.count, CELL);
-        field::spread(skin, OFF / CELL);
+        skin.near.sort(&skin.lists, skin.count, cell);
+        field::spread(skin, OFF / cell);
         net::net(skin);
-        balls::draw(skin, OFF);
         net::paint(skin);
+        balls::draw(skin, OFF);
         (to.vertices, to.indices) = (skin.lists.vertices, skin.lists.indices);
         for v in 0..to.vertices {
             let [x, y, z, _] = *skin.lists.normal.add(v);

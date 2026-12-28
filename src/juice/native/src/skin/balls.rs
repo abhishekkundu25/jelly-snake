@@ -2,6 +2,7 @@
 //! could make them, and cost less.
 
 use super::field::walled;
+use crate::colour::{Mixer, one};
 use super::lane::{F, cbrt, sqrt};
 use super::{Room, Skin};
 
@@ -9,7 +10,7 @@ use super::{Room, Skin};
 const VERTICES: [usize; 3] = [12, 42, 162];
 const FACES: [usize; 3] = [20, 80, 320];
 /// How many drops can have the second and the third of them.
-const MOST: [usize; 2] = [1000, 120];
+const MOST: [usize; 2] = [400, 16];
 
 /// How far above the table they end.
 const TABLE: f32 = 0.003;
@@ -104,10 +105,12 @@ fn radius(volume: f32, high: f32) -> f32 {
 }
 
 /// `off` is how far from walls the liquid ends.
+#[inline(never)]
 pub unsafe fn draw(skin: &mut Skin, off: f32) {
     unsafe {
         let Skin { groups, lists, balls, most_vertices, .. } = skin;
         let k = MOST.iter().filter(|&&most| groups.lones <= most).count();
+        let mixer = Mixer::new();
         let Shape { vertex, normal, face, larger } = balls.0[k];
         for &i in core::slice::from_raw_parts(groups.lone, groups.lones) {
             let i = i as usize;
@@ -141,6 +144,7 @@ pub unsafe fn draw(skin: &mut Skin, off: f32) {
                 }
                 at.store(lists.position.add(from + v) as *mut f32);
             }
+            core::slice::from_raw_parts_mut(lists.colour.add(from), VERTICES[k]).fill(mixer.bytes(one(*lists.kind.add(i) as usize), 255));
             let to = lists.index.add(lists.indices) as *mut [u32; 3];
             for f in 0..FACES[k] {
                 *to.add(f) = (*face.add(f)).map(|v| v + from as u32);

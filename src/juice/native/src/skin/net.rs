@@ -88,6 +88,7 @@ pub unsafe fn net(skin: &mut Skin) {
 
 /// Lets each vertex face like those around it. Single particles make waves in the surface that are far too low to see,
 /// but not in what it mirrors. This blends along the surface only, so both sides of a sheet keep their own direction.
+#[inline(never)]
 unsafe fn even(lists: &Lists, work: &Work, quads: &[[u32; 4]]) {
     unsafe {
         let [from, to] = work.ways;
@@ -117,6 +118,7 @@ unsafe fn face(lists: &Lists, vertex: usize, way: F) {
 }
 
 /// Makes triangles of the quads, without what lies beyond the other sheet.
+#[inline(never)]
 unsafe fn cut(lists: &mut Lists, work: &Work, quads: &[[u32; 4]], most: usize) {
     unsafe {
         let mut to = lists.index;
@@ -180,6 +182,7 @@ unsafe fn between(lists: &mut Lists, work: &Work, from: usize, to: usize, part: 
 type Rows = [[u32; 9]; 9];
 
 /// Finds the cells of a block that a surface goes through, and makes their vertices.
+#[inline(never)]
 unsafe fn vertices(field: &mut Field, block: usize, pen: &mut Pen) {
     unsafe {
         let [x, y, z] = (*field.grid.blocks.add(block)).at;
@@ -372,6 +375,7 @@ impl Row {
 }
 
 /// Lists the quads of one sheet in a block, and returns the end of the list.
+#[inline(never)]
 unsafe fn faces(field: &Field, block: usize, sheet: usize, mut to: *mut [u32; 4]) -> *mut [u32; 4] {
     unsafe {
         let Block { at: [bx, by, bz], sheets, .. } = &*field.grid.blocks.add(block);
@@ -429,13 +433,29 @@ unsafe fn faces(field: &Field, block: usize, sheet: usize, mut to: *mut [u32; 4]
     }
 }
 
+/// Vertices so near to each other have the same colour, which saves looking for most of them.
+const PATCH: f32 = 0.09;
+const PATCHES: usize = 4096;
+static mut KNOWN: [([i32; 3], [u8; 4]); PATCHES] = [([0; 3], [0; 4]); PATCHES];
+
 /// Gives each vertex the colours of the particles around it.
+#[inline(never)]
 pub unsafe fn paint(skin: &mut Skin) {
     unsafe {
         let Skin { lists, near, .. } = skin;
         let mixer = Mixer::new();
+        let known = &mut *(&raw mut KNOWN);
+        for one in known.iter_mut() {
+            one.0[1] = i32::MIN;
+        }
         for v in 0..lists.vertices {
-            *lists.colour.add(v) = mixer.bytes(near.shares(lists, *lists.position.add(v)), 255);
+            let at = *lists.position.add(v);
+            let patch = at.map(|a| (a * (1.0 / PATCH) + 1024.0).to_int_unchecked::<i32>());
+            let one = &mut known[(patch[0] + 61 * patch[1] + 1021 * patch[2]) as usize % PATCHES];
+            if one.0 != patch {
+                *one = (patch, mixer.bytes(near.shares(lists, at), 255));
+            }
+            *lists.colour.add(v) = one.1;
         }
     }
 }

@@ -4,6 +4,7 @@
 //! Small waves run over it. Its surface starts steeply at the edge, as that of a drop does.
 
 use crate::colour::{Mixer, NONE, Shares, one};
+use crate::inner::sin;
 use crate::lane::sqrt;
 use crate::loose::walls::{Ball, Walls, within};
 use crate::shape::Shape;
@@ -16,7 +17,7 @@ const TILE: usize = 8;
 const TILES: usize = WIDE / TILE;
 
 /// How readily it runs, and the depth at which it stands.
-const RUNS: f32 = 16.0;
+const RUNS: f32 = 30.0;
 const STANDS: f32 = 0.034;
 /// The edge of what one sees.
 const EDGE: f32 = 0.016;
@@ -92,6 +93,15 @@ fn corner(t: usize) -> usize {
     (t % TILES) * TILE + WIDE * TILE * (t / TILES)
 }
 
+/// How the eddies move a cell.
+fn eddy([a, b]: [f32; 2], c: usize) -> [f32; 2] {
+    let (x, z) = (middle(c % WIDE), middle(c / WIDE));
+    // The slopes of a sum of waves, turned: nothing is squeezed together by that.
+    let (p, q) = (3.1 * x + 1.3 * sin(1.1 * z + b) + a, 2.7 * z + 1.3 * sin(1.3 * x + a) + b);
+    let (r, t) = (6.7 * x + 2.3 * z + b, 6.1 * z - 2.9 * x + a);
+    [sin(p) * sin(q + 1.57) + 0.5 * sin(t), 0.5 * sin(r) - sin(p + 1.57) * sin(q)]
+}
+
 impl Pool {
     pub fn clear(&mut self) {
         self.depth.fill(0.0);
@@ -119,7 +129,6 @@ impl Pool {
         for c in 0..ALL {
             let (x, z) = (middle(c % WIDE), middle(c / WIDE));
             self.inside[c] = within(dish, x, z).0 > 0.0 && (1..WIDE - 1).contains(&(c % WIDE)) && (1..WIDE - 1).contains(&(c / WIDE));
-            let sin = crate::inner::sin;
             self.grip[c] = STANDS * (1.0 + 0.22 * sin(2.3 * x + 1.7 * sin(1.1 * z)) + 0.22 * sin(2.9 * z + 1.9 * sin(1.3 * x) + 2.0));
         }
     }
@@ -224,6 +233,7 @@ impl Pool {
     }
 
     /// The snake puts it aside.
+    #[inline(never)]
     pub fn sweep(&mut self, walls: &Walls) {
         for k in 0..self.roofs {
             self.roof[self.roofed[k] as usize] = NO_ROOF;
@@ -292,11 +302,7 @@ impl Pool {
             return;
         }
         self.moves -= dt;
-        let mut busy = false;
-        for _ in 0..2 {
-            busy |= self.run();
-        }
-        if busy {
+        if self.run() {
             self.moves = self.moves.max(0.3);
         }
         self.wave(dt);
@@ -308,10 +314,12 @@ impl Pool {
     }
 
     /// Eddies carry the colours around, so that they reach into each other.
+    #[inline(never)]
     fn stir(&mut self, dt: f32) {
-        use crate::inner::sin;
+        const HALF: usize = TILE / 2;
         let me = addr_of_mut!(*self);
-        let [a, b] = self.eddies;
+        // They are wide, so it is enough to know them at some places of a tile.
+        let (mut of, mut nodes) = (usize::MAX, [[0.0; 2]; 9]);
         let much = STIRS * self.stirs * dt / CELL;
         unsafe {
             (*me).cells(|c| (*me).was[c] = (*me).share[c]);
@@ -319,11 +327,16 @@ impl Pool {
                 if (*me).depth[c] == 0.0 || c < 3 * WIDE || c > ALL - 3 * WIDE {
                     return;
                 }
-                let (x, z) = (middle(c % WIDE), middle(c / WIDE));
-                // The slopes of a sum of waves, turned: nothing is squeezed together by that.
-                let (p, q) = (3.1 * x + 1.3 * sin(1.1 * z + b) + a, 2.7 * z + 1.3 * sin(1.3 * x + a) + b);
-                let (r, t) = (6.7 * x + 2.3 * z + b, 6.1 * z - 2.9 * x + a);
-                let (u, v) = (sin(p) * sin(q + 1.57) + 0.5 * sin(t), -sin(p + 1.57) * sin(q) + 0.5 * sin(r));
+                let (t, x, z) = (tile(c), c % TILE, c / WIDE % TILE);
+                if t != of {
+                    of = t;
+                    for (k, node) in nodes.iter_mut().enumerate() {
+                        *node = eddy((*me).eddies, corner(t) + HALF * (k % 3) + WIDE * HALF * (k / 3));
+                    }
+                }
+                let (k, fx, fz) = (x / HALF + 3 * (z / HALF), (x % HALF) as f32 / HALF as f32, (z % HALF) as f32 / HALF as f32);
+                let mix = |a: [f32; 2], b: [f32; 2], f: f32| [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+                let [u, v] = mix(mix(nodes[k], nodes[k + 1], fx), mix(nodes[k + 3], nodes[k + 4], fx), fz);
                 let (dx, dz) = ((-u * much).clamp(-1.9, 1.9), (-v * much).clamp(-1.9, 1.9));
                 let (i, j) = ((dx + 2.0) as usize, (dz + 2.0) as usize);
                 let (fx, fz) = (dx + 2.0 - i as f32, dz + 2.0 - j as f32);
@@ -344,6 +357,7 @@ impl Pool {
     }
 
     /// One step from cell to cell. Returns whether anything went anywhere.
+    #[inline(never)]
     fn run(&mut self) -> bool {
         let me = addr_of_mut!(*self);
         let mut most = 0f32;
@@ -360,7 +374,7 @@ impl Pool {
                         let (high, low) = ((*me).depth[up], (*me).depth[to]);
                         let loose = high - (*me).grip[up];
                         if loose > 0.0 && low < (*me).roof[to] {
-                            q = (RUNS * loose * (high - low)).min(0.2 * (high - low)).min((*me).roof[to] - low);
+                            q = (RUNS * loose * (high - low)).min(0.23 * (high - low)).min((*me).roof[to] - low);
                             most = most.max(q);
                             if up == n {
                                 q = -q;
@@ -410,6 +424,7 @@ impl Pool {
     }
 
     /// Small waves, on what is deep enough for them.
+    #[inline(never)]
     fn wave(&mut self, dt: f32) {
         let me = addr_of_mut!(*self);
         let h = 0.5 * dt.min(1.0 / 50.0);
@@ -433,6 +448,7 @@ impl Pool {
     }
 
     /// Takes this much of its depth away.
+    #[inline(never)]
     pub fn dry(&mut self, depth: f32) {
         let me = addr_of_mut!(*self);
         unsafe {
@@ -452,6 +468,7 @@ impl Pool {
     }
 
     /// Adds its surface to the shape.
+    #[inline(never)]
     pub fn draw(&mut self, shape: &mut Shape) {
         let me = addr_of_mut!(*self);
         let mixer = Mixer::new();
@@ -529,6 +546,7 @@ impl Pool {
     }
 
     /// Lets colours that lie beside each other keep to themselves.
+    #[inline(never)]
     pub fn part(&mut self, dt: f32) {
         let me = addr_of_mut!(*self);
         unsafe {
