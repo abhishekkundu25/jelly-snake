@@ -1,0 +1,38 @@
+html { background: #0d0908 }
+* { box-sizing: border-box }
+body {
+  margin: 0; overflow: hidden; position: fixed; inset: 0;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  color: #ffe9ce; font-family: ui-rounded, "SF Pro Rounded", "Avenir Next", "Segoe UI Variable Display", system-ui, sans-serif;
+}
+#scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
+#score, #line { position: absolute; margin: 0; pointer-events: none }
+
+#score {
+  top: max(18px, env(safe-area-inset-top)); left: max(26px, env(safe-area-inset-left));
+  font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap;
+  transition: opacity .3s;
+}
+#score b { display: inline-block; font-size: clamp(44px, 8vmin, 72px); font-weight: 700; transition: text-shadow .6s, color .6s }
+#score i { margin-left: 12px; font-style: normal; font-size: clamp(14px, 2.2vmin, 19px); font-weight: 500; opacity: .5 }
+.waiting #score b { display: none }
+.waiting #score i { margin: 0 }
+#score.near b { color: #fff3d6; text-shadow: 0 0 .25em #ffc46b, 0 0 .7em #ff9b2f99 }
+#score.passed b { color: #fff; text-shadow: 0 0 .2em #ffe0a0, 0 0 .9em #ff9b2f }
+
+#line { left: 0; right: 0; bottom: 13%; padding: 0 24px; text-align: center; text-wrap: balance; font-size: clamp(22px, 3.6vmin, 34px); font-weight: 600; text-shadow: 0 2px 16px #0009; transition: opacity .35s }
+.running #line, .bitten #line { opacity: 0; transition-duration: .2s }
+
+.bitten #score, .over #score { inset: 0 0 auto; top: 34%; text-align: center; transition: none }
+.bitten #score b, .over #score b { font-size: clamp(110px, 26vmin, 230px); text-shadow: 0 4px 50px #000a, 0 0 4px #0006 }
+.bitten #score i, .over #score i { display: none }
+.over #line { bottom: auto; top: calc(34% + clamp(110px, 26vmin, 230px) + 14px) }
+
+#sound {
+  position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
+  width: 44px; height: 44px; padding: 12px; border: 0; background: none; color: inherit; opacity: .4; cursor: pointer;
+}
+#sound:hover, #sound:focus-visible { opacity: .9 }
+#sound svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+/* A small ring instead of the arrow: the head swims to its middle. */
+.waiting, .running { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Ccircle cx='13' cy='13' r='8' fill='none' stroke='%23000' stroke-opacity='.35' stroke-width='4'/%3E%3Ccircle cx='13' cy='13' r='8' fill='none' stroke='%23ffe9ce' stroke-width='2'/%3E%3C/svg%3E") 13 13, crosshair }

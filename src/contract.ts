@@ -60,7 +60,8 @@ export type GameEvent =
   /** The head has begun to press, or has got out of it again. */
   | { readonly kind: "press"; readonly against: "rim" | "self" }
   | { readonly kind: "escaped" }
-  | { readonly kind: "bitten"; readonly against: "rim" | "self" }
+  /** From tail to head everything lets go within `time` seconds. Then comes `over`. */
+  | { readonly kind: "bitten"; readonly against: "rim" | "self"; readonly time: number }
   | { readonly kind: "over"; readonly score: number; readonly isBest: boolean; readonly missing: number }
   /** The best is passed, once in a round, and only if there was one. */
   | { readonly kind: "best" }
@@ -97,6 +98,10 @@ export interface SnakeBody {
   /** The middle as it is now, bent and pushed: x, y, z, and half the width there. Every quarter of a width, from the head on. */
   readonly spine: Float32Array;
   readonly spineCount: number;
+  /** At the same places: how the jelly is flung sideways there, widths / s², positive towards across > 0. Juice inside runs the other way. */
+  readonly spineSway: Float32Array;
+  /** At the same places: length now by length at rest. Above 1 it is drawn out and thin, below 1 pushed together. */
+  readonly spineStretch: Float32Array;
   /** Where the eyes sit now, and which way is ahead and up there. */
   readonly face: { readonly left: Float32Array; readonly right: Float32Array; readonly ahead: Float32Array; readonly up: Float32Array };
   /** Pieces after the end, and the fruit before it: small jellies, each with its own skin in the world. */

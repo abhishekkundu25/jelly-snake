@@ -1,0 +1,53 @@
+/** Everything that can be tuned about the rules. Widths and seconds. */
+export const NUMBERS = {
+  dish: { long: 24, short: 15, corner: 3 },
+  start: { length: 4, speed: 7 },
+  /** The speed goes towards `top`; after `over` points a bit less than two thirds of the way is done. */
+  speed: { top: 11, over: 32 },
+  /** Radius of the middle of the snake in its tightest turn. A U-turn then lies side by side with itself. */
+  turn: 0.55,
+  /** Whoever wants to go back turns to the side with more room, when it is this far round. */
+  back: 2.7,
+  fruit: {
+    /** How large each fruit is on the way to the feast, the ninth of them. */
+    radii: [0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.52, 0.6, 0.88],
+    worth: 1,
+    bigWorth: 3,
+    /** The head has it at this distance from its skin. */
+    reach: 0.55,
+    /** Colours 0 to 5, see COLOURS in src/picture. 6 is the snake itself. */
+    colours: 6,
+    /** One in so many is a rainbow, but none of the first ones. */
+    rare: 30,
+    rareAfter: 6,
+    /** The first lies so far ahead. */
+    first: 5.5,
+    /** So far one swims to a fruit: the first few, and later. */
+    near: [4, 8.5],
+    far: [4.5, 17],
+  },
+  /** Bites within `within` seconds make it hotter by one of `steps`, then it cools by `fade` steps a second. */
+  heat: { steps: 8, within: 3, fade: 1.1 },
+  /** At these lengths the room changes its light. */
+  places: [25, 50, 75, 100],
+  lump: { radius: 0.42, big: 0.68, pace: 2.5, atMost: 0.9 },
+  press: {
+    /** So deep and so long is a bite. */
+    deep: 0.35,
+    long: 0.15,
+    /** Nothing gets in further than this. */
+    stop: 0.44,
+    /** Sine of the steepest angle at which the head slides off by itself. */
+    slides: 0.62,
+    /** The snake cannot touch what lies less than this behind its head. */
+    neck: 2.2,
+    /** The tail gets thinner over so many widths, down to `tip` of half a width. */
+    taper: 1.5,
+    tip: 0.3,
+    told: 0.5,
+    free: 0.2,
+  },
+  /** So long the snake lets go after a bite. */
+  letGo: { least: 0.7, each: 0.02, most: 1.4 },
+  longest: 160,
+} as const;
