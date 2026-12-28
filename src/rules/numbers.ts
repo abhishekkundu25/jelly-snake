@@ -51,6 +51,10 @@ export const NUMBERS = {
     leads: 4,
     /** The snake cannot touch what lies less than this behind its head. */
     neck: 2.2,
+    /** Nobody bites their own neck: up to here behind the head it is only pressed, and leads the head along. */
+    soft: 9,
+    /** Radians a second by which it does, more than anybody can steer against. */
+    softLeads: 16,
     /** The tail gets thinner over so many widths, down to `tip` of half a width. */
     taper: 1.5,
     tip: 0.3,

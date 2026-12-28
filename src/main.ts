@@ -34,7 +34,10 @@ const newSeed = () => (query.has("seed") ? Number(query.get("seed")) : Math.floo
 const aspectNow = () => field.clientWidth / Math.max(1, field.clientHeight);
 const newRules = () => createRules({ seed: newSeed(), aspect: (aspect = aspectNow()), taken: signs.places(), best: Math.max(readBest(), Number(query.get("best")) || 0), length: Number(query.get("length")) || undefined });
 
-const hand = createHand(), signs = createSigns(field), sound = createSound();
+/** `a`: the snake swims to the pointer. `b`: it swims the way the mouse is pushed. */
+const kind = query.get("hand") === "b" ? "b" : "a";
+document.documentElement.dataset.hand = kind;
+const hand = createHand(kind), signs = createSigns(field), sound = createSound();
 let aspect = 0, rules = newRules();
 const body = createBody(), picture = createPicture(canvas);
 const juice = createJuice(COLOURS.map(({ dye: [red, green, blue] }) => [red / 255, green / 255, blue / 255]));
@@ -89,7 +92,9 @@ function frame(now: number): void {
   signs.show(dt, truth, events);
   for (const event of events) {
     if (event.kind === "bitten") bittenAt = now;
-    if (event.kind === "over" && !isLook) writeBest(truth.best);
+    if (event.kind !== "over") continue;
+    if (!isLook) writeBest(truth.best);
+    document.exitPointerLock?.();
   }
   times.script[times.count++ % times.script.length] = performance.now() - before;
 }
@@ -107,16 +112,41 @@ function comeBack(): void {
   drawn = backAt = performance.now();
 }
 
+/** Where the mouse is, or would be if the screen had no end: while it is locked only its motion is told. */
+const mouse = { x: 0, y: 0, clientX: NaN, clientY: NaN };
+function pushMouse({ clientX, clientY, movementX, movementY }: PointerEvent): void {
+  if (kind === "a") return void Object.assign(mouse, { x: clientX, y: clientY });
+  const isLocked = !!document.pointerLockElement, isFirst = Number.isNaN(mouse.clientX);
+  mouse.x += isLocked ? movementX : isFirst ? 0 : clientX - mouse.clientX;
+  mouse.y += isLocked ? movementY : isFirst ? 0 : clientY - mouse.clientY;
+  mouse.clientX = isLocked ? NaN : clientX;
+  mouse.clientY = isLocked ? NaN : clientY;
+}
+/** Lets the mouse go on past the edge of the screen. A browser that does not want to need not. */
+async function lockMouse(): Promise<void> {
+  if (kind === "a" || document.pointerLockElement) return;
+  try {
+    await canvas.requestPointerLock();
+  } catch {
+    // Then it steers until it comes to the edge.
+  }
+}
+
 addEventListener("pointermove", (event) => {
-  if (event.pointerType === "mouse") hand.mouse(event.clientX, event.clientY, event.timeStamp);
-  else if (event.isPrimary) hand.touch("move", event.clientX, event.clientY, event.timeStamp);
+  if (event.pointerType === "mouse") {
+    pushMouse(event);
+    hand.mouse(mouse.x, mouse.y, event.timeStamp);
+  } else if (event.isPrimary) hand.touch("move", event.clientX, event.clientY, event.timeStamp);
 });
 addEventListener("pointerdown", (event) => {
   comeBack();
   signs.isTouched(event.pointerType !== "mouse");
   if (!event.isPrimary || signs.button.contains(event.target as Node)) return;
   sound.unlock();
-  if (event.pointerType === "mouse") hand.click(event.timeStamp);
+  if (event.pointerType === "mouse") {
+    void lockMouse();
+    hand.click(event.timeStamp);
+  }
   else hand.touch("down", event.clientX, event.clientY, event.timeStamp);
 });
 for (const name of ["pointerup", "pointercancel"] as const)

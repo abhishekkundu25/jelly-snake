@@ -1,5 +1,6 @@
 import type { Truth, Wish } from "../contract.ts";
-import { clampInto, NUMBERS } from "../rules/index.ts";
+import { clampInto, wrap } from "../rules/index.ts";
+import { createHelm } from "./helm.ts";
 
 export type ToTable = (x: number, y: number) => { readonly x: number; readonly z: number };
 
@@ -8,25 +9,31 @@ export type Ask = { readonly kind: "move" | "arrow" | "press"; readonly since: n
 
 const HAND = {
   /** So many seconds the pointer is thought ahead of where it is while it moves: one looks to where it goes. */
-  lead: 0.08,
+  lead: 0.11,
   /** Seconds over which its speed is smoothed. */
   smooth: 0.03,
-  /** The pointer lies on the head: nearer than this it gives no direction. */
-  on: 0.35,
-  /** So near the head has got to a pointer that goes slower than `slow` widths a second. */
-  there: 1,
-  slow: 3,
-  /** From there it goes on straight until the pointer is moved on by so many widths. Smaller ones would be a circle on the spot. */
-  leave: 0.5,
-  /** A pointer behind the head and nearer than this is not turned to in one go, or the head would come round into its own neck. */
-  behind: 2.4,
-  /** So far it has to go, in points, to take over from the keys or to start the game. */
+  /** Nearer than this to a pointer at rest the head only goes on to it, and never turns round for it. */
+  calm: 2.5,
+  /** Then the course is held until the pointer is this many widths away from where it was. */
+  leave: 1.25,
+  /** If it is moved to somewhere behind the head it has to be more: a hand that is drawn back a little means nothing by it. */
+  leaveBack: 3.2,
+  /** A pointer further round than this is beside the head or behind it. */
+  ahead: 1.1,
+  /** Faster than this, in widths a second, nobody knows yet where a pointer behind the head will come to rest. */
+  flies: 9,
+  passing: 4,
+  /** Whoever moves the pointer on by so many widths while they are led past something insists on their way. */
+  insists: 2,
+  /** So far it has to go, in points, to take over from the keys or to start the game, within `forget` seconds. */
   clear: 24,
-  /** What it went is forgotten over so many seconds. */
   forget: 0.4,
-  /** A finger steers by the last so many points of its way, and not before `finger`. */
-  pull: 26,
-  finger: 8,
+  /** A push steers by the last so many points of its way, and not before `finger` or `push`. */
+  pull: { finger: 26, mouse: 75 },
+  least: { finger: 8, mouse: 16 },
+  /** Within so many points a hand trembles, and after so many milliseconds without more than that it rests. */
+  trembles: 12,
+  rests: 130,
   /** A finger that went less than this and was up again so soon has tapped. */
   tap: 12,
   tapTime: 350,
@@ -54,21 +61,60 @@ export interface Hand {
   wish(now: number, truth: Truth, toTable: ToTable): Wish;
 }
 
-export function createHand(): Hand {
-  let charge: "mouse" | "keys" | "finger" = "mouse";
-  let ask: Ask | null = null;
-  const held = { x: 1, z: 0 };
-  let hasWish = false;
-  const hold = (x: number, z: number) => {
-    const size = Math.hypot(x, z);
-    if (size < 1e-6) return;
-    held.x = x / size;
-    held.z = z / size;
-    hasWish = true;
+/** Something that is pushed: the middle of the stick is drawn along behind it. */
+function createStick(pull: number, least: number) {
+  let x = 0, y = 0, middleX = 0, middleY = 0, stillX = 0, stillY = 0, movedAt = 0;
+  return {
+    get x() { return x; },
+    get y() { return y; },
+    put(toX: number, toY: number) {
+      x = middleX = stillX = toX;
+      y = middleY = stillY = toY;
+    },
+    /** Tells whether it was pushed far enough to mean something. */
+    move(toX: number, toY: number, now: number): boolean {
+      x = toX;
+      y = toY;
+      if (Math.hypot(x - stillX, y - stillY) > HAND.trembles) {
+        stillX = x;
+        stillY = y;
+        movedAt = now;
+      }
+      const far = Math.hypot(x - middleX, y - middleY);
+      if (far > pull) {
+        middleX = x - ((x - middleX) / far) * pull;
+        middleY = y - ((y - middleY) / far) * pull;
+      }
+      return far >= least;
+    },
+    angle(toTable: ToTable): number | null {
+      if (Math.hypot(x - middleX, y - middleY) < least) return null;
+      const from = toTable(middleX, middleY), to = toTable(x, y);
+      return Math.atan2(to.z - from.z, to.x - from.x);
+    },
+    /** Nobody has pushed for a moment. A hand that trembles does not push. */
+    isResting: (now: number) => now - movedAt > HAND.rests,
+    fresh() {
+      middleX = x;
+      middleY = y;
+    },
   };
+}
+
+/** `a`: the snake swims to where the pointer is. `b`: it swims the way the mouse is pushed. */
+export function createHand(kind: "a" | "b" = "a"): Hand {
+  let charge: "mouse" | "keys" | "finger" = "mouse", ask: Ask | null = null, last = 0;
+  /** Where somebody wants to go, or null to go on as it goes. */
+  let goal: number | null = null;
+  /** What was last pushed is done: the stick does not count until it is pushed again. */
+  let isDone = false;
+  const helm = createHelm();
 
   // The mouse. `rest` follows it slowly, so that only a real move gets away from it.
-  const mouse = { x: 0, y: 0, isKnown: false, lastX: 0, lastY: 0, speedX: 0, speedY: 0, restX: 0, restY: 0, time: 0, isThere: false };
+  const mouse = { x: 0, y: 0, isKnown: false, lastX: 0, lastY: 0, speedX: 0, speedY: 0, restX: 0, restY: 0, time: 0 };
+  const push = createStick(HAND.pull.mouse, HAND.least.mouse);
+  /** The place that the head swims to while the pointer rests, and whether it has got there. */
+  const place = { x: 0, z: 0, isSet: false, isPassed: false }, helped = { x: 0, z: 0, isOn: false };
   function moveMouse(now: number): void {
     const dt = (now - mouse.time) / 1000;
     if (dt <= 0) return;
@@ -81,41 +127,37 @@ export function createHand(): Hand {
     mouse.restX += (mouse.x - mouse.restX) * slow;
     mouse.restY += (mouse.y - mouse.restY) * slow;
   }
-  function followMouse(now: number, truth: Truth, toTable: ToTable): void {
-    if (!mouse.isKnown) return;
-    moveMouse(now);
-    const rest = toTable(mouse.restX, mouse.restY), here = toTable(mouse.x, mouse.y);
-    if (mouse.isThere) {
-      if (Math.hypot(here.x - rest.x, here.z - rest.z) < HAND.leave) return;
-      mouse.isThere = false;
+  function followMouse({ dish, head }: Truth, toTable: ToTable): void {
+    const here = toTable(mouse.x, mouse.y);
+    if (place.isSet) {
+      const isBack = place.isPassed && (here.x - head.x) * Math.cos(head.heading) + (here.z - head.z) * Math.sin(head.heading) < 0;
+      if (Math.hypot(here.x - place.x, here.z - place.z) > (isBack ? HAND.leaveBack : HAND.leave)) place.isSet = place.isPassed = false;
     }
-    const place = toTable(mouse.x + mouse.speedX * HAND.lead, mouse.y + mouse.speedY * HAND.lead);
-    const aim = clampInto(truth.dish, place.x, place.z, 0.5);
-    const { head } = truth, dx = aim.x - head.x, dz = aim.z - head.z, far = Math.hypot(dx, dz);
-    const ahead = dx * Math.cos(head.heading) + dz * Math.sin(head.heading), side = dz * Math.cos(head.heading) - dx * Math.sin(head.heading);
-    if (far < HAND.on) hasWish = false;
-    else if (far < HAND.behind && ahead < -0.3 * far) {
-      const turn = Math.sign(side) || 1;
-      if (!isAside) hold(-Math.sin(head.heading) * turn, Math.cos(head.heading) * turn);
-      isAside = true;
-    } else {
-      hold(dx, dz);
-      isAside = false;
-    }
-    // Places inside the tightest turn cannot be reached: who goes on turning towards them goes round them for ever.
-    const isOn = far < HAND.there || far * far < 2 * NUMBERS.turn * Math.abs(side);
-    const soon = toTable(mouse.x + mouse.speedX / 20, mouse.y + mouse.speedY / 20);
-    if (!isOn || Math.hypot(soon.x - here.x, soon.z - here.z) * 20 > HAND.slow) return;
-    mouse.isThere = true;
-    mouse.restX = mouse.x;
-    mouse.restY = mouse.y;
+    if (place.isPassed) return void (goal = null);
+    const soon = toTable(mouse.x + mouse.speedX * HAND.lead, mouse.y + mouse.speedY * HAND.lead), fast = Math.hypot(soon.x - here.x, soon.z - here.z) / HAND.lead;
+    const aim = place.isSet ? clampInto(dish, place.x, place.z, 0.5) : clampInto(dish, soon.x, soon.z, 0.5);
+    const dx = aim.x - head.x, dz = aim.z - head.z, far = Math.hypot(dx, dz), angle = Math.atan2(dz, dx), off = Math.abs(wrap(angle - head.heading));
+    if (far < HAND.calm) {
+      // Near a pointer that moves on slowly it is led by it. Near one that rests it goes on to it, or, if that is beside it, straight on.
+      if (!place.isSet && fast < HAND.flies) Object.assign(place, { ...here, isSet: true });
+      if (off > HAND.ahead || far < 0.4) {
+        place.isPassed = place.isSet;
+        return void (goal = null);
+      }
+    } else if (off > 2 && fast > HAND.flies && far < HAND.passing) return;
+    goal = angle;
   }
-  /** On the way round to a pointer close behind: first to the side. */
-  let isAside = false;
+  /** Whether the pointer was clearly moved on while the head was led past something. */
+  function isInsisting(toTable: ToTable): boolean {
+    const here = toTable(mouse.x, mouse.y);
+    if (!helm.isHelping && !helped.isOn) return false;
+    if (!helped.isOn) Object.assign(helped, { ...here, isOn: true });
+    const insists = Math.hypot(here.x - helped.x, here.z - helped.z) > HAND.insists;
+    if (!helm.isHelping && !insists) helped.isOn = false;
+    return insists;
+  }
 
   const down = new Map<string, number>();
-  /** The head has got where the last key sent it, and none is held: from here on it goes as it goes. */
-  const hasArrived = ({ head }: Truth) => !down.size && head.speed > 0 && Math.cos(head.heading) * held.x + Math.sin(head.heading) * held.z > 0.9999;
   let released = -Infinity, pressed = -Infinity;
   function followKeys(now: number): void {
     if (!down.size || now - released < HAND.letGo) return;
@@ -123,26 +165,22 @@ export function createHand(): Hand {
     for (const code of down.keys()) x += KEYS[code]![0], z += KEYS[code]![1];
     // Two against each other: the later one counts.
     const [lastX, lastZ] = KEYS[[...down.keys()].at(-1)!]!;
-    hold(x || lastX, z || lastZ);
+    goal = Math.atan2(z || lastZ, x || lastX);
   }
 
-  const finger = { isDown: false, x: 0, y: 0, pullX: 0, pullY: 0, since: 0, far: 0 };
-  function followFinger(toTable: ToTable): void {
-    const px = finger.x - finger.pullX, py = finger.y - finger.pullY, far = Math.hypot(px, py);
-    if (far < HAND.finger) return;
-    const from = toTable(finger.pullX, finger.pullY), to = toTable(finger.x, finger.y);
-    hold(to.x - from.x, to.z - from.z);
-  }
+  const finger = createStick(HAND.pull.finger, HAND.least.finger), touch = { isDown: false, since: 0, far: 0 };
 
   return {
     mouse(x, y, now) {
       if (!mouse.isKnown) {
         Object.assign(mouse, { x, y, lastX: x, lastY: y, restX: x, restY: y, time: now, isKnown: true });
+        push.put(x, y);
         return;
       }
       if (charge !== "mouse") moveMouse(now);
       mouse.x = x;
       mouse.y = y;
+      push.move(x, y, now);
       if (Math.hypot(x - mouse.restX, y - mouse.restY) < HAND.clear) return;
       ask = { kind: "move", since: now };
       charge = "mouse";
@@ -151,23 +189,19 @@ export function createHand(): Hand {
       ask = { kind: "press", since: now };
     },
     touch(kind, x, y, now) {
-      if (kind === "down") Object.assign(finger, { isDown: true, x, y, pullX: x, pullY: y, since: now, far: 0 });
-      if (!finger.isDown) return;
-      finger.far += Math.hypot(x - finger.x, y - finger.y);
-      finger.x = x;
-      finger.y = y;
-      const px = x - finger.pullX, py = y - finger.pullY, far = Math.hypot(px, py);
-      if (far >= HAND.finger) {
-        charge = "finger";
-        ask = { kind: "move", since: finger.since };
+      if (kind === "down") {
+        finger.put(x, y);
+        Object.assign(touch, { isDown: true, since: now, far: 0 });
       }
-      if (far > HAND.pull) {
-        finger.pullX = x - (px / far) * HAND.pull;
-        finger.pullY = y - (py / far) * HAND.pull;
+      if (!touch.isDown) return;
+      touch.far += Math.hypot(x - finger.x, y - finger.y);
+      if (finger.move(x, y, now)) {
+        charge = "finger";
+        ask = { kind: "move", since: touch.since };
       }
       if (kind !== "up") return;
-      if (finger.far < HAND.tap && now - finger.since < HAND.tapTime) ask = { kind: "press", since: finger.since };
-      finger.isDown = false;
+      if (touch.far < HAND.tap && now - touch.since < HAND.tapTime) ask = { kind: "press", since: touch.since };
+      touch.isDown = false;
     },
     key(code, isDown, now) {
       if (!KEYS[code]) {
@@ -191,14 +225,14 @@ export function createHand(): Hand {
     },
     drop() {
       down.clear();
-      finger.isDown = false;
+      touch.isDown = false;
     },
     fresh(since) {
-      hasWish = charge === "keys" && pressed >= since;
-      isAside = false;
-      mouse.isThere = false;
-      finger.pullX = finger.x;
-      finger.pullY = finger.y;
+      if (charge !== "keys" || pressed < since) goal = null;
+      place.isSet = place.isPassed = helped.isOn = false;
+      finger.fresh();
+      push.fresh();
+      helm.fresh();
     },
     take() {
       const taken = ask;
@@ -206,11 +240,23 @@ export function createHand(): Hand {
       return taken;
     },
     wish(now, truth, toTable) {
-      if (charge === "mouse") followMouse(now, truth, toTable);
-      else if (charge === "keys") followKeys(now);
-      else followFinger(toTable);
-      if (charge === "keys" && hasWish && hasArrived(truth)) hasWish = false;
-      return hasWish ? held : null;
+      const dt = Math.max(1 / 240, Math.min(1 / 20, (now - last) / 1000));
+      last = now;
+      let insists = false;
+      if (charge === "finger" ? !finger.isResting(now) : !push.isResting(now)) isDone = false;
+      if (charge === "mouse" && mouse.isKnown) {
+        moveMouse(now);
+        if (kind === "a") followMouse(truth, toTable);
+        else if (!push.isResting(now) || !isDone) goal = push.angle(toTable) ?? goal;
+        insists = isInsisting(toTable);
+      } else if (charge === "keys") followKeys(now);
+      else if (charge === "finger") {
+        if (!isDone || (touch.isDown && !finger.isResting(now))) goal = finger.angle(toTable) ?? goal;
+      }
+      // Once it is on its way and nobody pushes any more, it only holds the course.
+      const isLeft = charge === "keys" ? !down.size : charge === "finger" ? !touch.isDown || finger.isResting(now) : kind === "b" && push.isResting(now);
+      if (goal !== null && isLeft && Math.abs(wrap(goal - truth.head.heading)) < 0.05) goal = null, (isDone = true);
+      return helm.steer(goal, insists, truth, dt);
     },
   };
 }
