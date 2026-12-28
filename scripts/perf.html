@@ -1,0 +1,124 @@
+<!doctype html>
+<meta charset="utf-8"><link rel="icon" href="data:,"><title>Frozen moments</title>
+<style>body { margin: 0; background: #000 } canvas { display: block }</style>
+<canvas></canvas>
+<script type="module">
+  // Frozen moments of the game, the same in every build, for perf-picture.mjs.
+  import { createBody } from "../src/body";
+  import { createJuice } from "../src/juice";
+  import { COLOURS, createPicture } from "../src/picture";
+  import { createRules } from "../src/rules";
+  import { person, SKILLS } from "../tests/players.ts";
+
+  const canvas = document.querySelector("canvas"), STEP = 1 / 60;
+  let seed = 1;
+  // The juice looks at the clock to find out how fast a device is.
+  const clock = performance.now.bind(performance);
+  performance.now = () => 0;
+  Math.random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const picture = createPicture(canvas), body = createBody(), juice = createJuice(COLOURS.map(({ dye: [r, g, b] }) => [r / 255, g / 255, b / 255]));
+  let rules, aim, time, shape, dish = 0, events = [], fake = null;
+
+  const truth = () => (fake ? { ...rules.truth, fruit: fake } : rules.truth);
+  /** One step of the game by a player of code, or straight on. */
+  function step(told = [], isBlind = false) {
+    const { head } = rules.truth, goal = rules.truth.phase === "running" && !isBlind ? aim(rules, (time += STEP)) : null, far = goal ? Math.hypot(goal.x - head.x, goal.z - head.z) : 0;
+    events = [...rules.step(STEP, far > 0.3 ? { x: (goal.x - head.x) / far, z: (goal.z - head.z) / far } : null), ...told];
+    body.step(STEP, truth(), rules.lumps, events);
+    juice.step(STEP, truth(), rules.lumps, body, events);
+    picture.draw(STEP, truth(), rules.lumps, body, juice, events);
+    return events;
+  }
+  function begin(length, start = 5, best = 0) {
+    // A hair of difference in the field lays everything out anew.
+    rules = createRules({ seed: start, aspect: (shape[0] / shape[1]) * (1 + 1e-5 * (dish = 1 - dish)), length, best });
+    aim = person(SKILLS.careful, start), time = 0, fake = null, seed = 1;
+    rules.restart(start, true);
+    step([{ kind: "start" }]);
+    for (let i = 0; i < 40; i++) step();
+  }
+  const go = (frames, told, isBlind) => { for (let i = 0; i < frames; i++) step(i ? [] : told, isBlind); };
+  const until = (isWanted, isBlind) => { for (let i = 0; i < 60 * 60; i++) if (step([], isBlind).some(isWanted)) return; };
+  const isBig = ({ kind, fruit }) => kind === "gulp" && fruit.big;
+
+  const scenes = {
+    waiting() {
+      rules = createRules({ seed: 5, aspect: (shape[0] / shape[1]) * (1 + 1e-5 * (dish = 1 - dish)) }), aim = person(SKILLS.careful, 5), time = 0, fake = null, seed = 1;
+      go(100);
+    },
+    short() { begin(4), go(80); },
+    bite() { begin(4), until(({ kind }) => kind === "gulp"), go(5); },
+    middle() { begin(20), go(200); },
+    long() { begin(45), go(120); },
+    longest() { begin(84), go(60); },
+    held() { begin(14, 7), until(isBig), go(3); },
+    gush() { begin(14, 7), until(isBig), go(14); },
+    feast() { begin(14, 7), until(isBig), go(32); },
+    settling() { begin(14, 7), until(isBig), go(85); },
+    settled() { begin(14, 7), until(isBig), go(200); },
+    best() { begin(30), go(30), go(20, [{ kind: "best" }]); },
+    pressed() { begin(12), until(({ kind }) => kind === "press", true), go(4, [], true); },
+    bitten() { begin(30), until(({ kind }) => kind === "bitten", true), go(12, [], true); },
+    ending() { begin(30), until(({ kind }) => kind === "bitten", true), go(40, [], true); },
+    "ending-long"() { begin(84), until(({ kind }) => kind === "bitten", true), go(50, [], true); },
+    over() { begin(30), until(({ kind }) => kind === "bitten", true), go(420, [], true); },
+    rose() { begin(27), go(250, [{ kind: "place", step: 1 }]); },
+    night() { begin(75), go(250, [{ kind: "place", step: 3 }]); },
+    "night-over"() { scenes.night(), until(({ kind }) => kind === "bitten", true), go(100, [], true); },
+  };
+  for (const [colour, name] of ["cherry", "orange", "lemon", "lime", "blueberry", "grape", "rainbow"].entries())
+    scenes[name] = () => {
+      begin(8);
+      const { x, z } = rules.truth.head;
+      fake = { id: 5000 + colour, x: x > 0 ? x - 4 : x + 4, z: z > 0 ? z - 2 : z + 2, radius: 0.55, colour: colour % 6, big: false, rare: colour === 6 };
+      go(30, [], true);
+    };
+
+  /** One long game, looked at every few pictures. */
+  let walked = 0;
+  function walk() {
+    if (!walked++) begin(4, 11);
+    for (let i = 0; i < 13; i++) step();
+    if (rules.truth.phase === "over") begin(20 + (walked % 40), walked);
+  }
+
+  Object.assign(window, {
+    names: Object.keys(scenes),
+    size(width, height, ratio) {
+      shape = [width, height];
+      picture.resize(width, height, ratio);
+    },
+    async prepare(detail = 0) {
+      picture.setDetail(detail);
+      const from = clock();
+      rules = createRules({ seed: 5, aspect: shape[0] / shape[1] }), aim = person(SKILLS.careful, 5), time = 0;
+      step();
+      while (!picture.isReady) picture.draw(0, truth(), rules.lumps, body, juice, []), await new Promise((next) => setTimeout(next, 4));
+      return clock() - from;
+    },
+    /** Makes the moment and draws it once more without letting time pass. */
+    show(name) {
+      if (name === "walk") walk();
+      else if (name !== "same") scenes[name]();
+      picture.draw(0, truth(), rules.lumps, body, juice, []);
+      const gl = canvas.getContext("webgl2"), pixels = new Uint8Array(canvas.width * canvas.height * 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      return { width: canvas.width, height: canvas.height, pixels, error: gl.getError() };
+    },
+    /** Milliseconds of the graphics chip and of the script for one picture of the moment that is shown, so many in a row. */
+    async cost(frames) {
+      const gl = canvas.getContext("webgl2"), timer = gl.getExtension("EXT_disjoint_timer_query_webgl2"), query = gl.createQuery();
+      gl.beginQuery(timer.TIME_ELAPSED_EXT, query);
+      const start = clock();
+      for (let i = 0; i < frames; i++) picture.draw(1e-6, truth(), rules.lumps, body, juice, []);
+      const script = (clock() - start) / frames;
+      gl.endQuery(timer.TIME_ELAPSED_EXT);
+      gl.flush();
+      while (!gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) await new Promise((next) => setTimeout(next, 2));
+      const graphics = gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6 / frames;
+      gl.deleteQuery(query);
+      return { graphics, script };
+    },
+  });
+</script>
