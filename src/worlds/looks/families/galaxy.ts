@@ -1,7 +1,7 @@
 import space from "../../../picture/grounds/galaxy.glsl?raw";
 import type { Mood } from "../../../picture/moods";
 import type { FruitRecipe, Look, Mark } from "../../world";
-import { cut, juice, type Rgb } from "../colour";
+import { juice, type Rgb } from "../colour";
 import { dice, type Dice } from "../dice";
 import { mended, type Tone } from "../mend";
 import { isRipe } from "../ripe";
@@ -35,13 +35,14 @@ type Squeezed = readonly [kind: string, more?: (chance: Dice) => Partial<FruitRe
 type Basket = readonly (readonly [tone: Tone, ...from: Squeezed[]])[];
 const blush = (L: number, C: number, hue: number, more: Partial<FruitRecipe> = {}) => (chance: Dice): Partial<FruitRecipe> => ({ other: juice("", L, C, hue + chance.sway(6)), ...more });
 const PLUM: Squeezed = ["nebulaplum", blush(0.70, 0.22, 350)], PEACH: Squeezed = ["peach", blush(0.82, 0.16, 72, { glow: 1 })], MELON: Squeezed = ["ringmelon", blush(0.80, 0.17, 62)], MANGO: Squeezed = ["mangocut", blush(0.66, 0.22, 34)], PITAYA: Squeezed = ["dragonfruit", blush(0.60, 0.25, 355)], MARACUJA: Squeezed = ["passionfruit", blush(0.84, 0.18, 82)];
-const DUSTED: Squeezed = ["blueberries", () => ({ sugar: 0.35 })], LIME: Squeezed = ["half", (chance) => ({ other: cut(0.72, 0.235, 136 + chance.sway(6)), milk: 0.6 })];
+const DUSTED: Squeezed = ["blueberries", () => ({ sugar: 0.35 })];
+/** The colours of a clear night, violet, plum and midnight blue, and among them peach and gold like suns. */
 const BASKETS: readonly Basket[] = [
-  [[["nebula plum", 0.54, 0.22, 312], PLUM], [["sun peach", 0.74, 0.18, 47], PEACH], [["star fruit", 0.93, 0.17, 104], ["star"]], [["muscat", 0.84, 0.20, 135], ["muscat"]], [["cherry", 0.57, 0.24, 18], ["cherry"]], [["melon", 0.81, 0.17, 74], MELON], [["comet", 0.80, 0.12, 215]]],
-  [[["melon", 0.78, 0.17, 66], MELON, MANGO], [["dragon fruit", 0.62, 0.25, 350], PITAYA, ["guava"]], [["blueberry", 0.54, 0.17, 272], DUSTED], [["lime", 0.84, 0.21, 132], LIME, ["muscat"]], [["star fruit", 0.92, 0.17, 102], ["star"], ["pineapplering"]], [["nebula plum", 0.52, 0.22, 314], PLUM, ["grape"]], [["aurora", 0.80, 0.14, 180]]],
-  [[["black cherry", 0.57, 0.24, 17], ["cherry"], ["pomegranate"]], [["mirabelle", 0.90, 0.17, 96], ["pineapplering"], ["star"]], [["nebula plum", 0.54, 0.22, 318], PLUM, ["grape"]], [["peach", 0.77, 0.17, 54], PEACH, MELON], [["white grape", 0.86, 0.20, 128], ["muscat"], ["kiwi", (chance) => ({ other: cut(0.72, 0.235, 136 + chance.sway(6)), milk: 0.6 })]], [["blueberry", 0.54, 0.17, 270], DUSTED], [["halo", 0.80, 0.11, 235]]],
+  [[["nebula plum", 0.65, 0.235, 330], PLUM], [["sun peach", 0.78, 0.158, 51], PEACH, MANGO, ["papaya"]], [["midnight blue", 0.57, 0.216, 269], DUSTED], [["star gold", 0.90, 0.150, 94], ["star"], ["pineapplering"]], [["deep violet", 0.69, 0.188, 302], ["grape"], ["plum"]], [["rose", 0.68, 0.184, 2], ["raspberry"], PITAYA], [["comet", 0.80, 0.088, 290]]],
+  [[["melon gold", 0.90, 0.157, 76], MELON, ["pineapplering"]], [["deep violet", 0.57, 0.261, 305], PLUM, ["grape"]], [["blueberry", 0.67, 0.147, 257], DUSTED], [["dragon fruit", 0.67, 0.212, 341], PITAYA, ["raspberry"]], [["white peach", 0.80, 0.101, 36], PEACH, ["guava"]], [["cherry", 0.62, 0.238, 22], ["cherry"], ["pomegranate"]], [["moonlight", 0.84, 0.070, 270]]],
+  [[["black cherry", 0.63, 0.225, 16], ["cherry"], ["pomegranate"]], [["midnight blue", 0.61, 0.192, 272], DUSTED, ["grape"]], [["star gold", 0.89, 0.160, 90], ["star"], ["pineapplering"]], [["plum", 0.62, 0.238, 316], PLUM], [["sun peach", 0.79, 0.167, 55], PEACH, MELON], [["lilac", 0.76, 0.118, 317], ["grape"], ["plum"]], [["halo", 0.80, 0.091, 250]]],
 ];
-const REST: readonly Squeezed[] = [PLUM, PEACH, ["star"], ["muscat"], ["cherry"], MELON, DUSTED, PITAYA, MARACUJA, ["grape"], ["raspberry"]];
+const REST: readonly Squeezed[] = [PLUM, PEACH, ["star"], ["cherry"], MELON, DUSTED, PITAYA, MARACUJA, ["grape"], ["raspberry"]];
 
 function fruitsOf(chance: Dice, basket: Basket, isFirst: boolean): FruitRecipe[] {
   const taken = new Set<string>();
@@ -59,12 +60,12 @@ export function galaxy(seed: number): Look {
     const now = i ? h + chance.sway(9) : hue + chance.sway(7);
     return { ...moodOf([i ? l : L + chance.sway(0.01), i ? c : C, now], STAR, room(now), 0.19), below: rare ? hole.glow : below };
   });
-  const lights = rare ? 0.03 : LIGHTS, basket = seed === 0 ? BASKETS[0]! : chance.pick(BASKETS), wanted = basket.map(([[name, l, c, h]]): Tone => [name, l + chance.sway(0.02), c, h + chance.sway(6)]);
+  const lights = rare ? 0.03 : LIGHTS, basket = seed === 0 ? BASKETS[0]! : chance.pick(BASKETS), wanted = basket.map(([[name, l, c, h]]): Tone => [name, l + chance.sway(0.008), c, h + chance.sway(3)]);
   const fruits = fruitsOf(chance, basket, seed === 0), stuff = { deep: 1.9, murk: 0.4, cloud: 0.28, glow: chance.between(0.16, 0.20) };
   const gas: Mark = { kind: "clouds", size: seed === 0 ? 0.9 : chance.between(0.7, 1.2), strength: 0.30, form: 1, shine: 1, speed: 0.8, ink: [1.25, 0.72, 1.10], other: [0.50, 0.95, 1.25] }, stars: Mark = { kind: "points", size: 0.20, strength: 1.9, ink: [1.05, 1.02, 1.10] };
   return {
     title: start.title, rare, moods, ink: inksOf(moods, lights), fruits, kinds: FRUITS, marks: [gas, stars], jelly: stuff, dew: 0.5,
-    colours: mended(wanted, { moods, fruits, jelly: stuff, ground: { lights } }),
+    colours: mended(wanted, { moods, fruits, jelly: stuff, ground: { lights } }, 0.05),
     ground: { material: space, grain: 1, gloss: 0.18, lights, at: [chance.between(0, 90), chance.between(0, 90)], more: [start.arms, rare ? 1 : 0], inks: [start.gas, start.other] },
     lamp: { from: [(seed !== 0 && chance.next() < 0.4 ? 0.60 : -0.60) + chance.sway(0.08), 0.64, -0.58 + chance.sway(0.06)], window: [20, 19.5, 21], wall: [0.06, 0.05, 0.09], round: 1 },
   };

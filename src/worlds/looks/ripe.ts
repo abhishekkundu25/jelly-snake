@@ -8,7 +8,7 @@ const RIPE: Readonly<Record<string, readonly (readonly [from: number, to: number
   watermelon: [[-12, 36]], melon: [[20, 100], [120, 150]], guava: [[-32, 30]], mangocut: [[40, 95]], pineapplering: [[76, 108]],
   papaya: [[34, 74]], banana: [[82, 106]],
   nebulaplum: [[-85, 0]], ringmelon: [[20, 100]],
-  muscat: [[84, 152]], mikan: [[14, 78]], yuzu: [[70, 116]], persimmon: [[14, 62]], plumhalf: [[-85, 92]],
+  muscat: [[84, 152]], mikan: [[40, 80]], yuzu: [[70, 116]], persimmon: [[14, 62]], plumhalf: [[-85, 92]],
   honey: [[60, 108]], daifuku: [[0, 36]], currants: [[-24, 40]], wheel: [[14, 108]],
   dragonfruit: [[-40, 20]], fig: [[-80, -8]], pomegranate: [[-12, 34]], peach: [[-15, 78]], passionfruit: [[-80, -20]],
 };
