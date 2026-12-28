@@ -73,6 +73,6 @@ export default async ({ page, width, shoot, sheet }) => {
       return found;
     }, [family, seed]));
     const least = (key) => [...all].sort((a, b) => a[key] - b[key]), [first] = least("far"), [weak] = least("poor");
-    console.log(`${family}: ${all.length} fruits, distance from the ground ${least("far")[all.length >> 1].far.toFixed(2)} in the middle, least ${least("far").slice(0, 4).map(({ far, name }) => `${far.toFixed(3)} ${name}`).join("; ")}; for the colour blind least ${weak.poor.toFixed(3)} ${weak.name}${first.far < 0.1 ? "  <- TOO NEAR" : ""}`);
+    console.log(`${family}: ${all.length} fruits, distance from the ground ${least("far")[all.length >> 1].far.toFixed(2)} in the middle, least ${least("far").slice(0, 4).map(({ far, name }) => `${far.toFixed(3)} ${name}`).join("; ")}; for the colour blind least ${weak.poor.toFixed(3)} ${weak.name}${first.far < 0.07 ? "  <- TOO NEAR" : ""}`);
   }
 };

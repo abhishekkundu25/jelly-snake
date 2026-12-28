@@ -37,11 +37,11 @@ const LIME: readonly (readonly [string, ((chance: Dice) => Partial<FruitRecipe>)
 /** What a juice may have been squeezed from. */
 const SLOTS: readonly typeof LIME[] = [
   [["cherry"], ["cherry"], ["strawberry"], ["apple"], ["raspberry"]],
-  [["orange"], ["orange"], ["plum", (chance) => flesh(chance, 0.66, 0.22, 28)], ["half", (chance) => cut(chance, 0.76, 0.19, 62)]],
+  [["orange"], ["orange"], ["plum", (chance) => flesh(chance, 0.66, 0.22, 28)]],
   [["lemon"], ["lemon"], ["pear"], ["half", (chance) => cut(chance, 0.91, 0.17, 100)], ["apple"]],
   LIME,
   [["blueberry"], ["blueberry"], ["plum", (chance) => flesh(chance, 0.55, 0.22, 310)]],
-  [["grape"], ["grape"], ["raspberry"], ["plum", (chance) => flesh(chance, 0.62, 0.22, 0)], ["half", (chance) => cut(chance, 0.70, 0.22, 2)]],
+  [["grape"], ["grape"], ["raspberry"], ["plum", (chance) => flesh(chance, 0.62, 0.22, 0)], ["half", (chance) => cut(chance, 0.60, 0.24, 338)]],
   [["apple"], ["pear"], ["strawberry"], ["grape"], ["cherry"]],
 ];
 

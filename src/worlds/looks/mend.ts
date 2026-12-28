@@ -13,7 +13,9 @@ export type Tone = readonly [name: string, light: number, strong: number, hue: n
 export const LEAST = { ground: 0.16, head: 0.21, juices: 0.12, blind: 0.04, flesh: 0.16 };
 
 const tones = ([name, L, C, hue]: readonly [string, number, number, number]): Colour => juice(name, L, C, hue);
-const finish = ({ milk = 0, sugar = 0, glow = 0 }: FruitRecipe): { milk: number; sugar: number; light: number } => ({ milk, sugar, light: 0.4 * glow });
+/** How thick those are that are thinner than the snake: one sees more of the ground through them. */
+const THIN: Readonly<Record<string, number>> = { cane: 0.35, lolly: 0.35, ring: 0.45, slice: 0.5, heart: 0.55 };
+const finish = ({ kind, milk = 0, sugar = 0, glow = 0 }: FruitRecipe) => ({ milk, sugar, light: 0.4 * glow, thick: THIN[kind] ?? 0.78 });
 
 export interface Fault { /** `head` is the snake's own juice, which is all of it when a round begins, on the first ground. `flesh` is that of a cut fruit, against the ground. */ readonly kind: keyof typeof LEAST; readonly by: number; readonly one: number; /** The other juice, or -1 for the ground. */ readonly other: number; /** Whether it is lighter than that. */ readonly isLight: boolean }
 
@@ -28,7 +30,7 @@ export function faults({ colours, fruits, jelly: stuff, moods }: Pick<Look, "col
     colours.forEach((colour, one) => {
       look(m === 0 && one === last ? "head" : "ground", one, colour);
       const recipe = one < last ? fruits[one] : undefined;
-      if (recipe?.milk || recipe?.sugar || recipe?.glow) look("ground", one, colour, recipe);
+      if (recipe && (recipe.milk || recipe.sugar || recipe.glow || THIN[recipe.kind])) look("ground", one, colour, recipe);
       if (recipe?.kind === "half" && recipe.other) look("flesh", one, recipe.other, recipe);
     });
   });

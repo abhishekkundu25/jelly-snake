@@ -29,11 +29,11 @@ export const inksOf = (moods: readonly Mood[]): Ink[] =>
   });
 
 /**
- * The colour of the middle of the snake where it is filled with one juice, or of a fruit with so much cream and sugar, as
+ * The colour of the middle of the snake where it is filled with one juice, or of a fruit so thick and with so much cream, sugar and light, as
  * jelly.frag.glsl draws it on this ground.
  */
-export function jelly({ absorb }: Colour, { deep, murk, cloud, glow }: Stuff, mood: Mood, { milk = 0, sugar = 0, light = 0 } = {}): Rgb {
-  const THICK = 0.78, STEPS = 4, slice = THICK / STEPS, seen: [number, number, number] = [0, 0, 0];
+export function jelly({ absorb }: Colour, { deep, murk, cloud, glow }: Stuff, mood: Mood, { milk = 0, sugar = 0, light = 0, thick = 0.78 } = {}): Rgb {
+  const STEPS = 4, slice = thick / STEPS, seen: [number, number, number] = [0, 0, 0];
   for (let k = 0; k < 3; k++) {
     const dye = absorb[k]!, lamp = 0.86 * mood.lamp[k]!, floor = mood.floor[k]!, under = floor * (lamp + 0.4 * mood.room[k]!), takes = deep * dye + murk;
     const behind = 0.72 * under * (0.4 + 0.6 * Math.exp(-0.62 * dye)) + mood.caught[k]! * lamp * 0.35 * Math.exp(-1.05 * dye);
@@ -41,7 +41,7 @@ export function jelly({ absorb }: Colour, { deep, murk, cloud, glow }: Stuff, mo
     const first = Math.exp(-takes * slice), half = Math.sqrt(first), fromLamp = Math.exp(-0.3 * takes) * half ** 1.9, fromFloor = 0.8 * behind * Math.exp(-0.9 * takes) * half ** 0.2;
     let caught = 0, down = 1, up = 1;
     for (let i = 0; i < STEPS; i++) caught += lamp * fromLamp * down + fromFloor * up, down *= first ** 1.9, up *= first ** 0.2;
-    const clear = Math.exp(-0.1 * dye) * (behind * Math.exp(-takes * THICK) + cloud * slice * caught) + glow * Math.exp(-0.55 * takes) * 0.8 + 0.06 * lamp * Math.exp(-takes * 0.8);
+    const clear = Math.exp(-0.1 * dye) * (behind * Math.exp(-takes * thick) + cloud * slice * caught) + glow * Math.exp(-0.55 * takes) * 0.8 + 0.06 * lamp * Math.exp(-takes * 0.8);
     const cream = 0.40 * Math.exp(-0.62 * dye) * lamp * (1 + floor), own = (clear + (cream - clear) * milk) * (1 - 0.3 * light) + light * Math.exp(-0.5 * dye);
     seen[k] = own + (0.92 * lamp * (0.38 + 0.45 * floor) - own) * 0.35 * sugar;
   }

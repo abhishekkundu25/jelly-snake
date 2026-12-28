@@ -12,6 +12,12 @@ export function dice(seed: number) {
     between: (least: number, most: number): number => least + (most - least) * next(),
     /** Around 0, at most so much to either side. */
     sway: (most: number): number => (next() + next() - 1) * most,
+    /** So many of a list in some order, not the same twice, and neighbours apart from each other if that can be. */
+    row: <T>(list: readonly T[], count: number, first: T, isFar: (a: T, b: T) => boolean): T[] => {
+      const left = dice.mixed(list.filter((one) => one !== first)), row: T[] = [];
+      while (row.length < count) row.push(...left.splice(Math.max(0, left.findIndex((one) => isFar(one, row.at(-1) ?? first))), 1));
+      return row;
+    },
     whole: (): number => Math.floor(next() * 2 ** 31),
     pick: <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)]!,
     mixed: <T>(list: readonly T[]): T[] => {

@@ -49,8 +49,7 @@ const KINDS: Readonly<Record<string, Maker>> = {
 export function sweets(seed: number): Look {
   const chance = dice(seed + 7), rare = seed !== 0 && chance.next() < 0.02, first = rare ? DARK[0]! : seed === 0 ? PALE[0]! : chance.pick(PALE);
   const far = (a: Counter, b: Counter): boolean => Math.abs(((a.ground[2] - b.ground[2] + 540) % 360) - 180) > 60;
-  const pale: Counter[] = [], others = chance.mixed(PALE.slice(0, 7)), dark = chance.mixed(DARK.slice(rare ? 1 : 0));
-  for (const next of others) if (pale.length < 2 && next !== first && far(next, pale.at(-1) ?? first)) pale.push(next);
+  const pale = chance.row(PALE.slice(0, 7), 2, first, far), dark = chance.mixed(DARK.slice(rare ? 1 : 0));
   const moods: Mood[] = [first, ...pale, dark[0]!, dark[1]!].map(({ ground: [L, C, hue], lamp, room }) => moodOf([L + chance.sway(0.012), C, hue + chance.sway(7)], lamp, room, L > 0.6 ? 0.45 : 0.31));
   const wanted = (seed === 0 ? CHORDS[0]! : chance.pick(CHORDS)).map(([name, L, C, hue]): Tone => [name, L + chance.sway(0.02), C, hue + chance.sway(8)]);
   const pales = moods.slice(0, 3).map((mood) => even(shown(bare(mood)))), stands = ([, L, C, hue]: Tone): number => Math.min(...pales.map((ground) => apart(even(light(L, C, hue)), ground)));

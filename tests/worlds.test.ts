@@ -9,6 +9,7 @@ const FAMILIES = ["orchard", "midnight", "sweets"] as const, SEEDS = Array.from(
 test.each(FAMILIES)("a thousand worlds of %s: fruits and snake stand out from the ground, and no two juices look alike", (family) => {
   const wrong = SEEDS.flatMap((seed) => faults(lookOf(family, seed)).map((fault) => ({ seed, ...fault })));
   expect(wrong).toEqual([]);
+  expect(SEEDS.filter((seed) => lookOf(family, seed).moods.length !== 5)).toEqual([]);
 });
 
 test.each(FAMILIES)("%s is whole, and the same again for the same seed", (family) => {
@@ -17,7 +18,6 @@ test.each(FAMILIES)("%s is whole, and the same again for the same seed", (family
     expect(look).toEqual(lookOf(family, seed));
     expect(look.colours).toHaveLength(FRUITS + 1);
     expect(look.fruits).toHaveLength(FRUITS + 1);
-    expect(look.moods).toHaveLength(5);
     expect(look.ink).toHaveLength(5);
     expect(new Set(look.fruits.map(({ kind }) => kind)).size).toBe(look.fruits.length);
   }

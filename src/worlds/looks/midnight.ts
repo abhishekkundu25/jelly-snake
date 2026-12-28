@@ -52,8 +52,7 @@ export function midnight(seed: number): Look {
   const chance = dice(seed), rare = seed !== 0 && chance.next() < 0.02, first = seed === 0 ? NIGHTS[0]! : chance.pick(NIGHTS);
   const side = seed === 0 || chance.next() < 0.6 ? 1 : -1, slant = chance.sway(0.12);
   const far = (a: Night, b: Night): boolean => Math.abs(((a.ground[2] - b.ground[2] + 540) % 360) - 180) > 45;
-  const others: Night[] = [];
-  for (const next of chance.mixed(NIGHTS)) if (others.length < 3 && next !== first && far(next, others.at(-1) ?? first)) others.push(next);
+  const others = chance.row(NIGHTS, 3, first, far);
   const eclipse = night("eclipse", [0.13, 0.004, 80], [3.9, 3.3, 2.2], [0.9, 0.85, 0.75], [0.30, 0.24, 0.12]), start = rare ? eclipse : first;
   const moods: Mood[] = [start, ...others, LAST].map(({ ground: [L, C, hue], lamp, room }) => moodOf([L + chance.sway(0.015), C, hue + chance.sway(9)], lamp, room, 0.17));
   const wanted = (seed === 0 ? CHORDS[0]! : chance.pick(CHORDS)).map(([name, L, C, hue]): Tone => [name, L + chance.sway(0.02), C, hue + chance.sway(9)]);
