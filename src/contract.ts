@@ -1,0 +1,107 @@
+/**
+ * How the parts of the game talk to each other. Change it only together with whoever uses it, and say so in docs/changes.md.
+ *
+ * Units: the snake is 1 wide at rest. The dish lies in the plane y = 0, y is up, x goes right and z comes
+ * towards the eye. Its middle is 0, 0. Time is in seconds.
+ */
+
+export interface Dish { readonly halfWidth: number; readonly halfDepth: number; /** Radius of its corners. */ readonly corner: number }
+
+/** Where the hand wants to go: a direction on the table (unit length), or null to go straight on. */
+export type Wish = { readonly x: number; readonly z: number } | null;
+
+export interface Fruit {
+  readonly id: number;
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+  /** Index of the colour, see COLOURS in src/picture. */
+  readonly colour: number;
+  readonly big: boolean;
+}
+
+export type GamePhase = "waiting" | "running" | "bitten" | "over";
+
+/** What is true. Owned by src/rules, which knows nothing of jelly or pictures and runs in Node. */
+export interface Truth {
+  readonly phase: GamePhase;
+  readonly dish: Dish;
+  /** Way of the middle of the snake, x and z in turn, newest (the head) first, evenly spaced by `spacing`. */
+  readonly way: Float32Array;
+  /** How many places in `way` count. It reaches a little further back than the snake is long. */
+  readonly count: number;
+  readonly spacing: number;
+  /** The exact head: the way begins here. `heading` is an angle, 0 = +x, growing towards +z. */
+  readonly head: { readonly x: number; readonly z: number; readonly heading: number; readonly speed: number };
+  /** Length of the body along the way, in widths. Grows only when a lump has arrived at the tail. */
+  readonly length: number;
+  /** What one has: what the number shows. */
+  readonly score: number;
+  readonly best: number;
+  /** Colour of each width of the body, from the head on. */
+  readonly colours: readonly number[];
+  readonly fruit: Fruit | null;
+  /** 0 = free, 1 = bitten: how far the head is pressed into something, and what it is. */
+  readonly press: { readonly depth: number; readonly against: "none" | "rim" | "self"; readonly x: number; readonly z: number };
+}
+
+/** Told once, in the step in which it happens. */
+export type GameEvent =
+  | { readonly kind: "start" }
+  | { readonly kind: "fruit"; readonly fruit: Fruit }
+  /** The head has it. From here on it is a lump at place 0. */
+  | { readonly kind: "gulp"; readonly fruit: Fruit }
+  /** A lump has come to the tail, and the snake is longer by `gain`. */
+  | { readonly kind: "grown"; readonly gain: number; readonly colour: number; readonly big: boolean }
+  /** The head has begun to press, or has got out of it again. */
+  | { readonly kind: "press"; readonly against: "rim" | "self" }
+  | { readonly kind: "escaped" }
+  | { readonly kind: "bitten"; readonly against: "rim" | "self" }
+  | { readonly kind: "over"; readonly score: number; readonly isBest: boolean; readonly missing: number }
+  | { readonly kind: "full" };
+
+/** A fruit on its way through the body. `at` is widths behind the head. */
+export interface Lump { readonly at: number; readonly radius: number; readonly colour: number; readonly big: boolean }
+
+export interface Rules {
+  readonly truth: Truth;
+  readonly lumps: readonly Lump[];
+  /** Steps of any length. The same seed and wishes give the same game. */
+  step(dt: number, wish: Wish): GameEvent[];
+  /** A new round at once, running if `go`. */
+  restart(seed: number, go: boolean): void;
+}
+
+/** The jelly itself. Owned by src/body. Moved by the solver of the lab. */
+export interface SnakeBody {
+  /** The skin, closed, for this picture. The arrays may be longer than what counts. */
+  readonly skin: {
+    readonly position: Float32Array;
+    readonly normal: Float32Array;
+    /** Place of each vertex in the straight snake at rest: widths behind the head, then across (z), then up (y). */
+    readonly rest: Float32Array;
+    readonly index: Uint32Array;
+    readonly vertices: number;
+    readonly indices: number;
+    /** Changes when `rest` or `index` have changed. */
+    readonly version: number;
+  };
+  /** The middle as it is now, bent and pushed: x, y, z, and half the width there. Every quarter of a width, from the head on. */
+  readonly spine: Float32Array;
+  readonly spineCount: number;
+  /** Where the eyes sit now, and which way is ahead and up there. */
+  readonly face: { readonly left: Float32Array; readonly right: Float32Array; readonly ahead: Float32Array; readonly up: Float32Array };
+  /** Pieces after the end, and the fruit before it: small jellies, each with its own skin in the world. */
+  readonly pieces: readonly { readonly id: number; readonly colour: number; readonly position: Float32Array; readonly normal: Float32Array; readonly index: Uint32Array }[];
+  /** Places where jelly is hit or pressed, for sparkle and later for sound. Emptied by every step. */
+  readonly touches: readonly { readonly x: number; readonly y: number; readonly z: number; readonly speed: number; readonly against: "table" | "rim" | "self" | "fruit" }[];
+  step(dt: number, truth: Truth, lumps: readonly Lump[], events: readonly GameEvent[]): void;
+}
+
+/** Owned by src/picture. */
+export interface Picture {
+  resize(width: number, height: number, ratio: number): void;
+  draw(dt: number, truth: Truth, lumps: readonly Lump[], body: SnakeBody, events: readonly GameEvent[]): void;
+  /** The place on the table under a point of the page, for the hand. */
+  toTable(x: number, y: number): { readonly x: number; readonly z: number };
+}
