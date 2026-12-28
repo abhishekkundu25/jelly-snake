@@ -5,7 +5,8 @@
  * towards the eye. Its middle is 0, 0. Time is in seconds.
  */
 
-export interface Dish { readonly halfWidth: number; readonly halfDepth: number; /** Radius of its corners. */ readonly corner: number }
+/** The field: the screen from edge to edge. */
+export interface Dish { readonly halfWidth: number; readonly halfDepth: number; /** Radius of its corners, always 0. */ readonly corner: number }
 
 /** Where the hand wants to go: a direction on the table (unit length), or null to go straight on. */
 export type Wish = { readonly x: number; readonly z: number } | null;
@@ -146,9 +147,12 @@ export interface Juice {
   step(dt: number, truth: Truth, lumps: readonly Lump[], body: SnakeBody, events: readonly GameEvent[]): void;
 }
 
+export interface Free { readonly left: number; readonly top: number; readonly width: number; readonly height: number }
+
 /** Owned by src/picture. */
 export interface Picture {
-  resize(width: number, height: number, ratio: number): void;
+  /** `free` is the part of the page that the field fills, in points: all of it but the notch and the home bar. The ground goes on behind those. */
+  resize(width: number, height: number, ratio: number, free?: Free): void;
   draw(dt: number, truth: Truth, lumps: readonly Lump[], body: SnakeBody, juice: Juice | null, events: readonly GameEvent[]): void;
   /** The place on the table under a point of the page, for the hand. */
   toTable(x: number, y: number): { readonly x: number; readonly z: number };
