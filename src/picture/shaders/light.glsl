@@ -20,7 +20,7 @@ float insideMap(vec2 uv) {
 }
 vec4 keyAt(vec2 xz, float lod) {
   vec2 uv = mapUv(xz);
-  return mix(vec4(1.0, 1.0, 1.0, 0.0), textureLod(uKeyMap, uv, lod), insideMap(uv));
+  return mix(vec4(1.0, 1.0, 1.0, 0.0), textureLod(uKeyMap, uv, lod - 1.0), insideMap(uv));
 }
 vec3 glowAt(vec2 xz) {
   vec2 uv = mapUv(xz);

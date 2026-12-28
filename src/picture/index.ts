@@ -98,7 +98,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   let dye = skinColours, wave = spine.texture;
 
   const room = gpu.target(256, 256, { filter: "mips", cube: true });
-  const near = gpu.target(1, 1, { depth: true }), depth = gpu.target(1, 1), photons = gpu.target(1, 1), busy = gpu.target(1, 1, { format: BYTES, filter: "nearest" }), key = gpu.target(1, 1, { filter: "mips", halvings: 3 });
+  const near = gpu.target(1, 1, { depth: true }), depth = gpu.target(1, 1), photons = gpu.target(1, 1), busy = gpu.target(1, 1, { format: BYTES, filter: "nearest" }), key = gpu.target(1, 1, { filter: "mips", halvings: 2 });
   /** Light of the jelly, wider and wider. */
   const glow = [0, 1, 2, 3].map(() => gpu.target(1, 1));
   const back = gpu.target(1, 1, { depth: true, filter: "nearest" }), mirror = gpu.target(1, 1, { depth: true }), mirrorSoft = gpu.target(1, 1);
@@ -178,7 +178,8 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     field[0] = to.halfWidth, field[1] = to.halfDepth;
     mapHalf[0] = eye.half[0] + AROUND, mapHalf[1] = eye.half[1] + AROUND;
     const across = Math.round(2 * mapHalf[0] * detail.map), along = Math.round(2 * mapHalf[1] * detail.map);
-    for (const target of [near, depth, photons, key]) gpu.resize(target, across, along);
+    for (const target of [near, depth, photons]) gpu.resize(target, across, along);
+    gpu.resize(key, across >> 1, along >> 1);
     gpu.resize(busy, Math.ceil(across / 16), Math.ceil(along / 16));
     glow.forEach((target, i) => gpu.resize(target, across >> (i + 2), along >> (i + 2)));
     shared.uMapSize.value = [across, along];
