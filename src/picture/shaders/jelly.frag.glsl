@@ -16,8 +16,11 @@ uniform sampler2D uNear; // what the lamp sees first
 uniform bool uFine; // whether there is time for what is small
 
 // What every jelly takes from all light alike, which gives it depth.
-const float MURK = 1.3;
+const float MURK = 2.0;
 const float IOR = 1.42, BEND = 1.20;
+
+// Yellow and green have so much more light than red and blue that they would drown their own depth in it.
+vec3 tamed(vec3 light) { return light / (1.0 + 0.55 * luminance(light)); }
 
 float fresnel(float cosI, float eta) {
   float g = eta * eta - 1.0 + cosI * cosI;
@@ -150,8 +153,8 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
     float gathers = pow(max(-dot(wallOut, lamp), 0.0), 2.0) + 0.55 * pow(max(-dot(wallIn, lamp), 0.0), 2.0);
     vec3 hot = exp(-0.36 * mean), body2 = exp(-0.95 * mean);
     float burns = 1.0 + 0.9 * uHeat + 0.6 * fresh + 0.5 * wave.z;
-    vec3 body = beyond * left + lampNow * (0.80 * held + 0.42 * gathers * (1.0 - exp(-4.0 * thick)) * mix(body2, hot, 0.35));
-    body += (0.035 * spill + 0.030 * uLampColor * burns * burns) * body2 * (1.0 - exp(-3.0 * thick));
+    vec3 body = beyond * left + lampNow * (0.55 * held + 0.62 * gathers * (1.0 - exp(-4.0 * thick)) * mix(body2, hot, 0.30));
+    body += (0.035 * spill + 0.018 * uLampColor * burns * burns) * body2 * (1.0 - exp(-3.0 * thick));
     body += hot * uGush.y * exp(-0.35 * (s - uGush.x) * (s - uGush.x));
 
 #ifndef PLAIN
@@ -204,6 +207,7 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
     }
 #endif
 
+    body = tamed(body);
     // The wet edge of the juice, and the lamp in it.
     vec3 wallWorld = wallIn.y * side + wallIn.z * u;
     float across = max(-dot(inward, wallWorld), 0.0);
@@ -249,10 +253,11 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   }
   vec3 hot = exp(-0.36 * takes), deepHue = exp(-0.95 * takes);
   float gathers = pow(max(-dot(farNormal, uToLamp), 0.0), 2.0) + 0.5 * pow(max(-dot(normal, uToLamp), 0.0), 2.0);
-  vec3 light = beyond * left + lampNow * (0.80 * held + 0.42 * gathers * (1.0 - exp(-4.0 * reach)) * mix(deepHue, hot, 0.35));
+  vec3 light = beyond * left + lampNow * (0.50 * held + 0.50 * gathers * (1.0 - exp(-4.0 * reach)) * mix(deepHue, hot, 0.35));
   light += (0.035 * spill + 0.035 * uLampColor) * deepHue * (1.0 - exp(-3.0 * reach));
   float turn = 1.0 - max(-dot(view, normal), 0.0);
-  light *= 1.0 - 0.55 * smoothstep(0.65, 0.98, turn);
+  light = tamed(light) * (1.0 - 0.55 * smoothstep(0.55, 0.98, turn));
+  light += hot * lampNow * 0.10 * smoothstep(0.70, 0.98, turn) * smoothstep(-0.2, 0.8, dot(normal, uToLamp));
   return light;
 }
 #endif
@@ -271,5 +276,5 @@ void main() {
   vec3 light = jelly(view, normal, pixel);
   float share;
   vec3 mirrored = wetness(view, normal, share);
-  outColor = developed(max(light * (1.0 - share) + mirrored * share * 1.25, 0.0));
+  outColor = developed(max(light * (1.0 - share) + mirrored * share * 1.7, 0.0));
 }

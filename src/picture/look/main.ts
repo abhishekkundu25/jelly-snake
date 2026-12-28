@@ -1,5 +1,6 @@
 // The picture by itself: a round that plays without a hand, one step at a time. See scripts/picture.mjs.
 import type { GameEvent, Truth, Wish } from "../../contract";
+import { createBody } from "../../body";
 import { createJuice } from "../../juice";
 import { createRules } from "../../rules";
 import { COLOURS, createPicture } from "..";
@@ -9,7 +10,7 @@ const query = new URLSearchParams(location.search), number = (name: string, usua
 const picture = createPicture(document.getElementById("scene") as HTMLCanvasElement);
 const rules = createRules({ seed: number("seed", 3), upright: innerHeight > innerWidth, best: number("best", 0), length: number("length", 30) });
 const juice = createJuice(COLOURS.map(({ dye: [r, g, b] }) => [r / 255, g / 255, b / 255] as const));
-const body = createStiffBody();
+const body = query.has("stiff") ? createStiffBody() : createBody();
 
 let aim = 0;
 /** Swims to the fruit, and away from what lies ahead. */

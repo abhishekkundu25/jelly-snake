@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { SnakeBody, Truth } from "../contract";
 
-const RADIUS = 0.205;
+const RADIUS = 0.225;
 /** Seconds between two blinks, at least and at most, and how long one takes. */
 const BLINK = { least: 2.4, most: 6.5, long: 0.16 };
 /** How far an eye can turn away from straight on. */

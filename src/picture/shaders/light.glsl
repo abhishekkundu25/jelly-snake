@@ -30,7 +30,7 @@ float poolAt(vec2 xz) {
   return 0.16 + 0.84 * exp(-1.5 * dot(p, p));
 }
 
-const vec3 FLOOR = vec3(0.030, 0.0215, 0.0175);
+const vec3 FLOOR = vec3(0.023, 0.0165, 0.0140);
 
 // Light that comes back from the floor of the dish.
 vec3 floorAt(vec2 xz, float lod) {
