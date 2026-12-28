@@ -98,11 +98,39 @@ export interface SnakeBody {
   step(dt: number, truth: Truth, lumps: readonly Lump[], events: readonly GameEvent[]): void;
 }
 
+/**
+ * The juice that runs inside the snake. It lives on the straight snake at rest, so `skin.rest` finds it:
+ * u = (widths behind the head) / `reach`, v = 0.5 + across, where across goes from -0.5 to 0.5.
+ * Colours lie beside each other and swirl. They are never averaged to brown, and once calm they are those of `truth.colours`.
+ */
+export interface InnerJuice {
+  /** So many widths fit into the lists. Beyond the tail everything goes on as at the tail. */
+  readonly reach: number;
+  /**
+   * What the juice looks like from above, `alongs` x `lanes` texels, row by row from across = -0.5 on, four bytes each:
+   * its colour (from the palette given to `createJuice`), and how fresh it is, 255 right after a bite. Made for linear filtering.
+   */
+  readonly dye: Uint8Array;
+  readonly alongs: number;
+  readonly lanes: number;
+  /**
+   * Its surface, `rows` places along the snake, four numbers each: how much higher than at rest it stands here (widths,
+   * about -0.2 to 0.2), how steep it leans across (height by width, positive when it is higher at across > 0, about -1 to 1),
+   * how fast it is there (0 calm to 1 shooting), and the same for foam (0 to 1).
+   */
+  readonly wave: Float32Array;
+  readonly rows: number;
+  /** Air: widths behind the head, height above the middle of the body, across, and radius. All in widths. */
+  readonly bubbles: Float32Array;
+  readonly bubbleCount: number;
+}
+
 /** Liquid that has got out: drops, threads and small puddles on the table. Owned by src/juice, drawn by src/picture. */
 export interface Juice {
-  /** One closed skin for all of it, with a colour for each vertex. The arrays may be longer than what counts. */
+  readonly inner: InnerJuice;
+  /** One closed skin for all of it, with a colour for each vertex (red, green, blue, 255). The arrays may be longer than what counts. */
   readonly skin: { readonly position: Float32Array; readonly normal: Float32Array; readonly colour: Uint8Array; readonly index: Uint32Array; readonly vertices: number; readonly indices: number };
-  step(dt: number, truth: Truth, body: SnakeBody, events: readonly GameEvent[]): void;
+  step(dt: number, truth: Truth, lumps: readonly Lump[], body: SnakeBody, events: readonly GameEvent[]): void;
 }
 
 /** Owned by src/picture. */
