@@ -28,9 +28,12 @@ export interface Look {
   /** One for each colour that is a fruit. */
   readonly fruits: readonly FruitRecipe[];
   readonly pattern: Pattern;
-  /** Of the page: letters and theme colour, for each mood. */
-  readonly ink: readonly string[];
+  /** Of the page, for each mood. */
+  readonly ink: readonly Ink[];
 }
+
+/** As CSS: the letters, the light around them that keeps them readable, and the ground, for the bars that a phone shows around the page. */
+export interface Ink { readonly letters: string; readonly halo: string; readonly bar: string }
 
 /** What it lies on. Quiet: one material, seen at a glance, never in the way of snake and fruit. */
 export interface Ground { readonly material: "porcelain" | "slate" | "pearl"; /** 0 to 1: how much of its grain one sees. */ readonly grain: number; /** 0 = matt, 1 = a mirror. */ readonly gloss: number }
