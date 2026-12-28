@@ -1,8 +1,8 @@
 import { melodyOf } from "./melodies";
-import { lookOf } from "./standin";
+import { lookOf } from "./looks";
 import type { FamilyId, World } from "./world";
 
-export type { FamilyId, Look, World } from "./world";
+export type { FamilyId, World } from "./world";
 
 const NAMES: Record<FamilyId, string> = { orchard: "Orchard", midnight: "Midnight", sweets: "Sweet shop" };
 

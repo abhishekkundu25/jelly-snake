@@ -8,6 +8,8 @@ uniform vec3 uDyes[MOST];
 uniform int uCount;
 /** How wide the rim is, how far it swings, and seconds. */
 uniform vec3 uRim;
+/** To the lamp of the new picture: right, down, and up from the page. */
+uniform vec3 uLamp;
 in vec2 vUv;
 out vec4 outColor;
 
@@ -33,8 +35,8 @@ void main() {
   float rim = uRim.x, d = shore(p, dye) / rim;
   if (d < -0.02) { outColor = vec4(0.0); return; }
   vec3 old = texture(uOld, vUv).rgb;
-  // Its shadow falls away from the lamp, which is at the upper left.
-  float shade = shore(p - vec2(0.45, 0.5) * rim, other) / rim;
+  // Its shadow falls away from the lamp.
+  float shade = shore(p + 0.67 * normalize(uLamp.xy) * rim, other) / rim;
   old *= 1.0 - 0.34 * smoothstep(1.7, 0.7, shade);
   if (d > 1.06) { outColor = vec4(old, 1.0); return; }
   vec2 e = vec2(1.0, 0.0);
@@ -47,10 +49,9 @@ void main() {
   vec3 seen = texture(uOld, bent).rgb;
   vec3 clear = pow(dye, vec3(0.7 + 1.9 * high));
   // Light that comes through gathers at the side away from the lamp.
-  vec3 lamp = normalize(vec3(-0.62, -0.60, 0.75));
-  float through = 0.55 + 0.55 * clamp(-dot(n.xy, lamp.xy) * 1.5, 0.0, 1.0);
+  float through = 0.55 + 0.55 * clamp(-dot(n.xy, uLamp.xy) * 1.5, 0.0, 1.0);
   vec3 jelly = mix(seen * clear, clear * through, 0.52);
-  float wet = pow(max(0.0, dot(reflect(vec3(0.0, 0.0, -1.0), n), lamp)), 26.0);
+  float wet = pow(max(0.0, dot(reflect(vec3(0.0, 0.0, -1.0), n), uLamp)), 26.0);
   float edge = pow(1.0 - n.z, 3.0);
   jelly += vec3(1.0, 0.97, 0.92) * (0.95 * wet + 0.22 * edge);
   // Clear at its inner side, where one sees the new ground through it already.

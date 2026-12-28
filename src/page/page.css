@@ -3,7 +3,7 @@ html { background: #efe5d6; overscroll-behavior: none; touch-action: none; -webk
 body {
   margin: 0; overflow: hidden; position: fixed; inset: 0;
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
-  color: var(--ink); font-family: ui-rounded, "SF Pro Rounded", "Avenir Next", "Segoe UI Variable Display", system-ui, sans-serif;
+  color: var(--ink); transition: color .2s; font-family: ui-rounded, "SF Pro Rounded", "Avenir Next", "Segoe UI Variable Display", system-ui, sans-serif;
 }
 #scene, #old { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
 /* What is left of the old picture while it is washed away. */
@@ -54,12 +54,15 @@ body {
 @keyframes row { to { opacity: 1 } }
 #row button { width: 44px; height: 44px; padding: 10px; border: 0; background: none; cursor: pointer; pointer-events: auto; outline: none }
 #row i {
-  display: block; width: 24px; height: 24px; border-radius: 50%; transition: transform .25s cubic-bezier(.3, 2.2, .5, 1);
-  background: color-mix(in srgb, #2a1420 62%, transparent); box-shadow: 0 1px 3px #14080c55, inset 0 1px 2px #14080c88;
+  display: block; width: 26px; height: 26px; margin: -1px; border-radius: 50%; transition: transform .25s cubic-bezier(.3, 2.2, .5, 1);
+  background: radial-gradient(circle at 34% 26%, #ffffff59 0 5%, #fff0 26%), #2a1420b0; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 30%, transparent);
 }
 #row .open i {
-  background: radial-gradient(circle at 34% 26%, #fffffff0 0 7%, #fff0 24%), radial-gradient(circle at 30% 72%, var(--a) 12%, transparent 62%), radial-gradient(circle at 76% 62%, var(--b) 10%, transparent 60%), var(--c);
-  box-shadow: 0 0 0 3px var(--ground), 0 2px 6px 3px #14080c4d, inset 0 -2px 4px #14080c33;
+  background:
+    radial-gradient(circle at 32% 24%, #fffffff0 0 6%, #fff0 18%),
+    radial-gradient(circle at 32% 62%, var(--a) 0 21%, #fff0 27%), radial-gradient(circle at 68% 34%, var(--b) 0 17%, #fff0 23%), radial-gradient(circle at 68% 72%, var(--c) 0 15%, #fff0 21%),
+    var(--ground);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ink) 60%, transparent), 0 2px 6px 2px #14080c40, inset 0 -3px 5px #14080c33;
 }
 #row button:hover i, #row button:focus-visible i { transform: scale(1.18) }
 #row button:focus-visible i { outline: 2px solid var(--ink); outline-offset: 4px }

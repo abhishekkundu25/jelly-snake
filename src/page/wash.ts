@@ -4,7 +4,7 @@ import shades from "./wash.frag.glsl?raw";
 
 /** Where the new picture comes through, in points of the page, and how large it is there from the start. */
 export interface Spring { readonly x: number; readonly y: number; readonly from: number }
-type Dye = readonly [number, number, number];
+type Triple = readonly [number, number, number];
 
 /** Seconds until all of the old picture is gone: when a round begins, and when a world opens. */
 const QUICK = 0.7, GRAND = 1.8, FADE = 0.35;
@@ -15,7 +15,7 @@ const RIM = 0.062, SWING = 0.3;
 const MOST = 24;
 /** Nobody sees more points than these in something that is gone so soon. */
 const MOST_PIXELS = 2.4e6;
-const NAMES = ["uOld", "uPage", "uSprings", "uDyes", "uCount", "uRim"] as const;
+const NAMES = ["uOld", "uPage", "uSprings", "uDyes", "uCount", "uRim", "uLamp"] as const;
 type Places = Record<(typeof NAMES)[number], WebGLUniformLocation | null>;
 
 /** Keeps the old picture over the new one and washes it away with juice, from several places at once. Without it the new one is there at once. */
@@ -24,6 +24,7 @@ export function createWash(scene: HTMLCanvasElement) {
   const gl = old.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
   const list = new Float32Array(3 * MOST), dyes = new Float32Array(3 * MOST);
   let springs: Spring[] = [], time = 0, all = 0, rate = 1, reach = 0, rim = 0, isOn = false, isSlow = false;
+  let lamp: Triple = [0, 0, 1];
   let program: WebGLProgram | null = null, places: Places | null = null;
 
   function make(): void {
@@ -56,6 +57,7 @@ export function createWash(scene: HTMLCanvasElement) {
     // It begins thin.
     const wide = rim * Math.min(1, 0.4 + (3 * radius) / reach);
     gl.uniform3f(places.uRim, wide, SWING * wide * Math.min(1, (3 * radius) / reach), 2.2 * time);
+    gl.uniform3f(places.uLamp, ...lamp);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
@@ -67,6 +69,8 @@ export function createWash(scene: HTMLCanvasElement) {
   return {
     get isOn() { return isOn; },
     end,
+    /** Whether the old picture is still seen at this point of the page. */
+    covers: (x: number, y: number): boolean => isOn && !isCalm() && springs.every((spring) => Math.hypot(x - spring.x, y - spring.y) > spring.from + radiusAt(Math.min(1, time / all))),
     /** Right after a picture was drawn, since the browser forgets it then. */
     keep(): void {
       if (!gl || !program || gl.isContextLost()) return;
@@ -79,8 +83,8 @@ export function createWash(scene: HTMLCanvasElement) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, scene);
       old.hidden = false, isOn = true;
     },
-    /** `juices` are what comes in with the new picture, from 0 to 1. */
-    start(from: readonly Spring[], juices: readonly Dye[], isGrand: boolean): void {
+    /** `juices` are what comes in with the new picture, from 0 to 1, and `lamp` is where its light comes from: right, up, and towards the eye. */
+    start(from: readonly Spring[], juices: readonly Triple[], [aside, up, along]: Triple, isGrand: boolean): void {
       if (!isOn) return;
       const { innerWidth: width, innerHeight: height } = window;
       springs = from.slice(-MOST), time = 0, rate = 1, rim = RIM * Math.min(width, height);
@@ -89,6 +93,8 @@ export function createWash(scene: HTMLCanvasElement) {
       reach = 0, isSlow = isGrand;
       for (let u = 0; u <= 8; u++) for (let v = 0; v <= 8; v++) reach = Math.max(reach, Math.min(...springs.map(({ x, y, from }) => Math.hypot(x - (u * width) / 8, y - (v * height) / 8) - from)));
       reach += 2 * rim;
+      const far = Math.hypot(aside, up, along);
+      lamp = [aside / far, along / far, up / far];
       draw(isCalm() ? -1e5 : 0);
     },
     /** Somebody plays already: the rest goes quickly, and first from these places. */

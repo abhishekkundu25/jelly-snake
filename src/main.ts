@@ -11,7 +11,7 @@ import { createWash, type Spring } from "./page/wash";
 import { createPicture } from "./picture";
 import { createRules } from "./rules";
 import { createSound } from "./sound";
-import { worldOf, type FamilyId, type Look, type World } from "./worlds";
+import { worldOf, type FamilyId, type World } from "./worlds";
 import { createJourney, openedBy, WAY } from "./worlds/journey";
 
 const PAGE = {
@@ -52,6 +52,8 @@ let world: World = worldOf(wanted ?? "orchard", newSeed());
 let eaten = 0, chosen: FamilyId | null = null;
 /** When a new world opens, or 0, and whether the next round is to be played in the one that lies there. */
 let opensAt = 0, isEntered = false;
+/** The letters wait until the new picture has come to them. */
+let areLettersOld = false;
 
 /** `a`: the snake swims to the pointer. `b`: it swims the way the mouse is pushed. */
 const kind = query.get("hand") === "b" ? "b" : "a";
@@ -87,21 +89,20 @@ function resize(): void {
   isFirst = true;
 }
 
-/** Until the picture knows worlds. */
-const show = (look: Look): void => (picture as { enter?(look: Look): void }).enter?.(look);
 /** Everything becomes another world, in one picture. What lies on the ground stays there, in the new colours, or is gone. */
 function enter(into: World, isClean: boolean): void {
   world = into;
-  show(world.look);
+  picture.enter(world.look);
   juice.paint(dyes(world), isClean);
   sound.enter(world.melody);
-  signs.enter(world);
 }
 /** The same, washed over the picture that is seen now. */
 function washOver(into: World, isClean: boolean): void {
   wash.end();
   picture.draw(0, rules.truth, rules.lumps, body, juice, nothing);
   wash.keep();
+  signs.enter(null);
+  areLettersOld = true;
   enter(into, isClean);
 }
 /** Where the old snake has burst. */
@@ -117,7 +118,7 @@ function springAt(x: number, z: number, widths: number): Spring {
 function open(): void {
   opensAt = 0, isEntered = true;
   washOver(worldOf(chosen!, newSeed()), false);
-  wash.start(remains(), dyes(world).slice(0, -1), true);
+  wash.start(remains(), dyes(world).slice(0, -1), world.look.lamp.from, true);
   signs.open(world);
   row.show(journey.opened, true);
 }
@@ -144,7 +145,7 @@ function begun(since: number): void {
   opensAt = 0, isEntered = false, chosen = null;
   const isWashing = wash.isOn, springs = stays ? [] : remains(), into = stays ? world : worldOf(next, newSeed()), washes = next !== world.family;
   if (washes) washOver(into, true);
-  else if (!stays) enter(into, false);
+  else if (!stays) enter(into, false), signs.enter(world);
   if (aspectNow() !== aspect) rules = newRules();
   hand.fresh(since);
   rules.restart(world.seed, true);
@@ -152,7 +153,7 @@ function begun(since: number): void {
   const { head: { x, z, heading }, fruit } = rules.truth;
   for (const behind of [0, 2]) springs.push(springAt(x - behind * Math.cos(heading), z - behind * Math.sin(heading), AROUND));
   if (fruit) springs.push(springAt(fruit.x, fruit.z, fruit.radius));
-  if (washes) wash.start(springs, dyes(world).slice(0, -1), false);
+  if (washes) wash.start(springs, dyes(world).slice(0, -1), world.look.lamp.from, false);
   else wash.hurry(springs);
 }
 
@@ -196,6 +197,10 @@ function frame(now: number): void {
   sound.hear(dt, truth, lumps, body, events);
   picture.draw(dt, truth, lumps, body, juice, forPicture(events));
   wash.step(dt);
+  if (areLettersOld) {
+    const { x, y } = signs.middle();
+    if (!wash.covers(x, y)) areLettersOld = false, signs.enter(world);
+  }
   let ending: Ending | null = null;
   for (const event of events) {
     if (event.kind === "gulp") eaten++;
@@ -297,7 +302,7 @@ signs.button.addEventListener("click", () => {
 signs.speaker(sound.muted);
 
 resize();
-show(world.look), sound.enter(world.melody);
+picture.enter(world.look), sound.enter(world.melody);
 await warmUp({ body, juice, picture }, () => rules.truth);
 // What was done to the loading snake is not meant for this one.
 hand.take();

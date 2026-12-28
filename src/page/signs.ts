@@ -23,7 +23,7 @@ export function createSigns(field: HTMLElement) {
     if (text !== shown) number.textContent = shown = text;
   };
   /** What to do next. The first screen only tells whoever has to click there. */
-  let press = "Click", goes = "for another", world: World | null = null;
+  let press = "Click", goes = "for another", world: World | null = null, place = 0;
   const isTouched = (is: boolean) => {
     press = is ? "Tap" : "Click";
     next.textContent = `${press} ${phase === "over" ? goes : "to play"}`;
@@ -32,8 +32,10 @@ export function createSigns(field: HTMLElement) {
     if (key.length > 1 || key === " " || "wasd".includes(key)) next.textContent = `Space ${goes}`;
   });
   const bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!;
-  const go = (place: number) => {
-    const { letters, halo, bar: ground } = world!.look.ink[place]!, { style } = document.body;
+  const go = (to: number) => {
+    place = to;
+    if (!world) return;
+    const { letters, halo, bar: ground } = world.look.ink[place]!, { style } = document.body;
     style.setProperty("--ink", letters), style.setProperty("--halo", halo);
     bar.content = ground;
   };
@@ -55,15 +57,21 @@ export function createSigns(field: HTMLElement) {
         return { left: (own.left - all.left) / all.width, top: (own.top - all.top) / all.height, right: (own.right - all.left) / all.width, bottom: (own.bottom - all.top) / all.height };
       });
     },
-    /** The letters go with the ground. */
-    enter(into: World): void {
+    /** The letters go with the ground. Without a world they stay as they are, since another one is still on its way to them. */
+    enter(into: World | null): void {
       world = into;
-      go(0);
+      go(place);
+    },
+    /** The middle of the number, in points of the page. */
+    middle(): { x: number; y: number } {
+      const { left, top, width, height } = number.getBoundingClientRect();
+      return { x: left + width / 2, y: top + height / 2 };
     },
     /** Another line than usual. */
     say(text: string): void { line.textContent = text; },
     /** A new world has opened, and is what lies there now. */
     open({ name: its }: World): void {
+      go(0);
       name.textContent = "";
       line.textContent = `New world: ${its}`;
       goes = "to go there";
