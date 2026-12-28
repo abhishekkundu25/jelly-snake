@@ -1,7 +1,7 @@
 // Somebody at a mouse, who looks at the fruit and moves the hand there, and does not plan. Counts what they did not want:
 // WHO=practised node tests/mouser.ts [rounds] [a|b] [folder of another version]
 import { pathToFileURL } from "node:url";
-import { createStay } from "./curls.ts";
+import { createStay } from "./stay.ts";
 import type { GameEvent, Rules, Truth } from "../src/contract.ts";
 
 const PICTURE = 1 / 60, LONGEST = 300;

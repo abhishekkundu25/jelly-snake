@@ -1,6 +1,7 @@
 // Every way we know to roll a snake up. Counts who stays rolled up: node tests/curls.ts [folder of another version]
 import { pathToFileURL } from "node:url";
 import type { Rules } from "../src/contract.ts";
+import { createStay } from "./stay.ts";
 
 const PICTURE = 1 / 60, POINTS = 58;
 const toTable = (x: number, y: number) => ({ x: x / POINTS, z: y / POINTS });
@@ -38,19 +39,6 @@ export const CURLS: Record<string, Curl> = {
     hand.mouse(restX * POINTS, restZ * POINTS, now);
   }),
 };
-
-/** The longest time that somebody touched themselves or an edge without getting anywhere. */
-export function createStay() {
-  let x = 0, z = 0, since = 0, touched = 0, longest = 0;
-  return {
-    see({ truth: { head, press, phase } }: Rules, time: number) {
-      if (phase !== "running" || Math.hypot(head.x - x, head.z - z) > 2) (x = head.x), (z = head.z), (since = time), (touched = 0);
-      if (press.depth > 0) touched += PICTURE;
-      if (touched > 0.5 * (time - since)) longest = Math.max(longest, time - since);
-    },
-    get longest() { return longest; },
-  };
-}
 
 export async function curl(tree: string) {
   const load = (file: string) => import(pathToFileURL(`${tree}/${file}`).href);

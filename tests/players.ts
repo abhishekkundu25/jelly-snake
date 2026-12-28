@@ -4,7 +4,7 @@ import { createHand, type ToTable } from "../src/hand/index.ts";
 import { clampInto, fromEdge } from "../src/rules/dish.ts";
 import { createRules, NUMBERS, wrap } from "../src/rules/index.ts";
 import { createRandom } from "../src/rules/random.ts";
-import { createStay } from "./curls.ts";
+import { createStay } from "./stay.ts";
 import { measureRoom, type Room } from "../src/rules/room.ts";
 
 const PICTURE = 1 / 60, GLANCE = 1 / 30, LONGEST = 400;
