@@ -51,7 +51,7 @@ const BASKETS: readonly Basket[] = [
     [["lemon", 0.881, 0.2, 104], ["lemon"]], [["lime", 0.72, 0.23, 126], ["half", flesh(0.72, 0.24, 137)], ["lemon"], ["apple"]], [["grapefruit", 0.73, 0.19, 6], ["half", flesh(0.62, 0.23, 8)], ["plum"], ["apple"]], [["leaf", 0.559, 0.146, 152]],
   ] },
   { title: "tropics", rare: [["pineapple"], ["star"]], juices: [
-    [["dragonfruit", 0.616, 0.236, 350], ["dragonfruit"]], [["mango", 0.752, 0.18, 65], ["mango", blush(0.62, 0.23, 25)]], [["pineapple", 0.856, 0.183, 93], ["pineapple"], ["star"]],
+    [["dragonfruit", 0.616, 0.236, 350], ["dragonfruit", blush(0.60, 0.25, 352)]], [["mango", 0.752, 0.18, 65], ["mango", blush(0.62, 0.23, 25)]], [["pineapple", 0.856, 0.183, 93], ["pineapple"], ["star"]],
     [["kiwi", 0.86, 0.235, 137], ["kiwi", flesh(0.72, 0.235, 136)], ["star"]], [["açaí", 0.56, 0.19, 268], ["blueberries"]], [["passion fruit", 0.48, 0.23, 308], ["passionfruit", blush(0.84, 0.18, 80)]], [["surf", 0.80, 0.14, 190]],
   ] },
   { title: "stone fruit", rare: [["plum"], ["cherry"]], juices: [

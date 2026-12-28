@@ -13,11 +13,13 @@ import { createRules } from "./rules";
 import { createSound } from "./sound";
 import { worldOf, type FamilyId, type World } from "./worlds";
 import { createJourney, LAST, openedBy, WAY } from "./worlds/journey";
+import { fetchLook, isFetched } from "./worlds/looks";
+import { createMeans } from "./worlds/means";
 
 const PAGE = {
   /** After a bite nobody starts a new round for so many milliseconds: whoever still steers does not mean that. */
   guard: 400,
-  /** So many milliseconds after the end the next world is made. */
+  /** So many milliseconds after the end, or after the loading snake has handed over, the worlds to come are made ready. */
   prepares: 350,
   /** Longest time one picture may stand for, in seconds. */
   longest: 0.05,
@@ -33,6 +35,8 @@ const PAGE = {
   /** A new world opens so many seconds after the end, when the number and what was said about it have been seen. */
   opens: 1.3,
   opensLast: 1.9,
+  /** Or so many later, if its ground takes longer to compile. After that there is a late picture instead. */
+  waits: 4,
 };
 /** The new picture comes through at every so many widths of the old snake, and is so large around the new one from the start. */
 const SPRINGS = 3.5, AROUND = 1.7;
@@ -48,10 +52,13 @@ const aspectNow = () => field.clientWidth / Math.max(1, field.clientHeight);
 const newRules = () => createRules({ seed: roundSeed(), aspect: (aspect = aspectNow()), taken: signs.places(), best: Math.max(best, readBest(), Number(query.get("best")) || 0), length: Number(query.get("length")) || undefined });
 
 const wanted = WAY.find(({ family }) => family === query.get("world"))?.family;
+/** Where the visit begins. Its look may be a file of its own, for which the loading snake waits. */
+let first: FamilyId = wanted ?? "orchard";
+await fetchLook(first).catch(() => (first = "orchard"));
 const fruits = Number(query.get("fruits")) || 0, journey = createJourney(query.has("fruits") ? { fruits, worlds: openedBy(fruits) } : readJourney());
 /** One number makes the world and the round in it. The first of each family is world 0, so its round needs a number of its own. */
 const firstSeed = newSeed(), roundSeed = () => world.seed || firstSeed;
-let world: World = worldOf(wanted ?? "orchard", wanted || query.has("seed") ? firstSeed : 0);
+let world: World = worldOf(first, first !== "orchard" || query.has("seed") ? firstSeed : 0);
 /** Eaten in this round and not yet counted. Where the next round is played, and where somebody wants to stay, if anywhere. */
 let eaten = 0, coming: FamilyId = world.family, picked: FamilyId | null = null;
 /** Worlds to go to next, made while the end is seen: some of them take a while to come out well. */
@@ -76,12 +83,12 @@ const row = createRow(document.getElementById("row")!, journey, {
 /** `best` is for whoever has no memory in the browser: a turned screen begins with new rules. */
 let aspect = 0, best = 0, rules = newRules();
 await nextPicture();
-const body = createBody(), picture = createPicture(canvas), wash = createWash(canvas, picture);
+const body = createBody(), picture = createPicture(canvas), wash = createWash(canvas, picture), means = createMeans(picture);
 await nextPicture();
 const dyes = ({ look }: World) => look.colours.map(({ dye: [red, green, blue] }) => [red / 255, green / 255, blue / 255] as const);
 const juice = createJuice(dyes(world));
 
-let drawn = performance.now(), quietSince = drawn, bittenAt = 0, overAt = 0, backAt = -Infinity, isAway = false, isFirst = true;
+let drawn = performance.now(), quietSince = drawn, bittenAt = 0, idleAt = 0, fetchAt = 0, backAt = -Infinity, isAway = false, isFirst = true;
 /** Whether the last hand was a finger. */
 let isTouch = false;
 const nothing: readonly GameEvent[] = [];
@@ -162,6 +169,8 @@ function begun(since: number): void {
   // Whoever does not wait for the last piece has the same as everybody else.
   const isEarly = rules.truth.phase === "bitten";
   if (isEarly) keepBest(rules.truth.score), arrive();
+  // One that is not ready can wait, unless somebody wants to go just there.
+  if (!isEntered && !opensAt && coming !== picked && !wanted && !means.isReady(coming)) coming = journey.next(world.family, Math.random, means.isReady);
   const stays = isEntered && coming === world.family;
   opensAt = 0, isEntered = false;
   const isWashing = wash.isOn, springs = stays ? [] : remains();
@@ -186,13 +195,13 @@ function keepBest(score: number): void {
 /** Counts what was eaten and tells what the end shows of the worlds. */
 function arrive(): Ending {
   count();
-  const isAlone = journey.open.length < 2, opens = journey.arrive();
+  const isAlone = journey.open.length < 2, { following } = journey, opens = following && isFetched(following) ? journey.arrive() : null;
   if (opens) {
     ready.set(opens, worldOf(opens, 0));
     picked = null, opensAt = drawn + 1000 * (opens === LAST ? PAGE.opensLast : PAGE.opens);
     if (!isLook) writeWorlds(journey.worlds);
   }
-  coming = opens ?? picked ?? wanted ?? journey.next(world.family, Math.random);
+  coming = opens ?? picked ?? (wanted && isFetched(wanted) ? wanted : journey.next(world.family, Math.random, isFetched));
   row.show({ hidden: opens, picked });
   return { name: isAlone && !wanted ? "" : world.name, toNext: journey.toNext };
 }
@@ -205,7 +214,15 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
   if (isAway) return;
   const hasBegun = begin(), { phase } = rules.truth;
-  if (phase === "over") opensAt && now > opensAt ? open() : now > overAt + PAGE.prepares && prepare();
+  const isIdle = (phase === "waiting" || phase === "over") && now > idleAt;
+  if (isIdle || now > fetchAt) {
+    const soon = [coming, wanted, journey.following, ...journey.open];
+    fetchAt = now + 1000;
+    if (isIdle) means.compile(soon);
+    means.fetch(soon, now);
+  }
+  if (phase === "over" && opensAt && now > opensAt && (means.isReady(coming) || now > opensAt + 1000 * PAGE.waits)) open();
+  else if (phase === "over" && isIdle) prepare();
   const isQuiet = phase === "waiting" || (phase === "over" && now - bittenAt > PAGE.settle * 1000);
   if (!isQuiet) quietSince = now;
   const pause = isQuiet && !isFirst ? 1000 / (now - quietSince > PAGE.calm * 1000 ? PAGE.deepRest : PAGE.rest) : 0;
@@ -235,7 +252,7 @@ function frame(now: number): void {
     if (event.kind === "gulp") eaten++;
     if (event.kind === "bitten") bittenAt = now;
     if (event.kind !== "over") continue;
-    overAt = now;
+    idleAt = now + PAGE.prepares;
     keepBest(truth.best);
     ending = arrive();
     document.exitPointerLock?.();
@@ -341,6 +358,7 @@ picture.draw(0, rules.truth, rules.lumps, body, juice, nothing);
 wash.end();
 // What was done to the loading snake is not meant for this one.
 hand.take();
+idleAt = fetchAt = performance.now() + 2 * PAGE.prepares;
 requestAnimationFrame(frame);
 window.loading?.done();
 
