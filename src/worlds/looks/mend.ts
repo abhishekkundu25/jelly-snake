@@ -58,6 +58,9 @@ const darkest = (hue: number): number => {
   return 0.42 + 0.28 * Math.max(0, Math.min(1, (h - 18) / 27, (140 - h) / 25));
 };
 
+/** A blue at its full strength is that of a screen, and of no berry. */
+const strongest = (hue: number): number => 0.27 - 0.085 * Math.exp(-(((((((hue % 360) + 360) % 360) - 266) / 17) ** 2)));
+
 /** Moves the juices apart, a little at a time, until each can be told from the ground and from the others. */
 export function mended(wanted: readonly Tone[], rest: Judged): Colour[] {
   const now = wanted.map((tone) => [...tone] as [string, number, number, number]);
@@ -76,7 +79,7 @@ export function mended(wanted: readonly Tone[], rest: Judged): Colour[] {
         if (kind === "juices") a[3] += 2 * turn, b[3] -= 2 * turn;
       }
     }
-    for (const tone of now) tone[1] = Math.max(darkest(tone[3]), Math.min(0.96, tone[1])), tone[2] = Math.max(0.03, Math.min(0.27, tone[2]));
+    for (const tone of now) tone[1] = Math.max(darkest(tone[3]), Math.min(0.96, tone[1])), tone[2] = Math.max(0.03, Math.min(strongest(tone[3]), tone[2]));
   }
   return now.map(tones);
 }
