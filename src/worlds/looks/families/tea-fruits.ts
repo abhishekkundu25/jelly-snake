@@ -69,17 +69,6 @@ export const FRUITS: Kinds = {
     for (let i = 0; i < 4; i++) plant.leaf([0, 0.52, 0], (TURN * (i + 0.5)) / 4 + 0.15, 0.80, leaf, 0.50, { rise: 0.42, bend: 0.62 });
     return { jelly, plant: plant.stalk([[0, 0.50, 0], [0.02, 0.68, -0.02], [0.10, 0.82, -0.06]], stalk, 0.07) };
   },
-  /** Half out of its red shell, clear and white as a pearl. */
-  lychee: ({ own, other, leaf = LEAF, stalk = STALK }) => {
-    const flesh: Point = [253, 243, 240], inside = other?.dye ?? own, edge = (angle: number): number => 0.20 + 0.10 * Math.sin(3 * angle + 0.6) + 0.05 * Math.sin(7 * angle + 1);
-    const ROWS = 36, SHELL = 18, tilt = leaning(0.58, 0.04), jelly = new Shape().skin(ROWS + SHELL, 84, (row, turn) => {
-      const i = Math.round(row * (ROWS + SHELL)), angle = TURN * turn, rim = edge(angle);
-      // From the top of the pearl down behind the edge of the shell.
-      const down = i <= ROWS ? (i / ROWS) * Math.acos(rim - 0.16) : Math.acos(rim) + ((i - ROWS - 1) / (SHELL - 1)) * (Math.PI - Math.acos(rim)), out = i <= ROWS ? 0.93 : 1.05 * (1 + 0.02 * Math.sin(11 * angle + 5 * down) * Math.sin(9 * down) * Math.sin(down));
-      return tilt([out * Math.sin(down) * Math.cos(angle), 0.98 * out * Math.cos(down), out * Math.sin(down) * Math.sin(angle)]);
-    }, (row) => ((i) => (i <= ROWS ? { dye: mixed(flesh, inside, 0.55 * smooth(0.55, 1, i / ROWS)), milk: 0.34 } : i === ROWS + 1 ? { dye: mixed(own, CREAM, 0.7), milk: 0.8 } : { dye: deeper(own, 0.5), milk: 0.30 }))(Math.round(row * (ROWS + SHELL))), { painted: (row) => [row, 0, 0] });
-    return { jelly, plant: new Shape().stalk([[0, 0.40, -0.92], [-0.04, 0.55, -1.08], [-0.14, 0.62, -1.26]], stalk, 0.06).leaf([-0.03, 0.50, -1.04], -2.75, 0.95, leaf, 0.30).leaf([-0.03, 0.50, -1.04], -0.2, 0.75, leaf, 0.30) };
-  },
   /** Half a yuzu, each of its parts full of juice. */
   yuzu: ({ own, other, leaf = LEAF, random }) => {
     const PARTS = 9 + Math.floor(2 * random()), pith: Point = [255, 252, 226], flesh = other?.dye ?? own, jelly = halved(new Shape(), {
@@ -120,7 +109,7 @@ export const FRUITS: Kinds = {
   },
   /** Three soft balls on a stick, glazed. */
   dango: ({ own, other, random }) => {
-    const turn = -0.62 - 0.25 * random(), cx = Math.cos(turn), cz = Math.sin(turn), jelly = new Shape(), dyes: Paint[] = [{ dye: own, milk: 0.45 }, { dye: [255, 246, 226], milk: 0.70 }, { dye: other?.dye ?? own, milk: 0.55 }];
+    const turn = -0.62 - 0.25 * random(), cx = Math.cos(turn), cz = Math.sin(turn), jelly = new Shape(), dyes: Paint[] = [{ dye: own, milk: 0.22 }, { dye: [255, 222, 168], milk: 0.62 }, { dye: other?.dye ?? own, milk: 0.32 }];
     dyes.forEach((paint, i) => jelly.ball([0.92 * (i - 1) * cx, -0.38, 0.92 * (i - 1) * cz], (x, y, z) => ((flat) => [(cx * x * flat - cz * z) * 0.58, 0.57 * y, (cz * x * flat + cx * z) * 0.58])(0.90), { rows: 20, round: 34, paint: () => paint }));
     return { jelly, plant: new Shape().stalk([[1.30 * cx, -0.38, 1.30 * cz], [1.60 * cx, -0.38, 1.60 * cz], [2.0 * cx, -0.38, 2.0 * cz]], [0.62, 0.40, 0.18], 0.06).stalk([[-1.36 * cx, -0.38, -1.36 * cz], [-1.45 * cx, -0.38, -1.45 * cz], [-1.55 * cx, -0.38, -1.55 * cz]], [0.62, 0.40, 0.18], 0.05) };
   },

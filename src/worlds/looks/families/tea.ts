@@ -35,12 +35,12 @@ const LIGHTS = 0.45;
 /** Juices that belong together, each with what it may have come from, the likeliest first. The head is at the end. */
 type Tray = readonly (readonly [Tone, ...string[]])[];
 const TRAYS: readonly Tray[] = [
-  [[["peach", 0.849, 0.129, 20], "peach"], [["amber", 0.687, 0.166, 48], "persimmon", "mikan"], [["matcha", 0.768, 0.114, 134], "muscat"], [["cherry", 0.549, 0.201, 2], "cherry", "lychee"], [["plum", 0.544, 0.177, 329], "plumhalf"], [["sakura", 0.723, 0.152, 337], "blossom", "dango"], [["honey", 0.754, 0.155, 95]]],
-  [[["lychee", 0.581, 0.182, 3], "lychee", "cherry"], [["mikan", 0.725, 0.168, 58], "mikan", "peach"], [["honey", 0.803, 0.164, 92], "honey", "yuzu"], [["matcha", 0.722, 0.121, 133], "blossom", "muscat"], [["iris", 0.561, 0.150, 299], "plumhalf", "dango"], [["peach", 0.845, 0.130, 0], "peach", "dango"], [["plum", 0.534, 0.200, 334]]],
-  [[["strawberry", 0.575, 0.218, 26], "daifuku", "strawberry"], [["apricot", 0.842, 0.154, 67], "honey", "mikan"], [["muscat", 0.829, 0.179, 142], "muscat", "blossom"], [["wisteria", 0.680, 0.120, 305], "blossom", "dango"], [["cherry", 0.532, 0.195, -9], "cherry", "plumhalf"], [["peach blossom", 0.800, 0.135, 352], "peach", "lychee"], [["honey", 0.700, 0.145, 94]]],
-  [[["yuzu", 0.800, 0.181, 104], "yuzu"], [["wild plum", 0.560, 0.190, 345], "plumhalf", "lychee"], [["persimmon", 0.669, 0.204, 41], "mikan", "persimmon"], [["rose", 0.844, 0.131, -3], "peach", "dango"], [["melon", 0.750, 0.121, 143], "muscat", "blossom"], [["heather", 0.670, 0.135, 315], "blossom", "dango"], [["amber", 0.763, 0.151, 76]]],
+  [[["peach", 0.849, 0.129, 20], "peach"], [["amber", 0.687, 0.166, 48], "persimmon", "mikan"], [["matcha", 0.768, 0.114, 134], "muscat"], [["cherry", 0.549, 0.201, 2], "cherry", "raspberry"], [["plum", 0.544, 0.177, 329], "plumhalf"], [["sakura", 0.723, 0.152, 337], "blossom", "dango"], [["honey", 0.754, 0.155, 95]]],
+  [[["raspberry", 0.581, 0.182, 3], "raspberry", "cherry"], [["mikan", 0.725, 0.168, 58], "mikan", "peach"], [["honey", 0.803, 0.164, 92], "honey", "yuzu"], [["matcha", 0.722, 0.121, 133], "blossom", "muscat"], [["iris", 0.561, 0.150, 299], "plumhalf", "dango"], [["peach", 0.845, 0.130, 0], "peach", "dango"], [["plum", 0.534, 0.200, 334]]],
+  [[["strawberry", 0.575, 0.218, 26], "daifuku", "strawberry"], [["apricot", 0.842, 0.154, 67], "honey", "mikan"], [["muscat", 0.829, 0.179, 142], "muscat", "blossom"], [["wisteria", 0.680, 0.120, 305], "blossom", "dango"], [["cherry", 0.532, 0.195, -9], "cherry", "plumhalf"], [["peach blossom", 0.800, 0.135, 352], "peach", "dango"], [["honey", 0.700, 0.145, 94]]],
+  [[["yuzu", 0.800, 0.181, 104], "yuzu"], [["wild plum", 0.560, 0.190, 345], "plumhalf", "raspberry"], [["persimmon", 0.669, 0.204, 41], "mikan", "persimmon"], [["rose", 0.844, 0.131, -3], "peach", "dango"], [["melon", 0.750, 0.121, 143], "muscat", "blossom"], [["heather", 0.670, 0.135, 315], "blossom", "dango"], [["amber", 0.763, 0.151, 76]]],
 ];
-const REST = ["peach", "honey", "muscat", "lychee", "persimmon", "plumhalf", "yuzu", "cherry", "strawberry", "blossom", "dango", "drop"];
+const REST = ["peach", "honey", "muscat", "raspberry", "persimmon", "plumhalf", "yuzu", "cherry", "strawberry", "blossom", "dango", "drop"];
 
 const YOUNG: Rgb = [0.10, 0.36, 0.05], TWIG: Rgb = [0.24, 0.12, 0.06];
 const dyed = (L: number, C: number, hue: number, chance: Dice) => ({ other: juice("", L, C, hue + chance.sway(6)) });
@@ -48,7 +48,6 @@ const dyed = (L: number, C: number, hue: number, chance: Dice) => ({ other: juic
 const SECOND: Readonly<Record<string, (chance: Dice, tone: Tone) => Partial<FruitRecipe>>> = {
   peach: (chance) => dyed(0.89, 0.10, 62, chance),
   persimmon: (chance, [, L, C, hue]) => dyed(L - 0.07, C + 0.02, hue - 12, chance),
-  lychee: (chance) => dyed(0.80, 0.12, 5, chance),
   yuzu: (chance, [, L, C, hue]) => dyed(Math.min(0.92, L + 0.02), C, hue - 2, chance),
   plumhalf: (chance) => dyed(0.83, 0.16, 76, chance),
   dango: (chance) => dyed(0.82, 0.14, 132, chance),
