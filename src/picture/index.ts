@@ -404,10 +404,11 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     gpu.into(photons), gpu.tiles(photonPass, tilesMesh, PER_TILE ** 2, true);
     // With so much jelly there is something nearly everywhere, and to find out where not costs more than it saves.
     if (tiles.share > CROWDED) gpu.into(busy, { fill: 1 });
-    else gpu.into(busy), gpu.tiles(busyPass, tilesMesh, 4, false), gpu.tiles(landPass, tilesMesh, PER_TILE ** 2, true);
+    else gpu.into(busy), gpu.tiles(busyPass, tilesMesh, 4, false), gpu.tiles(landPass, tilesMesh, PER_TILE ** 2 / 4, true);
     drawOver(key, keyPass), gpu.shrink(key.texture);
     drawOver(glow[0]!, spillPass);
-    spread(glow, halfPass, 1.0);
+    // The largest of them is only on the way to the smaller ones.
+    spread(glow, halfPass, 1.0, 1);
 
     gpu.into(back), drawJelly(backs);
     gpu.into(mirror), drawJelly(mirrors);
@@ -426,15 +427,15 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     source.uFirst.value = true;
     drawOver(bloom[0]!, bloomPass, picture);
     source.uFirst.value = false;
-    spread(bloom, bloomPass, 0.8);
+    spread(bloom, bloomPass, 0.8, 0);
     drawOver(null, develop);
   }
 
-  /** Makes light go wide: down to the smallest, and all the way back up, adding each to the next. */
-  function spread(chain: readonly Target[], down: Pass, gain: number): void {
+  /** Makes light go wide: down to the smallest, and back up to the one that is wanted, adding each to the next. */
+  function spread(chain: readonly Target[], down: Pass, gain: number, wanted: number): void {
     for (let i = 1; i < chain.length; i++) drawOver(chain[i]!, down, chain[i - 1]);
     source.uGain.value = gain;
-    for (let i = chain.length - 1; i > 0; i--) source.uSource.value = chain[i]!.texture, gpu.into(chain[i - 1]!, { keep: true }), gpu.draw(widePass, 3);
+    for (let i = chain.length - 1; i > wanted; i--) source.uSource.value = chain[i]!.texture, gpu.into(chain[i - 1]!, { keep: true }), gpu.draw(widePass, 3);
   }
 
   enter(lookOf("orchard", 0));
