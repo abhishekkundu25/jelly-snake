@@ -71,7 +71,8 @@ export function createBody(): SnakeBody {
   let time = 0, length = 0, wasX = 0, wasZ = 0, wasHeading = 0, isStill = true;
   /** What runs along the body: sideways, up and along, for each slice. And what the head puts in now. */
   const shiver = new Float32Array(3 * (LONGEST + 1)), felt = new Float32Array(3);
-  let letting = { next: 0, every: 0, whole: 0, isOn: false };
+  const letting = { next: 0, every: 0, isOn: false };
+  let pieceIds = 0;
   let chance = 1;
   let swum = 0, stroke = 1;
 
@@ -409,22 +410,22 @@ export function createBody(): SnakeBody {
 
   /** The last cells of the snake go their own way. */
   function letGo(truth: Truth): void {
-    const take2 = cells >= 2 ? (cells % 2 ? 1 : 2) : cells;
+    const count = cells % 2 ? 1 : 2;
     const small = take();
-    const from = cells - take2;
+    const from = cells - count;
     if (small) {
       small.kind = "piece";
       small.life = between(FEEL.piece.life);
       const middle = 0.5 * (behind[from]! + behind[cells]!);
-      small.shown.id = -small.slot;
+      small.shown.id = --pieceIds;
       small.shown.colour = truth.colours[clamp(Math.floor(middle), 0, truth.colours.length - 1)] ?? 0;
       let wide = 0;
-      for (let i = from; i < cells; i++) wide += width[i]! / take2;
-      small.size[0] = (CELL * take2) / 2;
+      for (let i = from; i < cells; i++) wide += width[i]! / count;
+      small.size[0] = (CELL * count) / 2;
       small.size[1] = small.size[2] = CELL * wide;
       let cx = 0, cy = 0, cz = 0;
       for (let k = 0; k < 27; k++) {
-        const u = (Math.floor(k / 9) * take2) / 2, a = 4 * (9 * (from + Math.floor(u)) + (k % 9)), b = 4 * (9 * (from + Math.ceil(u)) + (k % 9)), at = 4 * (9 * small.first + k);
+        const u = (Math.floor(k / 9) * count) / 2, a = 4 * (9 * (from + Math.floor(u)) + (k % 9)), b = 4 * (9 * (from + Math.ceil(u)) + (k % 9)), at = 4 * (9 * small.first + k);
         for (let d = 0; d < 3; d++) {
           X[at + d] = 0.5 * (X[a + d]! + X[b + d]!);
           V[at + d] = 0.5 * (V[a + d]! + V[b + d]!);
@@ -559,7 +560,9 @@ export function createBody(): SnakeBody {
         if (event.kind === "gulp") for (const small of smalls) if (small.kind === "fruit" && small.shown.id === event.fruit.id) small.kind = "swallowed", (small.age = 0);
         if (event.kind === "bitten") {
           const parts = Math.ceil(cells / 2), whole = Math.max(0.3, event.time - 0.28);
-          letting = { next: FEEL.piece.first, every: (whole - FEEL.piece.first) / parts, whole, isOn: true };
+          letting.isOn = true;
+          letting.next = FEEL.piece.first;
+          letting.every = (whole - FEEL.piece.first) / parts;
         }
       }
       const { fruit } = truth;

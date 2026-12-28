@@ -20,8 +20,8 @@ await page.waitForFunction("window.advance");
 const film = spawn("ffmpeg", ["-v", "error", "-y", "-f", "image2pipe", "-framerate", "60", "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", `${folder}/${name}.mp4`], { stdio: ["pipe", "ignore", "inherit"] });
 const shots = [];
 for (let i = 0; i < seconds * 60; i++) {
-  const url = await page.evaluate(() => (advance(1), document.querySelector("canvas").toDataURL("image/jpeg", 0.92)));
-  const picture = Buffer.from(url.split(",")[1], "base64");
+  await page.evaluate(() => advance(1));
+  const picture = await page.screenshot({ type: "jpeg", quality: 92 });
   if (!film.stdin.write(picture)) await once(film.stdin, "drain");
   if (i >= from * 60 && (i - from * 60) % every === 0 && shots.length < 12) shots.push(picture);
 }

@@ -1,8 +1,11 @@
 // The bare body on a bare table. Run `npx vite --port 5211` and open /tests/body.html?hand=mouse&length=20.
+// With &real=1 it is drawn as in the game, with juice.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { createBody } from "../src/body/index.ts";
 import type { Wish } from "../src/contract.ts";
+import { createJuice } from "../src/juice/index.ts";
+import { COLOURS as REAL, createPicture } from "../src/picture/index.ts";
 import { createRules } from "../src/rules/index.ts";
 
 const query = new URLSearchParams(location.search);
@@ -103,6 +106,13 @@ function draw(): void {
   renderer.render(scene, camera);
 }
 
+const real = query.has("real") ? createPicture(document.body.appendChild(document.createElement("canvas"))) : null;
+const juice = real && createJuice(REAL.map(({ dye: [red, green, blue] }) => [red / 255, green / 255, blue / 255]));
+if (real) {
+  renderer.domElement.remove();
+  real.resize(innerWidth, innerHeight, 1);
+}
+
 let mouse: Wish = null;
 const ray = new THREE.Raycaster(), hit = new THREE.Vector3(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 addEventListener("pointermove", (e) => {
@@ -117,6 +127,7 @@ const quarters = [0, 0.5, 1, 0.5, 0, -0.5, -1, -0.5];
 /** Hands that always do the same. */
 const HANDS: Record<string, (t: number) => Wish> = {
   mouse: () => mouse,
+  straight: () => null,
   snake: (t) => at(1.25 * Math.sin(t * 2.2)),
   square: (t) => at(Math.PI * quarters[Math.floor(t / 0.62) % 8]!),
   flick: (t) => at(t % 2.4 < 1.2 ? 0.9 : -0.9 + (t > 6 ? Math.PI : 0)),
@@ -145,9 +156,11 @@ function advance(pictures: number, dt = 1 / 60): void {
     const events = rules.step(dt, hand(time)), before = performance.now();
     body.step(dt, rules.truth, rules.lumps, events);
     costs.push(performance.now() - before);
+    juice?.step(dt, rules.truth, rules.lumps, body, events);
+    if (real) real.draw(dt, rules.truth, rules.lumps, body, juice, events);
     if (rules.truth.phase === "over" && !body.pieces.some((p) => p.id < 0)) rules.restart(1 + Math.floor(time * 7), true);
   }
-  draw();
+  if (!real) draw();
 }
 Object.assign(window, { advance, rules, body, costs });
 rules.restart(get("seed", 1), true);

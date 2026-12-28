@@ -20,7 +20,7 @@ export const FEEL = {
   head: 1.1,
   /** The tail gets thinner over so many widths, down to this share. */
   tail: { over: 2, tip: 0.36 },
-  lump: { spread: 0.62, more: 1.05 },
+  lump: { spread: 0.66, more: 1.35 },
   breath: { size: 0.03, speed: 2.1 },
   /** New jelly at the tail comes out within about so long. */
   grow: 0.11,
