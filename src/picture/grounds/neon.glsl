@@ -1,5 +1,4 @@
-// Black glass with a fine grid in it, between two coloured lamps: one shines from where the light comes, in the colour of the
-// room, and the other from across, in that of `uBelow`.
+// Black glass with a fine grid in it, between two coloured lamps: one shines from where the light comes, and the other from across, in that of `uBelow`.
 float gridAt(vec2 xz) {
   vec2 cell = abs(fract((xz + uGroundAt) / uGround.z) - 0.5) * uGround.z, thin = smoothstep(0.036, 0.008, uGround.z * 0.5 - cell);
   return max(thin.x, thin.y);
@@ -24,7 +23,8 @@ vec4 groundMap(vec2 xz) {
 vec3 groundLight(vec3 light, vec2 xz, vec4 key, vec3 view) {
   vec2 lamp = lampsAt(xz);
   float line = gridAt(xz), far = dot(xz - uMapMiddle, vec2(0.45, 0.89)) / uMapHalf.y, wave = fract(0.5 * far - 0.07 * uClock);
-  light += uRoomColor * 0.062 * lamp.x;
+  // As the pools see it too, or they would have a dark seam.
+  light = moonlit(light, xz);
   // From gold above to rose below.
   if (uGround.w > 0.0) light += mapped(xz, 0.0).a * (mix(vec3(0.82, 0.42, 0.06), vec3(0.66, 0.07, 0.26), smoothstep(-0.8, 0.7, sunAt(xz).y)) - uBelow) * (1.0 - 0.35 * key.a);
   // The lines take their light from the lamps, from a wave that goes over them, and from the jelly near by.

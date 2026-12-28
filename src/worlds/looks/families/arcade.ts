@@ -12,7 +12,7 @@ interface Hall { readonly title: string; readonly ground: Rgb; readonly one: Rgb
 const hall = (title: string, ground: Rgb, one: Rgb, two: Rgb): Hall => ({ title, ground, one, two });
 const PINK: Rgb = [1.75, 0.42, 1.25], CYAN: Rgb = [0.10, 0.62, 0.85], VIOLET: Rgb = [1.00, 0.52, 1.85], BLUE: Rgb = [0.12, 0.28, 1.05], CORAL: Rgb = [1.90, 0.50, 0.62], MINT: Rgb = [0.40, 1.45, 1.10], ROSE: Rgb = [0.95, 0.14, 0.42], EMBER: Rgb = [1.05, 0.22, 0.24], AZURE: Rgb = [0.42, 0.95, 1.90], JADE: Rgb = [0.05, 0.70, 0.42];
 const HALLS: readonly Hall[] = [
-  hall("first coin", [0.155, 0.045, 290], PINK, CYAN),
+  hall("first coin", [0.170, 0.060, 305], PINK, CYAN),
   hall("ultraviolet", [0.150, 0.060, 298], VIOLET, ROSE),
   hall("blue drive", [0.150, 0.050, 265], AZURE, ROSE),
   hall("high score", [0.150, 0.040, 320], CORAL, BLUE),
@@ -22,7 +22,8 @@ const HALLS: readonly Hall[] = [
   hall("double cherry", [0.150, 0.050, 345], [1.85, 0.40, 0.70], [0.45, 0.16, 1.05]),
 ];
 const DAWN = hall("sunrise", [0.185, 0.080, 318], [1.80, 0.52, 0.85], [1.15, 0.26, 0.26]);
-const LAMP: Rgb = [2.9, 2.75, 3.0];
+/** The jelly is lit by the first of them, though not so strongly that its own colours are lost. */
+const tinted = (one: Rgb): Rgb => one.map((v) => 2.55 + 0.38 * v) as unknown as Rgb;
 
 /** A flavour, and what of it there is. */
 interface Flavour { readonly tone: Tone; readonly kinds: readonly string[] }
@@ -39,7 +40,7 @@ const GREEN: Rgb = [0.07, 0.38, 0.10], TWIG: Rgb = [0.26, 0.16, 0.12];
 export function arcade(seed: number): Look {
   const chance = dice(seed + 37), rare = seed !== 0 && chance.next() < 0.02, first = rare ? DAWN : seed === 0 ? HALLS[0]! : chance.pick(HALLS), lights = 0.10;
   const others = chance.mixed(HALLS.filter((one) => one !== first)), last = rare ? others.pop()! : DAWN;
-  const moods = [first, ...others.slice(0, 3), last].map(({ ground: [L, C, hue], one, two }): Mood => ({ ...moodOf([L + chance.sway(0.010), C, hue + chance.sway(6)], LAMP, one, 0.18), below: two }));
+  const moods = [first, ...others.slice(0, 3), last].map(({ ground: [L, C, hue], one, two }): Mood => ({ ...moodOf([L + chance.sway(0.010), C, hue + chance.sway(6)], tinted(one), one, 0.18), below: two }));
   const chord = seed === 0 ? CHORDS[0]! : chance.mixed(chance.pick(CHORDS)), wanted = [...chord.map(({ tone: [name, L, C, hue] }): Tone => [name, L + chance.sway(0.015), C, hue + chance.sway(5)]), seed === 0 ? HEADS[0]! : chance.pick(HEADS)];
   const taken = new Set<string>(), kindOf = ({ kinds }: Flavour): string => {
     const free = kinds.filter((kind) => !taken.has(kind)), kind = free.length ? (seed === 0 ? free[0]! : chance.pick(free)) : ["swirl", "cubes", "ring"].find((one) => !taken.has(one)) ?? "wrapped";
@@ -53,7 +54,7 @@ export function arcade(seed: number): Look {
   };
   const fruits = [...chord.map((one, i) => recipe(kinds.get(one)!, i)), recipe(["swirl", "cubes", "wrapped"].find((one) => !taken.has(one)) ?? "heart", 6)];
   const stuff = { deep: 2.1, murk: 0.36, cloud: chance.between(0.22, 0.30), glow: chance.between(0.15, 0.18) };
-  const ground = { material: neon, grain: chance.between(0.6, 0.9), gloss: chance.between(0.42, 0.60), sheen: 0, at: [chance.between(0, 30), chance.between(0, 30)] as const, more: [seed === 0 ? 1.7 : chance.pick([1.3, 1.7, 2.2]), rare ? 1 : 0] as const, lights };
+  const ground = { material: neon, grain: chance.between(0.6, 0.9), gloss: chance.between(0.34, 0.48), sheen: 1, at: [chance.between(0, 30), chance.between(0, 30)] as const, more: [seed === 0 ? 1.7 : chance.pick([1.3, 1.7, 2.2]), rare ? 1 : 0] as const, lights };
   const lines: Mark = { kind: "bands", size: seed === 0 ? 5 : chance.pick([3, 5, 8]), strength: 0.65, turns: seed === 0 ? 2 : chance.pick([-3, -2, 2, 3]), form: 0.07, shine: 1, speed: 1.6, ink: chance.pick<Rgb>([[1.0, 1.0, 1.15], [1.15, 0.85, 1.1], [0.8, 1.1, 1.15]]) }, sparks: Mark = { kind: "points", size: 0.30, strength: 1.3, speed: 2, ink: [1.1, 1.0, 1.2] };
   const side = seed === 0 || chance.next() < 0.6 ? -1 : 1;
   return {

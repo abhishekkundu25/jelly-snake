@@ -50,7 +50,7 @@ node scripts/perf-build.mjs new only=moments && node scripts/perf-picture.mjs ne
 ## Ice, lava, arcade
 | | Ice bar | Lava | Neon arcade |
 |---|---|---|---|
-| Ground | `frost.glsl`: lit glass, frost that grows from the edges, more so where it is dark; there the sky dances too | `embers.glsl`: smooth dark plates, caramel light in the cracks that breathes | `neon.glsl`: black glass, a grid that takes the colour of the jelly near by (`glowAt`), one lamp in the colour of `Mood.room`, one in that of `Mood.below` |
+| Ground | `frost.glsl`: lit glass, frost that grows from the edges, more so where it is dark; there the sky dances too | `embers.glsl`: smooth dark plates, caramel light in the cracks that breathes | `neon.glsl`: black glass, a grid that takes the colour of the jelly near by (`glowAt`), a tinted lamp that lies on it (`moonlit`), and one across in the colour of `Mood.below` |
 | Jelly | clear, no light of its own | with light of its own | with light of its own |
 | Marks | chips of clear ice, and frost lines, bubbles or threads | sparks and faint threads of fire | thin lines of light that wind around the juice, sparks |
 | Eaten | lollies, sorbet in its shell, cones, berries in melting ice, frosted fruit | blood orange, dipped strawberry, caramel, waffle with honey, small cake with a warm heart, ripe fruit | the fruits of the reels, clear jellies, rings, hearts |
