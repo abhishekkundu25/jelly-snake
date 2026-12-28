@@ -88,7 +88,8 @@ export function createGpu(canvas: HTMLCanvasElement) {
   if (!context) throw new Error("This device has no WebGL 2");
   const gl = context, textures: Texture[] = [], targets: Target[] = [], passes: Pass[] = [], meshes = new Set<Mesh>();
   let parallel: { readonly COMPLETION_STATUS_KHR: number } | null = null, current: Target | null = null, nothing: WebGLVertexArrayObject | null = null;
-  const shaders = new Map<string, WebGLShader>();
+  /** By their text, since each new one keeps the compiler busy. */
+  const shaders = new Map<string, WebGLShader>(), programs = new Map<string, WebGLProgram>();
 
   const kindOf = ({ options }: Texture): number => (options.cube ? gl.TEXTURE_CUBE_MAP : options.layers ? gl.TEXTURE_3D : gl.TEXTURE_2D);
 
@@ -158,8 +159,10 @@ export function createGpu(canvas: HTMLCanvasElement) {
 
   function makePass(pass: Pass): void {
     const { vertex, fragment, defines = {} } = pass.options, head = `#version 300 es\n${Object.entries(defines).map(([name, value]) => `#define ${name} ${value}\n`).join("")}`;
-    const program = (pass.program = gl.createProgram());
+    const text = head + vertex + head + fragment, known = programs.get(text), program = (pass.program = known ?? gl.createProgram());
     pass.places = null;
+    if (known) return;
+    programs.set(text, program);
     gl.attachShader(program, shaderOf(gl.VERTEX_SHADER, head + vertex));
     gl.attachShader(program, shaderOf(gl.FRAGMENT_SHADER, head + fragment));
     NAMES.forEach((name, i) => gl.bindAttribLocation(program, i, name));
@@ -258,7 +261,7 @@ export function createGpu(canvas: HTMLCanvasElement) {
     gl.depthFunc(gl.LEQUAL);
     gl.blendFunc(gl.ONE, gl.ONE);
     current = null, nothing = gl.createVertexArray();
-    shaders.clear();
+    shaders.clear(), programs.clear();
     textures.forEach(makeTexture);
     targets.forEach(makeTarget);
     for (const mesh of meshes) {

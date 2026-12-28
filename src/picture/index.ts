@@ -126,7 +126,10 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   /** All jelly, drawn with one stuff after the other, and whether there is any of it. */
   const jelly = [snake, pieces, drops].map(({ mesh }) => ({ mesh, isThere: false }));
   const KINDS: readonly Record<string, number>[] = [{ SNAKE: 1, LUMPS }, { PIECE: 1 }, {}];
-  const stuff = (vertex: string, fragment: string, options: Partial<PassOptions> = {}, more = {}): Pass[] => KINDS.map((defines) => shader({ vertex: `${lyingChunk}\n${vertex}`, fragment, defines: { ...defines, ...more }, depth: true, ...options }));
+  /** Pieces do not settle as juice does. In all but the jelly itself they are the same shader. */
+  const firm = { ...shared, uWet: { value: 1 } };
+  const stuff = (vertex: string, fragment: string, { defines, ...options }: Partial<PassOptions> = {}, kinds: typeof KINDS = [KINDS[0]!, {}, {}]): Pass[] =>
+    kinds.map((kind, i) => shader({ vertex: `${lyingChunk}\n${vertex}`, fragment, uniforms: i === 1 ? firm : shared, defines: { ...kind, ...defines }, depth: true, ...options }));
   const shades = `${lit}\n${eyesChunk}\n${jellyFragment}`;
   // Going along the light down to the ground turns front faces into back ones.
   const nears = stuff(lampVertex, nearFragment, { side: "back" }), depths = stuff(lampVertex, depthFragment, { side: "both", adds: true, depth: false });
@@ -146,7 +149,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   const bakePass = overAll(`${cubeFace}\n${roomFragment}`, { uFace: source.uGain, uToLamp: shared.uToLamp, uWall: { value: WALL }, uWindow: { value: WINDOW } });
   const quick = [...nears, ...depths, ...backs, ...mirrors, ground, eyePass, leafPass, photonPass, busyPass, landPass, keyPass, spillPass, halfPass, widePass, bloomPass, copyPass, develop, bakePass];
   /** The jelly itself, and one that compiles quickly, which is only made when it is needed. */
-  const full = stuff(jellyVertex, shades);
+  const full = stuff(jellyVertex, shades, {}, KINDS);
   let plain: readonly Pass[] = [];
 
   let size: [number, number, number, Free] = [1, 1, 1, { left: 0, top: 0, width: 1, height: 1 }], known: Dish | null = null, detail = DETAILS[0]!, fixed: number | null = null, isBaked = false;
@@ -342,7 +345,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     if (isReady && !(isPlain && isCalm)) return true;
     const isRest = isReady || quick.every(gpu.isCompiled);
     if (isRest && full.every(gpu.isCompiled)) isPlain = false, isReady = true;
-    else if (!plain.length && performance.now() - askedAt > SOON) plain = stuff(jellyVertex, shades, {}, { PLAIN: 1 }), gpu.flush();
+    else if (!plain.length && performance.now() - askedAt > SOON) plain = stuff(jellyVertex, shades, { defines: { PLAIN: 1 } }, KINDS), gpu.flush();
     else if (isRest && plain.length && !isReady && plain.every(gpu.isCompiled)) isPlain = isReady = true;
     return isReady;
   }
