@@ -14,6 +14,8 @@ interface TextureOptions {
   readonly data?: ArrayBufferView;
   /** Whether it is read between its points, and also from smaller copies of it. */
   readonly filter?: "nearest" | "linear" | "mips";
+  /** The smallest of these copies is the size halved so many times. */
+  readonly halvings?: number;
   /** So many layers, for one that goes on without an end in all directions. */
   readonly layers?: number;
   readonly cube?: boolean;
@@ -91,7 +93,7 @@ export function createGpu(canvas: HTMLCanvasElement) {
   const kindOf = ({ options }: Texture): number => (options.cube ? gl.TEXTURE_CUBE_MAP : options.layers ? gl.TEXTURE_3D : gl.TEXTURE_2D);
 
   function makeTexture(texture: Texture): void {
-    const { width, height, unit, options: { format: [inside, type], data, filter = "nearest", layers } } = texture, kind = kindOf(texture);
+    const { width, height, unit, options: { format: [inside, type], data, filter = "nearest", halvings = 16, layers } } = texture, kind = kindOf(texture);
     gl.deleteTexture(texture.handle);
     texture.handle = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0 + unit);
@@ -99,7 +101,7 @@ export function createGpu(canvas: HTMLCanvasElement) {
     gl.texParameteri(kind, gl.TEXTURE_MAG_FILTER, filter === "nearest" ? gl.NEAREST : gl.LINEAR);
     gl.texParameteri(kind, gl.TEXTURE_MIN_FILTER, filter === "nearest" ? gl.NEAREST : filter === "mips" ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
     for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(kind, side, layers ? gl.REPEAT : gl.CLAMP_TO_EDGE);
-    const steps = filter === "mips" ? Math.floor(Math.log2(Math.max(width, height))) + 1 : 1;
+    const steps = filter === "mips" ? Math.min(halvings, Math.floor(Math.log2(Math.max(width, height)))) + 1 : 1;
     if (layers) gl.texStorage3D(kind, steps, inside, width, height, layers);
     else gl.texStorage2D(kind, steps, inside, width, height);
     if (data && layers) gl.texSubImage3D(kind, 0, 0, 0, 0, width, height, layers, gl.RGBA, type, data);

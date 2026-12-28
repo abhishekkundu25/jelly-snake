@@ -98,7 +98,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   let dye = skinColours, wave = spine.texture;
 
   const room = gpu.target(256, 256, { filter: "mips", cube: true });
-  const near = gpu.target(1, 1, { depth: true }), depth = gpu.target(1, 1), photons = gpu.target(1, 1), busy = gpu.target(1, 1, { format: BYTES, filter: "nearest" }), key = gpu.target(1, 1, { filter: "mips" });
+  const near = gpu.target(1, 1, { depth: true }), depth = gpu.target(1, 1), photons = gpu.target(1, 1), busy = gpu.target(1, 1, { format: BYTES, filter: "nearest" }), key = gpu.target(1, 1, { filter: "mips", halvings: 3 });
   /** Light of the jelly, wider and wider. */
   const glow = [0, 1, 2, 3].map(() => gpu.target(1, 1));
   const back = gpu.target(1, 1, { depth: true, filter: "nearest" }), mirror = gpu.target(1, 1, { depth: true }), mirrorSoft = gpu.target(1, 1);
@@ -274,7 +274,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     if (!inner) return;
     if (dye === skinColours) {
       // Specks are smaller than what one can enjoy, so it is read a little out of focus.
-      dye = gpu.texture(inner.alongs, inner.lanes, { format: BYTES, data: inner.dye, filter: "mips" });
+      dye = gpu.texture(inner.alongs, inner.lanes, { format: BYTES, data: inner.dye, filter: "mips", halvings: 2 });
       wave = gpu.texture(inner.rows, 1, { format: FLOATS, data: inner.wave });
       shared.uDye.value = dye, shared.uWave.value = wave, shared.uRows.value = inner.rows, shared.uReach.value = inner.reach;
     } else gpu.refill(dye), gpu.refill(wave);
@@ -398,10 +398,11 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     drawOver(mirrorSoft, copyPass, mirror);
 
     gpu.into(picture);
-    gpu.draw(ground, 3);
     drawJelly(isPlain ? plain : full);
     if (jelly[0]!.isThere) gpu.draw(eyePass, eyes);
     if (green) gpu.draw(leafPass, green);
+    // Last, so that nothing is worked out for what lies under the jelly.
+    gpu.draw(ground, 3);
 
     source.uFirst.value = true;
     drawOver(bloom[0]!, bloomPass, picture);
