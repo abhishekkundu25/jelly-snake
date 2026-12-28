@@ -29,7 +29,14 @@ try {
   page.on("pageerror", (error) => console.log("error:", error.stack));
   page.on("console", (message) => ["error", "warning"].includes(message.type()) && console.log(message.text().slice(0, 2000)));
   await page.goto(`http://localhost:5214/src/juice/look/index.html?still&length=${option("--length", 30)}`);
+  // The picture begins with a simple jelly, and goes over to the full one only when nobody plays.
   await page.waitForFunction(() => window.look);
+  await page.evaluate(async () => {
+    const { look } = window, { truth } = look.actor, { phase } = truth;
+    truth.phase = "waiting";
+    for (let i = 0; i < 60; i++) look.draw(0), await new Promise((done) => setTimeout(done, 40));
+    truth.phase = phase;
+  });
   const times = [];
   for (let frame = 0; frame < frames; frame++) {
     const now = acts.filter(([at]) => Number(at) === frame).map(([, act]) => act);

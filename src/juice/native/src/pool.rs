@@ -20,7 +20,7 @@ const TILES: usize = WIDE / TILE;
 const RUNS: f32 = 30.0;
 const STANDS: f32 = 0.034;
 /// The edge of what one sees.
-const EDGE: f32 = 0.016;
+const EDGE: f32 = 0.013;
 /// How steeply it starts there.
 const ROUND: f32 = 0.06;
 /// How much higher it is drawn than it is deep, since a thin layer has no colour.
@@ -57,7 +57,9 @@ pub struct Pool {
     lives: usize,
     roofed: [u32; ALL],
     roofs: usize,
-    /// The depth as one sees it, less `EDGE`, and the height of the surface.
+    /// The depth made smooth once.
+    soft: [f32; ALL],
+    /// Made smooth twice, less `EDGE`, as one sees it, and the height of the surface.
     seen: [f32; ALL],
     high: [f32; ALL],
     vertex: [[u32; 3]; ALL],
@@ -216,7 +218,7 @@ impl Pool {
     /// Nobody works on this tile any more, but its neighbours look at it.
     fn forget(&mut self, t: usize) {
         for c in (0..TILE).flat_map(|j| (0..TILE).map(move |i| corner(t) + i + WIDE * j)) {
-            (self.flux[c], self.seen[c], self.high[c], self.vertex[c]) = ([0.0; 2], -EDGE, 0.0, [NOBODY; 3]);
+            (self.flux[c], self.soft[c], self.seen[c], self.high[c], self.vertex[c]) = ([0.0; 2], 0.0, -EDGE, 0.0, [NOBODY; 3]);
         }
     }
 
@@ -474,15 +476,19 @@ impl Pool {
         let mixer = Mixer::new();
         const AROUND: [(usize, f32); 9] = [(0, 1.0), (1, 2.0), (2, 1.0), (WIDE, 2.0), (WIDE + 1, 4.0), (WIDE + 2, 2.0), (2 * WIDE, 1.0), (2 * WIDE + 1, 2.0), (2 * WIDE + 2, 1.0)];
         unsafe {
-            (*me).cells(|c| {
-                (*me).vertex[c] = [NOBODY; 3];
+            let smooth = |list: &[f32; ALL], c: usize| {
                 let mut sum = 0.0;
                 if c > WIDE && c < ALL - WIDE - 1 {
                     for (k, m) in AROUND {
-                        sum += (*me).depth[c - WIDE - 1 + k] * m;
+                        sum += list[c - WIDE - 1 + k] * m;
                     }
                 }
-                let over = sum * (1.0 / 16.0) - EDGE;
+                sum * (1.0 / 16.0)
+            };
+            (*me).cells(|c| (*me).soft[c] = smooth(&(*me).depth, c));
+            (*me).cells(|c| {
+                (*me).vertex[c] = [NOBODY; 3];
+                let over = smooth(&(*me).soft, c) - EDGE;
                 (*me).seen[c] = over;
                 (*me).high[c] = if over > 0.0 { DRAWN * sqrt(over * (over + ROUND)) + (*me).ripple[c] * (over * 40.0).min(1.0) } else { 0.0 };
             });
