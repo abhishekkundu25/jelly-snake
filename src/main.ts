@@ -227,7 +227,8 @@ function frame(now: number): void {
   picture.draw(dt, truth, lumps, body, juice, forPicture(events));
   if (areLettersOld) {
     const { x, y } = signs.middle();
-    if (!wash.covers(x, y)) areLettersOld = false, signs.enter(world);
+    // While the last world turns in there are none.
+    if (!(isEntered && world.family === LAST ? wash.isOn : wash.covers(x, y))) areLettersOld = false, signs.enter(world);
   }
   let ending: Ending | null = null;
   for (const event of events) {

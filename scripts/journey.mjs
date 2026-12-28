@@ -44,7 +44,7 @@ const look = (page) => page.evaluate(() => {
   return { phase: truth.phase, score: truth.score, world: world.family, seed: world.seed, line: text("line"), next: text("next"), name: text("name"), number: document.querySelector("#score b").textContent, open: document.querySelectorAll("#row .open").length, isRow: !document.getElementById("row").hidden, isWashing: window.jellysnake.wash.isOn };
 });
 const phase = (page, wanted, timeout = 30000) => page.waitForFunction((wanted) => window.jellysnake.truth.phase === wanted, wanted, { timeout, polling: "raf" });
-const kept = (page) => page.evaluate(() => Object.fromEntries(["best", "fruits", "opened"].map((key) => [key, localStorage.getItem(`jelly-snake.${key}`)])));
+const kept = (page) => page.evaluate(() => Object.fromEntries(["best", "fruits", "worlds"].map((key) => [key, localStorage.getItem(`jelly-snake.${key}`)])));
 /** Eats at least so many, straight for each fruit, then goes for an edge. */
 const eat = (page, least) => page.evaluate((least) => {
   const { jellysnake: { truth, picture } } = window, from = picture.toTable(0, 0), to = picture.toTable(innerWidth, innerHeight), point = innerWidth / (to.x - from.x);
@@ -120,16 +120,23 @@ for (const screen of ["wide", "phone", "lying"]) {
   await drop(1);
   await phase(page, "running", 500);
   assert.equal((await look(page)).world, "midnight", "the same world again, if one wants it");
-  // Outside the row it goes on in another one, washed over in the same picture.
-  await round(page, 1);
+  // One stays there, also with a press outside the row, until one picks another.
+  now = await round(page, 1);
   await page.waitForTimeout(450);
+  assert.equal(await page.locator("#row button").nth(1).getAttribute("aria-current"), "true");
   await press(page, x, y);
+  await phase(page, "running", 500);
+  now = await look(page);
+  assert.equal(now.world, "midnight"), assert.notEqual(now.seed, seed, "but it is another night"), assert.equal(now.isWashing, true);
+  await round(page, 1);
+  await page.waitForTimeout(900);
+  await drop(0);
   await phase(page, "running", 500);
   now = await look(page);
   assert.equal(now.world, "orchard"), assert.equal(now.isWashing, true);
   await page.waitForTimeout(900);
   assert.equal((await look(page)).isWashing, false);
-  assert.deepEqual(await kept(page), { best: null, fruits: null, opened: null }, "a made-up memory is not kept");
+  assert.deepEqual(await kept(page), { best: null, fruits: null, worlds: null }, "a made-up memory is not kept");
   await done(one, "a world opens, is entered and left, and the row works");
 }
 {
@@ -160,7 +167,7 @@ for (const screen of ["wide", "phone", "lying"]) {
   const { score } = await look(page);
   await page.mouse.click(300, 300);
   await phase(page, "running", 200);
-  assert.equal((await look(page)).world, "midnight"), assert.deepEqual(await kept(page), { best: String(score), fruits: String(39 + score), opened: "2" });
+  assert.equal((await look(page)).world, "midnight"), assert.deepEqual(await kept(page), { best: String(score), fruits: String(39 + score), worlds: "orchard,midnight" });
   assert.equal(await page.textContent("#score i"), `best ${score}`);
   await done(one, "a click before the end: ok");
 }
@@ -197,7 +204,7 @@ for (const screen of ["wide", "phone", "lying"]) {
   assert.equal((await look(page)).world, "orchard");
   await round(page, 1);
   await page.waitForFunction(() => window.jellysnake.world.family === "midnight", undefined, { timeout: 3000 });
-  assert.equal((await kept(page)).opened, "2"), assert.equal((await kept(page)).best, "31");
+  assert.equal((await kept(page)).worlds, "midnight,orchard"), assert.equal((await kept(page)).best, "31");
   await page.reload();
   await page.waitForFunction(() => window.jellysnake && !document.getElementById("wake"));
   now = await look(page);
@@ -206,7 +213,7 @@ for (const screen of ["wide", "phone", "lying"]) {
   assert.equal(now.open, 2), assert.match(now.name, /^Orchard/);
   await done(one, "kept: ok");
 }
-for (const [what, before, more] of [["nonsense", { best: "x", fruits: "-3e999", opened: "{}" }, {}], ["none at all", {}, { broken: true }]]) {
+for (const [what, before, more] of [["nonsense", { best: "x", fruits: "-3e999", worlds: "{},,<b>,MIDNIGHT" }, {}], ["none at all", {}, { broken: true }]]) {
   const one = await open("wide", "", before, more), { page } = one;
   const now = await round(page, 1);
   assert.equal(now.world, "orchard"), assert.equal(now.line, "New best");
@@ -214,6 +221,59 @@ for (const [what, before, more] of [["nonsense", { best: "x", fruits: "-3e999", 
   await page.keyboard.press("Space");
   await phase(page, "running", 500);
   await done(one, `memory of ${what}: ok`);
+}
+{
+  // Without a pick it goes on in another one, and never in the same twice.
+  const one = await open("wide", "?fruits=120"), { page } = one, seen = [];
+  for (let i = 0; i < 6; i++) {
+    await round(page, 0);
+    seen.push((await look(page)).world);
+    await page.waitForTimeout(450);
+    await page.mouse.click(300, 300);
+    await phase(page, "running", 500);
+  }
+  assert.ok(seen.every((family, i) => family !== seen[i - 1]) && new Set(seen).size > 1, seen.join());
+  await done(one, `from one to the next, ${seen.join(", ")}: ok`);
+}
+{
+  // An old visitor of the first three worlds has them all.
+  const one = await open("wide", "", { opened: "3", fruits: "130", best: "20" });
+  assert.equal((await round(one.page, 0)).open, 3);
+  await done(one, "three worlds from before: ok");
+}
+const all = await (async () => {
+  const { page, context } = await open("wide"), all = await page.evaluate(() => document.querySelectorAll("#row button").length);
+  await context.close();
+  return all;
+})();
+if (all === 12) for (const screen of ["wide", "phone", "lying"]) {
+  // The end of the way.
+  const one = await open(screen, "?fruits=3799"), { page } = one, letters = () => page.evaluate(() => Number(getComputedStyle(document.getElementById("score")).opacity));
+  page.isTouch = screen !== "wide";
+  await round(page, 1);
+  await page.waitForTimeout(500);
+  // In a hurry one gets there sooner, but not past it.
+  await press(page, 100, 300);
+  await page.waitForTimeout(900);
+  let now = await look(page);
+  assert.equal(now.phase, "over"), assert.equal(now.world, "galaxy"), assert.equal(await letters(), 0);
+  await page.screenshot({ path: `.shots/${kind}-${screen}-last.png` });
+  await page.waitForFunction(() => !window.jellysnake.wash.isOn, undefined, { timeout: 5000 });
+  await page.waitForTimeout(4200);
+  now = await look(page);
+  assert.equal(now.line, "The last world: Galaxy"), assert.equal(now.open, 12), assert.equal(await letters(), 1);
+  await page.screenshot({ path: `.shots/${kind}-${screen}-twelve.png` });
+  const drops = await page.evaluate(() => [...document.querySelectorAll("#row button")].map((drop) => (({ left, top, right, bottom }) => ({ left, top, right, bottom }))(drop.getBoundingClientRect())));
+  for (const { left, top, right, bottom } of drops) assert.ok(right - left > 40 && bottom - top >= 44 && left >= 0 && right <= SCREENS[screen].viewport.width - 44, "room for a finger");
+  for (const nth of [3, 11]) {
+    const { left, top, right, bottom } = drops[nth];
+    await press(page, (left + right) / 2, (top + bottom) / 2);
+    await phase(page, "running", 500);
+    assert.equal((await look(page)).world, ["orchard", "midnight", "sweets", "lagoon", "tea", "jungle", "ice", "lava", "ink", "arcade", "treasure", "galaxy"][nth]);
+    await round(page, 0);
+    await page.waitForTimeout(1300);
+  }
+  await done(one, "the last world, and twelve drops: ok");
 }
 for (const how of ["heard", "muted", "without a device", "never unlocked"]) {
   // Four notes as a world opens, water as another one washes in, and nothing breaks where there is no sound.
