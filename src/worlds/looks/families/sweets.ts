@@ -33,13 +33,13 @@ const CREAMS: readonly Tone[] = [["vanilla", 0.97, 0.03, 90], ["coconut", 0.98, 
 type Maker = (chance: Dice, other: FruitRecipe["other"]) => Partial<FruitRecipe>;
 const GREEN: Rgb = [0.10, 0.42, 0.14];
 const KINDS: Readonly<Record<string, Maker>> = {
-  wrapped: (chance, other) => ({ other, milk: 0.15, leaf: chance.pick<Rgb>([[1.15, 1.10, 1.04], [1.15, 0.86, 0.90], [0.86, 1.10, 1.12], [1.18, 1.05, 0.66]]) }),
+  wrapped: (chance, other) => ({ other, milk: 0.15, leaf: chance.pick<Rgb>([[1.30, 0.98, 1.04], [1.28, 0.86, 0.92], [0.90, 1.22, 1.24], [1.32, 1.16, 0.70]]) }),
   drop: (chance) => ({ sugar: chance.next() < 0.6 ? 0.6 : 0, milk: 0.1 }),
   lolly: (_, other) => ({ other, milk: 0.35 }),
   slice: () => ({ sugar: 0.75 }),
   ring: (_, other) => ({ other, sugar: 0.7 }),
   doughnut: () => ({ milk: 0.75 }),
-  bean: (_, other) => ({ other, milk: 0.88 }),
+  bean: () => ({ milk: 0.88 }),
   heart: (chance) => (chance.next() < 0.5 ? { sugar: 0.6, milk: 0.1 } : { milk: 0.3 }),
   cube: (_, other) => ({ other, sugar: 0.35, milk: 0.85 }),
   cane: (_, other) => ({ other, milk: 0.3 }),
