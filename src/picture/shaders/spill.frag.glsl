@@ -5,7 +5,7 @@ uniform sampler2D uKeyMap;
 uniform sampler2D uDepth;
 uniform vec3 uLampColor;
 void main() {
-  vec2 t = 1.0 / vec2(textureSize(uKeyMap, 0));
+  vec2 t = 1.0 / vec2(textureSize(uDepth, 0));
   vec3 sum = vec3(0.0);
   for (int i = 0; i < 4; i++) {
     vec2 uv = vUv + t * vec2((i & 1) * 4 - 2, (i >> 1) * 4 - 2);
