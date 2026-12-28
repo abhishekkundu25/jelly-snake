@@ -74,7 +74,8 @@ export default defineConfig({
         // Four files that arrive one after the other on a slow line. Each is a drop for the snake (src/page/loading).
         codeSplitting: {
           groups: [
-            { name: "drawing", test: /src\/picture\// },
+            // What only a late world draws comes with that world.
+            { name: "drawing", test: /src\/picture\/(?!grounds\/|fresh)/ },
             { name: "solver", test: /src\/body\/module/ },
             { name: "liquid", test: /src\/juice\/wasm/ },
           ],
