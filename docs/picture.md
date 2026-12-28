@@ -1,8 +1,9 @@
 # The picture
-`src/picture` draws jelly on porcelain that fills the screen from edge to edge, under one low lamp.
+`src/picture` draws jelly on a ground that fills the screen from edge to edge, under one low lamp. What follows is the first orchard; how the other worlds differ is in docs/worlds-look.md.
 
 ```ts
 const picture = createPicture(canvas);            // sends its shaders off with the first `draw`
+picture.enter(look);                              // another world, at once and without compiling anything
 picture.resize(innerWidth, innerHeight, devicePixelRatio);
 picture.draw(dt, truth, lumps, body, juice, events); // nothing is drawn until `picture.isReady`
 ```
