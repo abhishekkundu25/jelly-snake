@@ -118,7 +118,7 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   vec3 q0 = q + d * enter, q1 = q + d * leave;
 
   // All that the light loses, and all that the cloud catches, along the way.
-  vec3 left = exp(-skin * min(enter, reach)), caught = CLOUD * 0.2 * (1.0 - exp(-2.0 * enter)) * lightIn(skin, 0.3, 0.6, lampNow, under), mean = vec3(0.0);
+  vec3 left = exp(-skin * min(enter, reach)), caught = CLOUD * 0.2 * (1.0 - exp(-2.0 * enter)) * lightIn(skin, 0.3, 0.6, lampNow, under), mean = vec3(0.0), through = vec3(0.0);
   float fresh = 0.0;
   const int STEPS = 4;
   float slice = thick / float(STEPS);
@@ -146,15 +146,16 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
     vec3 at = q + d * far2;
     // It is not the same all the way down.
     vec3 stir = texture(uNoise, vec3(0.13 * at.xy, 0.25 * at.z + 0.04 * uClock)).rgb - 0.5;
-    vec4 dye = juiceAt(at + vec3(0.7, 0.22, 0.0) * stir + vec3(0.13 * (float(i) - 1.5), 0.0, 0.0), wide);
+    vec4 dye = juiceAt(at + vec3(0.45, 0.16, 0.0) * stir + vec3(0.13 * (float(i) - 1.5), 0.0, 0.0), wide);
     vec3 takes = absorbOf(dye.rgb) * (DEEP + 0.5 * stir.z) + MURK;
     float isBefore = mix(1.0, smoothstep(0.0, 0.05, lumpAt - far2), hasLump);
     fresh += dye.a / float(STEPS), mean += takes / float(STEPS);
-    vec3 half4 = exp(-0.5 * takes * slice * isBefore);
-    left *= half4;
-    caught += isBefore * left * CLOUD * slice * lightIn(takes, toWall(at.yz / room, lamp.yz / room), max(at.z + high, 0.0), lampNow, under);
-    left *= half4;
+    // Each colour by itself, as if all of the juice were like this. One through the other would only make brown.
+    vec3 clear = exp(-takes * (far2 - enter));
+    through += exp(-takes * min(thick, max(lumpAt - enter, 0.0) + 1e3 * (1.0 - hasLump))) / float(STEPS);
+    caught += left * isBefore * clear * CLOUD * slice * lightIn(takes, toWall(at.yz / room, lamp.yz / room), max(at.z + high, 0.0), lampNow, under);
   }
+  left *= through;
   // It is a lens: what comes through from the lamp gathers on the side away from it.
   vec3 wallOut = normalize(vec3(0.0, q1.yz / (room * room)));
   float gathers = pow(max(-dot(wallOut, lamp), 0.0), 2.5) * (1.0 - exp(-5.0 * thick)) * (1.0 - hasLump);
@@ -187,8 +188,6 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   // The wall between the juice and the skin: a fine dark line, and a bright one inside it.
   float rim = smoothstep(0.86, 0.985, nearest) * cover;
   light *= 1.0 - 0.30 * rim;
-  vec3 wallWorld = top ? normalize(u - wave.y * side) : normalize(side * q0.y / (room.x * room.x) + u * q0.z / (room.y * room.y));
-  light += 0.014 * cover * min(roomAt(reflect(inward, wallWorld), 4.0), vec3(5.0));
 
   // The part of the eyes that is sunk in.
   if (s < 1.4) for (int i = 0; i < 2; i++) {

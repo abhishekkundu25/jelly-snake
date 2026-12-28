@@ -10,7 +10,7 @@ vec3 eyeSeen(int which, vec3 n, vec3 view, vec3 at3) {
   vec3 lampNow = uLampColor * poolAt(at3.xz);
   float at = acos(clamp(dot(n, uLook[which]), -1.0, 1.0)), edge = 0.035;
   float wrap = 0.5 + 0.5 * dot(n, uToLamp);
-  vec3 white = vec3(0.95, 0.88, 0.78) * (0.16 * uRoomColor + 0.36 * lampNow * wrap + 0.6 * uBelow);
+  vec3 white = vec3(0.95, 0.88, 0.78) * (0.34 * uRoomColor + 0.30 * lampNow * wrap + 0.6 * uBelow);
   float pupil = uLid.y, iris = pupil + 0.17;
   // Warm brown, and lighter on the side away from the lamp, since it is clear too.
   vec3 ring = mix(vec3(0.10, 0.035, 0.012), vec3(0.55, 0.24, 0.06), smoothstep(-0.5, 0.8, -dot(n, uToLamp)) * smoothstep(pupil, iris, at)) * (0.4 * lampNow + uBelow);

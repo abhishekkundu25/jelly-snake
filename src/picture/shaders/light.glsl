@@ -35,7 +35,7 @@ float poolAt(vec2 xz) {
 // Light that comes back from a floor on which the lamp falls as `slope` says.
 vec3 lit(vec2 xz, vec4 key, float slope) {
   vec3 dyed = key.rgb - min(key.r, min(key.g, key.b));
-  return uLampColor * poolAt(xz) * slope * (uFloor * key.rgb + (uCatch - uFloor) * dyed) + uFloor * 0.25 * uRoomColor * (1.0 - 0.5 * key.a) + uCatch * 0.05 * glowAt(xz);
+  return uLampColor * poolAt(xz) * slope * (uFloor * key.rgb + (uCatch - uFloor) * dyed) + uFloor * 0.40 * uRoomColor * (1.0 - 0.5 * key.a) + uCatch * 0.05 * glowAt(xz);
 }
 
 // Light that comes back from the floor.

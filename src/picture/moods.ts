@@ -33,7 +33,7 @@ export const LOOKS: Readonly<Record<string, Look>> = {
   },
   /** White porcelain in the last sun of the day, which throws long colours over it. */
   c: {
-    toLamp: [-0.62, 0.62, -0.60], lamp: [2.2, 2.0, 1.7], room: [1, 1, 1], wall: [0.16, 0.15, 0.17], window: [18, 17.5, 17],
+    toLamp: [-0.62, 0.62, -0.60], lamp: [2.2, 2.0, 1.7], room: [1.06, 0.98, 0.90], wall: [0.16, 0.15, 0.16], window: [18, 17.5, 17],
     floor: [0.45, 0.435, 0.42], catch: [0.46, 0.44, 0.43], below: [0, 0, 0], gloss: 0.10, table: [0.075, 0.020, 0.022],
   },
 };

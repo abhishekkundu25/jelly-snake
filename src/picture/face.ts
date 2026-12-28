@@ -3,7 +3,7 @@ import type { SnakeBody, Truth } from "../contract";
 
 const RADIUS = 0.27;
 /** How far they are sunk into the head, and how near they stand to each other, as parts of where the body has them. */
-const SUNK = 0.50, BACK = 0.10, NEAR = 0.56;
+const SUNK = 0.50, BACK = 0.10, NEAR = 0.74;
 /** Seconds between two blinks, at least and at most, and how long one takes. */
 const BLINK = { least: 2.4, most: 6.5, long: 0.16 };
 /** How far an eye can turn away from straight on. */

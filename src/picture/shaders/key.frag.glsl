@@ -13,7 +13,7 @@ void main() {
     vec4 d = textureLod(uDepth, vUv + 2.6 * aside, 0.0);
     gathered += textureLod(uPhotons, vUv + 1.8 * aside, 0.0).rgb;
     float cover = smoothstep(0.0, 0.10, d.w);
-    sum += vec4(mix(vec3(1.0), 0.70 * exp(-0.55 * max(d.rgb, 0.0)), cover), cover);
+    sum += vec4(mix(vec3(1.0), 0.72 * exp(-0.62 * max(d.rgb, 0.0)), cover), cover);
   }
   sum /= 12.0;
   outColor = vec4(sum.rgb + 1.25 / 12.0 * gathered, sum.a);

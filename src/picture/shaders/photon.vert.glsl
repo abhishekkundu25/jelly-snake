@@ -32,6 +32,6 @@ void main() {
   gl_Position = vec4(landing / uMapHalf, 0.0, 1.0);
   gl_PointSize = 2.0 * texels;
   vec2 cells = uMapSize / vec2(uGrid);
-  vec3 passed = exp(-0.62 * max(depth.rgb, 0.0));
+  vec3 passed = exp(-1.05 * max(depth.rgb, 0.0));
   vEnergy = passed * smoothstep(0.0, 0.25, facing) * cells.x * cells.y * 3.0 / (3.14159265 * texels * texels);
 }

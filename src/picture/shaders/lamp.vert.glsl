@@ -15,12 +15,13 @@ out vec3 vAbsorb;
 out float vHeight;
 void main() {
   vNormal = normal;
-  vHeight = position.y;
+  // What flies high throws its light no farther than this, or it would lie about where nobody knows whose it is.
+  vHeight = position.y < 1.2 ? position.y : 1.2 + 0.5 * (1.0 - exp(1.2 - position.y));
 #ifdef SNAKE
   vAbsorb = absorbOf(textureLod(uDye, vec2(rest.x / uReach, 0.5 + 0.8 * rest.y), 0.0).rgb);
 #else
   vAbsorb = absorbOf(colour.rgb);
 #endif
-  vec2 ground = position.xz - uToLamp.xz / uToLamp.y * position.y;
-  gl_Position = vec4(ground / uMapHalf, 1.0 - position.y / 4.0, 1.0);
+  vec2 ground = position.xz - uToLamp.xz / uToLamp.y * vHeight;
+  gl_Position = vec4(ground / uMapHalf, 1.0 - vHeight, 1.0);
 }
