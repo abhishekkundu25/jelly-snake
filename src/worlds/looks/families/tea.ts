@@ -65,7 +65,7 @@ const SECOND: Readonly<Record<string, (chance: Dice, tone: Tone) => Partial<Frui
 function fruitsOf(chance: Dice, tray: Tray, tones: readonly Tone[], isFirst: boolean): FruitRecipe[] {
   const taken = new Set<string>();
   return [...tray.slice(0, 6), [tray[1]![0], ...chance.mixed(["peach", "honey", "blossom", "muscat"])] as Tray[number]].map(([, ...from], i) => {
-    const order = i === 6 || isFirst || chance.next() < 0.6 ? from : chance.mixed(from), kind = [...order, ...REST].find((one) => !taken.has(one) && (i === 6 || isRipe(one, tones[i]!)))!;
+    const order = i === 6 || isFirst || chance.next() < 0.6 ? from : chance.mixed(from), left = [...order, ...REST].filter((one) => !taken.has(one)), kind = left.find((one) => i === 6 || isRipe(one, tones[i]!)) ?? left.at(-1)!;
     taken.add(kind);
     return { kind, seed: chance.whole(), leaf: kind === "mikan" || kind === "blossom" ? undefined : YOUNG, stalk: TWIG, ...SECOND[kind]?.(chance, tones[Math.min(i, 5)]!) };
   });
