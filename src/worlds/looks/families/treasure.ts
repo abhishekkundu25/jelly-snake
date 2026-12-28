@@ -30,6 +30,8 @@ const CASKETS: readonly Casket[] = [
   [[["garnet", 0.590, 0.215, 20], "pomegranate", "cherry"], [["cognac", 0.755, 0.160, 61], "wheel", "persimmon"], [["citrine", 0.890, 0.135, 96], "honey", "pear"], [["peridot", 0.800, 0.142, 130], "apple", "muscat"], [["pink tourmaline", 0.750, 0.162, 346], "raspberry", "peach"], [["tanzanite", 0.640, 0.160, 290], "plum", "blueberries"], [["moonstone", 0.860, 0.052, 230]]],
   [[["spinel", 0.580, 0.232, 22], "currants", "strawberry"], [["fire opal", 0.772, 0.161, 60], "persimmon", "wheel"], [["jade", 0.765, 0.120, 154], "muscat", "apple"], [["yellow diamond", 0.920, 0.131, 97], "pear", "honey"], [["rubellite", 0.715, 0.185, 343], "peach", "raspberry"], [["iolite", 0.635, 0.145, 276], "blueberries", "plum"], [["champagne", 0.860, 0.080, 72]]],
 ];
+/** A red that can be told from bright gold is too pale for a cherry. */
+const ON_GOLD: Casket[number] = [["morganite", 0.750, 0.170, 10], "raspberry", "peach"];
 const REST = ["cherry", "currants", "muscat", "pear", "honey", "wheel", "peach", "plum", "strawberry", "apple", "mango", "persimmon", "pomegranate", "fig", "raspberry", "blueberries", "plumhalf"];
 const FRESH: Rgb = [0.060, 0.260, 0.060], STALK: Rgb = [0.70, 0.42, 0.12];
 const SECOND: Readonly<Record<string, (tone: Tone) => FruitRecipe["other"]>> = {
@@ -48,11 +50,11 @@ function fruitsOf(chance: Dice, casket: Casket, tones: readonly Tone[], isFirst:
 }
 
 export function treasure(seed: number): Look {
-  const chance = dice(seed + 47), rare = seed !== 0 && chance.next() < 0.045, first = seed === 0 ? CLOTHS[0]! : chance.pick(CLOTHS), lights = rare ? HOARD : LIGHTS;
+  const chance = dice(seed + 47), rare = seed !== 0 && chance.next() < 0.024, first = seed === 0 ? CLOTHS[0]! : chance.pick(CLOTHS), lights = rare ? HOARD : LIGHTS;
   const far = (a: Cloth, b: Cloth): boolean => Math.abs(((a.ground[2] - b.ground[2] + 540) % 360) - 180) > 50;
   const others = seed === 0 ? [CLOTHS[3]!, CLOTHS[2]!, CLOTHS[1]!] : chance.row(CLOTHS, 3, first, far), hoard = cloth("dragon's hoard", COINS, [0.230, 0.075, 78]), start = rare ? hoard : first;
   const moods: Mood[] = [start, ...others, LAST].map(({ ground: [L, C, hue], lamp, room }, i) => ({ ...moodOf([L + chance.sway(0.012), C, hue + chance.sway(7)], lamp, room, 0.18), below: rare ? [0.33, 0.185, 0.028] : i === 4 ? THREAD.map((v) => 1.5 * v) as unknown as Rgb : THREAD }));
-  const casket = seed === 0 ? CASKETS[0]! : chance.pick(rare ? CASKETS.slice(0, 2) : CASKETS), wanted = casket.map(([[name, L, C, hue]]): Tone => [name, L + chance.sway(0.02), C, hue + chance.sway(7)]);
+  const picked = seed === 0 ? CASKETS[0]! : chance.pick(rare ? CASKETS.slice(0, 2) : CASKETS), casket = rare ? [ON_GOLD, ...picked.slice(1)] : picked, wanted = casket.map(([[name, L, C, hue]]): Tone => [name, L + chance.sway(0.02), C, hue + chance.sway(7)]);
   const fruits = fruitsOf(chance, casket, wanted, seed === 0), stuff = { deep: 2.0, murk: 0.35, cloud: chance.between(0.18, 0.26), glow: chance.between(0.09, 0.13) };
   const leaf: Mark = { kind: "flakes", size: seed === 0 ? 0.48 : chance.between(0.42, 0.66), strength: 1, shine: 1, speed: 0.7, ink: chance.next() < 0.75 || seed === 0 ? [0.78, 0.42, 0.075] : chance.pick<Rgb>([[0.80, 0.40, 0.20], [0.62, 0.63, 0.68]]) };
   return {
