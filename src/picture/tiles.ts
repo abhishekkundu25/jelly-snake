@@ -2,8 +2,8 @@ import type { Triple } from "./vector";
 
 /** So many places for points of light in a row of a tile. The same is in photon.vert.glsl. */
 export const PER_TILE = 16;
-/** No edge of a triangle is longer than twice this, and no jelly reaches farther beyond its points. */
-const NEAR = 0.2;
+/** No jelly is farther than this from the next point of its skin. */
+const NEAR = 0.25;
 
 /** Which parts of the maps of light have any jelly above them, as the lamp sees it. */
 export class Tiles {
@@ -30,9 +30,9 @@ export class Tiles {
   }
 
   /** Marks where the light meets jelly on its way down to the ground, by the points of its skin. It is the same reckoning as in lamp.vert.glsl. */
-  add(position: Float32Array, count: number, [lampX, lampY, lampZ]: Readonly<Triple>, /** 1 for all that does not settle. */ wet: number): void {
+  add(position: Float32Array, count: number, [lampX, lampY, lampZ]: Readonly<Triple>, /** 1 for all that does not settle. */ wet: number, /** Only every fourth point and so on, where they are close together. */ every = 1): void {
     const { marks, across, along, left, top, wide, high } = this, asideX = lampX / lampY, asideZ = lampZ / lampY, farX = across - 1, farZ = along - 1;
-    for (let i = 0, end = 3 * count; i < end; i += 3) {
+    for (let i = 0, end = 3 * count; i < end; i += 3 * every) {
       let y = position[i + 1]!;
       if (wet < 1 && y < 1) {
         const t = Math.max(0, (y - 0.25) / 0.75);

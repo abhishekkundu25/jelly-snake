@@ -74,6 +74,8 @@ const SOON = 500;
 /** Juice on the ground begins to flatten so many seconds after a big fruit, and lies as a film from then on. */
 const SETTLES = { from: 0.6, to: 2.1 };
 const CROWDED = 0.3;
+/** So many widths behind the tail the juice inside is still sent. */
+const BEYOND = 4;
 /** What the maps of light show beyond the picture. */
 const AROUND = 1.6;
 
@@ -243,8 +245,8 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     const { uToLamp: { value: lamp }, uGrid, uWet } = shared;
     tiles.begin(mapHalf, eye.middle, uGrid.value);
     if (jelly[0]!.isThere) tiles.add(skin.position, skin.vertices, lamp, 1);
-    for (const { position } of shown) tiles.add(position, position.length / 3, lamp, 1);
-    if (jelly[2]!.isThere) tiles.add(juice!.skin.position, juice!.skin.vertices, lamp, uWet.value);
+    for (const { position } of shown) tiles.add(position, position.length / 3, lamp, 1, 3);
+    if (jelly[2]!.isThere) tiles.add(juice!.skin.position, juice!.skin.vertices, lamp, uWet.value, 4);
     tiles.end();
     tilesMesh.send("tile", tiles.list, 2, 2 * tiles.count);
   }
@@ -257,7 +259,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
       for (let k = 0; k < 3; k++) to[row + 4 * i + k] = from[b + k]! - from[a + k]!;
     }
     shared.uSpineCount.value = Math.max(count, 2);
-    gpu.refill(spine.texture);
+    gpu.refill(spine.texture, count);
   }
 
   /** The skin goes over to the colour of what has been eaten, not in one go. */
@@ -274,14 +276,16 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     isDressed = true;
   }
 
-  function showInner(inner: Juice["inner"] | undefined): void {
+  /** The juice in a snake that is so long. What lies `BEYOND` its end nobody can see. */
+  function showInner(inner: Juice["inner"] | undefined, length: number): void {
     if (!inner) return;
+    const part = (length + BEYOND) / inner.reach;
     if (dye === skinColours) {
       // Specks are smaller than what one can enjoy, so it is read a little out of focus.
       dye = gpu.texture(inner.alongs, inner.lanes, { format: BYTES, data: inner.dye, filter: "mips", halvings: 2 });
       wave = gpu.texture(inner.rows, 1, { format: FLOATS, data: inner.wave });
       shared.uDye.value = dye, shared.uWave.value = wave, shared.uRows.value = inner.rows, shared.uReach.value = inner.reach;
-    } else gpu.refill(dye), gpu.refill(wave);
+    } else gpu.refill(dye, part * inner.alongs), gpu.refill(wave, part * inner.rows);
     const { data: to } = air;
     to.fill(0);
     for (let i = 0; i < inner.bubbleCount; i++) {
@@ -294,7 +298,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
         break;
       }
     }
-    gpu.refill(air.texture);
+    gpu.refill(air.texture, 2 * (length + BEYOND));
   }
 
   function showLumps(lumps: readonly Lump[], length: number, dt: number): void {
@@ -374,10 +378,8 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     if (isWhole) snake.update(body.skin);
     showPieces(truth.fruit, body.pieces);
     jelly[2]!.isThere = drops.update(juice?.skin);
-    showSpine(body);
+    if (isWhole) showSpine(body), showInner(juice?.inner, truth.length), showLumps(lumps, truth.length, dt);
     showSkin(dt, truth.colours);
-    showInner(juice?.inner);
-    showLumps(lumps, truth.length, dt);
     face.step(dt, body, truth);
 
     if (!prepare(truth.phase !== "running")) return;
