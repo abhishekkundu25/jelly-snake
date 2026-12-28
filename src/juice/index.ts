@@ -13,7 +13,7 @@ export interface FullJuice extends Juice {
 
 /** All that flows in the game. `palette` has what the picture wants for each colour, at most 8 of them, from 0 to 1. */
 export function createJuice(palette: Palette): FullJuice {
-  const module = new WebAssembly.Module(Uint8Array.from(atob(MODULE), (c) => c.charCodeAt(0)));
+  const module = new WebAssembly.Module(Uint8Array.from(MODULE, (letter) => letter.charCodeAt(0)));
   const kernel = new WebAssembly.Instance(module).exports as unknown as Kernel;
   // This makes room, after which the memory stays as it is.
   const outside = new Outside(kernel, palette.length), inner = new Inner(kernel, palette.length);
