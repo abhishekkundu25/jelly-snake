@@ -29,8 +29,12 @@ const wide = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 };
   for (let i = 0; i < 20; i++) await page.mouse.move(700 + (i % 3), 450 + (i % 2)), await page.waitForTimeout(25);
   assert.equal((await truth(page)).phase, "waiting", "a trembling mouse starts nothing");
   await page.screenshot({ path: `.shots/${kind}-first.png` });
-  // From here on the mouse goes to the fruit by itself, as a hand would. No button is ever touched.
-  await page.mouse.move(800, 480, { steps: 4 });
+  await page.mouse.move(800, 480, { steps: 20 });
+  assert.equal((await truth(page)).phase, "waiting", "a mouse that moves starts nothing either");
+  assert.equal(await page.textContent("#next"), "Click to play");
+  await page.mouse.down();
+  await page.mouse.up();
+  // From here on the mouse goes to the fruit by itself, as a hand would, and no button is touched.
   await phase(page, "running", 1000);
   await page.evaluate(() => {
     const { picture } = window.jellysnake, canvas = document.getElementById("scene");
@@ -61,14 +65,12 @@ const wide = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 };
   await page.keyboard.down("ArrowRight");
   await phase(page, "bitten");
   await page.keyboard.up("ArrowRight");
-  await page.waitForTimeout(100);
-  await page.mouse.down();
-  await page.mouse.up();
-  assert.equal((await truth(page)).phase, "bitten", "a click right after the bite starts nothing");
+  assert.equal(await page.evaluate(() => localStorage.getItem("jelly-snake.edge")), "1", "the edge has thrown it back once");
   await phase(page, "over");
   await page.waitForTimeout(500);
   await page.screenshot({ path: `.shots/${kind}-over.png` });
   assert.equal(await page.textContent("#line"), "New best");
+  assert.equal(await page.textContent("#next"), "Space for another");
   assert.equal(await page.textContent("#score b"), String((await truth(page)).score));
   await page.mouse.move(300, 300, { steps: 10 });
   await page.waitForTimeout(100);

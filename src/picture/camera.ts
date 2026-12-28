@@ -1,13 +1,14 @@
 import type { Dish, Free } from "../contract";
 import { normalize, type Triple } from "./vector";
 
-/** How high the eye is above the ground, and how far in front of what it looks at for each width of that. */
-const HIGH = 60, FRONT = 0.36;
+/** How high the eye is above the ground, and how far it is in front of what it looks at for each width of that. */
+const HIGH = 60;
+export const FRONT = 0.36;
 /**
  * The height at which the edge of the picture is just the edge of the field: that of the middle of the snake, where it
  * presses against the wall. The hand points at places of this height too.
  */
-const PANE = 0.47;
+export const PANE = 0.47;
 /** The pane of glass is so much farther out than the wall, since the round side of the snake is seen a little from the side. */
 const SPARE = 0.05;
 

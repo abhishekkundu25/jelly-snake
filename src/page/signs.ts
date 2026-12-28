@@ -1,4 +1,5 @@
 import type { GameEvent, Truth } from "../contract";
+import type { Hand } from "../hand";
 import type { Taken } from "../rules";
 import { isCalm } from "./calm";
 import { createSouvenir } from "./souvenir";
@@ -18,15 +19,15 @@ export function createSigns(field: HTMLElement) {
   const say = (text: string) => {
     if (text !== shown) number.textContent = shown = text;
   };
-  /** What to do next. The first screen only tells whoever has to click there. */
-  let press = "Click";
-  const isTouched = (is: boolean) => {
-    press = is ? "Tap" : "Click";
-    next.textContent = `${press} ${phase === "over" ? "for another" : "to play"}`;
+  /** What to do next, said in the words of what was used last. */
+  let used: Hand["used"] = matchMedia("(pointer: coarse)").matches ? "finger" : "mouse", isTurned = false;
+  const tell = () => {
+    const isWaiting = phase === "waiting" || phase === "";
+    next.textContent = isTurned ? "Touch to go on" : isWaiting ? (used === "finger" ? "Slide to play" : "Click to play") : `${{ mouse: "Click", keys: "Space", finger: "Tap" }[used!]} for another`;
+    next.className = isWaiting && used === "finger" ? "slides" : "";
   };
-  addEventListener("keydown", ({ key }) => {
-    if (key.length > 1 || key === " " || "wasd".includes(key)) next.textContent = "Space for another";
-  });
+  /** The sentence of the first screen stays for so long into the first round, in seconds. */
+  let reads = 2.5;
   const bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!;
   const go = (place: number) => {
     document.body.dataset.place = String(place);
@@ -39,9 +40,22 @@ export function createSigns(field: HTMLElement) {
     number.animate([at(0, 0), { ...at(0.10, -0.13), offset: 0.16 }, { ...at(-0.07, 0.15), offset: 0.38 }, { ...at(0.035, -0.05), offset: 0.62 }, { ...at(-0.012, 0.018), offset: 0.82 }, at(0, 0)], { duration: 380 + 120 * far, easing: "ease-in-out" });
   };
   let last = 0;
-  isTouched(matchMedia("(pointer: coarse)").matches);
+  tell();
+  document.documentElement.dataset.first = "";
   return {
-    button, isTouched,
+    button,
+    /** What was used last. */
+    uses(now: Hand["used"]): void {
+      if (now === null || now === used) return;
+      used = now;
+      tell();
+    },
+    /** The screen was turned in the middle of a round, which waits. */
+    turned(is: boolean): void {
+      isTurned = is;
+      document.documentElement.toggleAttribute("data-turned", is);
+      tell();
+    },
     /** Where the number and the button are, as parts of the field. */
     places(): Taken[] {
       const all = field.getBoundingClientRect();
@@ -57,7 +71,7 @@ export function createSigns(field: HTMLElement) {
         // What was said about the last round is gone at once, or it would jump to where the first line stands.
         if (phase === "over") line.textContent = "";
         document.body.className = phase = truth.phase;
-        isTouched(press === "Tap");
+        tell();
       }
       for (const event of events) {
         // The dish turns dark at the third place: the letters over it go with it.
@@ -66,6 +80,7 @@ export function createSigns(field: HTMLElement) {
         if (event.kind === "bitten") counted = 0, counting = event.time;
         if (event.kind === "over") line.textContent = event.isBest ? "New best" : `${event.missing} more for your best`;
       }
+      if (reads > 0 && phase !== "waiting" && ((reads -= dt) <= 0 || phase !== "running")) (reads = 0), document.documentElement.removeAttribute("data-first");
       if (phase === "bitten") {
         counted += dt;
         say(String(Math.min(score, Math.floor((score + 1) * (counted / counting)))));

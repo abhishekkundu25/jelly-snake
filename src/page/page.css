@@ -9,7 +9,7 @@ body {
 #scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
 /* The jelly swims here, clear of the notch and the home bar. */
 #field { position: absolute; inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
-#corner, #score, #line, #next { position: absolute; margin: 0; pointer-events: none }
+#corner, #score, #words { position: absolute; margin: 0; pointer-events: none }
 /* No fruit comes to lie here. */
 #corner { left: 0; top: 0; width: calc(var(--number) * 2.2 + 18px); height: calc(var(--number) * 1.4 + 16px) }
 
@@ -20,17 +20,29 @@ body {
 #score.near b { text-shadow: 0 0 .1em #fff, 0 0 .25em #ffb03a, 0 0 .6em #ff8a12 }
 #score.passed b { text-shadow: 0 0 .1em #fff, 0 0 .2em #ffd23a, 0 0 .45em #ff7a12, 0 0 1em #ff7a12 }
 
-#line, #next { left: 0; right: 0; padding: 0 24px; text-align: center; text-wrap: balance; text-shadow: 0 0 .12em var(--halo), 0 0 .3em var(--halo), 0 0 .5em var(--halo), 0 0 .9em var(--halo) }
-#line { bottom: 13%; font-size: clamp(22px, 3.6vmin, 34px); font-weight: 650; transition: opacity .35s }
+#words { left: 0; right: 0; bottom: 7%; padding: 0 20px; text-align: center; text-wrap: balance; font-weight: 650; text-shadow: 0 0 .12em var(--halo), 0 0 .3em var(--halo), 0 0 .5em var(--halo), 0 0 .9em var(--halo) }
+#words p { margin: 0 }
+#line { font-size: clamp(17px, max(3.6vmin, min(5.6vw, 3.2vh)), 34px); line-height: 1.2; transition: opacity .35s }
+#next { opacity: 0; margin-top: .35em !important; font-size: clamp(16px, 2.4vmin, 22px); line-height: 1.3 }
 .running #line, .bitten #line { opacity: 0; transition-duration: .2s }
-#next { opacity: 0; font-size: clamp(16px, 2.4vmin, 22px); font-weight: 650 }
+/* Whoever plays for the first time may read on while the snake is already swimming. */
+[data-first] .running #line { opacity: 1 }
+/* A click counts from here on. */
+[data-ready] .waiting #next, [data-turned] #next { opacity: 1 }
+/* What a finger does. */
+.waiting #next.slides::after {
+  content: ""; display: block; width: 18px; height: 18px; margin: 8px auto 0; border-radius: 50%;
+  background: var(--ink); box-shadow: 0 0 0 3px var(--halo); opacity: .8; animation: slide 1.9s ease-in-out infinite;
+}
+@keyframes slide { 0%, 12% { transform: translateX(-34px) scale(1.25); opacity: 0 } 25% { transform: translateX(-34px); opacity: .8 } 70% { transform: translateX(34px); opacity: .8 } 88%, 100% { transform: translateX(34px) scale(1.25); opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .waiting #next.slides::after { animation: none } }
 
 .bitten #score, .over #score { inset: 0 0 auto; top: 30%; text-align: center }
 .bitten #score b, .over #score b { width: auto; transition: none; font-size: var(--end); text-shadow: 0 0 .06em var(--halo), 0 0 .3em color-mix(in srgb, var(--halo) 60%, transparent) }
 .bitten #score i, .over #score i { display: none }
-.over #line { bottom: auto; top: calc(30% + var(--end) + 10px) }
+.over #words { bottom: auto; top: calc(30% + var(--end) + 10px) }
 /* Only for whoever does not go on by themselves. */
-.over #next { top: calc(30% + var(--end) + 10px + clamp(34px, 5.4vmin, 50px)); animation: next .5s 1.5s forwards }
+.over #next { animation: next .5s 1.5s forwards }
 @keyframes next { to { opacity: 1 } }
 
 #sound, #save {
@@ -45,8 +57,17 @@ body {
 .over #save { visibility: visible; animation: save .4s 1s forwards }
 .over #save:hover, .over #save:focus-visible { --shown: 1 }
 @keyframes save { to { opacity: var(--shown, .75) } }
+/* The edge, seen where the head is about to hit it: glass, darker towards the edge, with a line of light. Its letters are a width of the snake. */
+#glint {
+  position: absolute; left: 0; top: 0; width: 7em; height: 1.1em; margin: -1.1em 0 0 -3.5em; transform-origin: 50% 100%; opacity: 0; pointer-events: none;
+  /* It lies behind the head that has come so far. */
+  mask-image: radial-gradient(ellipse .95em 1.5em at 50% 100%, rgb(0 0 0 / calc(1 - var(--hidden, 0))) 62%, #000);
+  background: radial-gradient(ellipse 50% 100% at 50% 100%, color-mix(in srgb, var(--ink) 34%, transparent), transparent);
+}
+#glint::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: 0; height: .09em; border-radius: 1em; background: linear-gradient(90deg, transparent, #fff 35%, #fff 65%, transparent) }
+/* A page that has got another shape in the middle of a round shows where the field ends. */
+#wall { display: none; position: absolute; pointer-events: none; outline: 3px solid color-mix(in srgb, var(--ink) 60%, transparent); box-shadow: 0 0 0 200vmax color-mix(in srgb, var(--ink) 38%, transparent) }
 /* A small ring instead of the arrow: the head swims to its middle. */
 .waiting, .running { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Ccircle cx='13' cy='13' r='8' fill='none' stroke='%23fff' stroke-opacity='.7' stroke-width='4.5'/%3E%3Ccircle cx='13' cy='13' r='8' fill='none' stroke='%234b1723' stroke-width='2'/%3E%3C/svg%3E") 13 13, crosshair }
 /* Where only the push counts nobody needs to see the pointer. */
 [data-hand="b"] .running { cursor: none }
-[data-hand="b"] .waiting #next { opacity: .8; bottom: calc(13% - 2.2em) }

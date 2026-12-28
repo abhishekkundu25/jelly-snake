@@ -65,6 +65,8 @@ export const NUMBERS = {
     /** The tail gets thinner over so many widths, down to `tip` of half a width. */
     taper: 1.5,
     tip: 0.3,
+    /** Whoever does not know the edge yet is thrown back from it: so long, so fast, and at this angle to it. */
+    thrown: { time: 0.35, speed: 9, angle: 0.55 },
     told: 0.5,
     free: 0.2,
   },

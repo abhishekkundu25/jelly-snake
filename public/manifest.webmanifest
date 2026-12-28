@@ -1,7 +1,7 @@
 {
   "name": "Jelly Snake",
   "short_name": "Jelly Snake",
-  "description": "Eat. Grow. Don't bite yourself.",
+  "description": "Eat. Grow. Don't bite yourself or the edge.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

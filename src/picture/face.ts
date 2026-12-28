@@ -1,5 +1,5 @@
 import type { SnakeBody, Truth } from "../contract";
-import { VIEWER } from "./camera";
+import { FRONT, PANE, VIEWER } from "./camera";
 import { dot, lean, normalize, type Triple } from "./vector";
 
 const RADIUS = 0.27;
@@ -37,7 +37,8 @@ export class Face {
     if (big) this.pride = 1;
   }
 
-  step(dt: number, { face }: SnakeBody, { fruit, press, phase }: Truth): void {
+  /** `pointer` is where the hand is before the start: the eyes follow it. */
+  step(dt: number, { face }: SnakeBody, { fruit, press, phase, dish }: Truth, pointer: { readonly x: number; readonly z: number } | null): void {
     const { up, ahead, wish, at, gaze, eyes, look } = this;
     for (let k = 0; k < 3; k++) up[k] = face.up[k]!, ahead[k] = face.ahead[k]!;
     normalize(up), normalize(ahead);
@@ -61,8 +62,9 @@ export class Face {
         eyes[4 * i + k] = at[k]!, wish[k] = VIEWER[k]! + 0.35 * ahead[k]!, gaze[k] = look[3 * i + k]!;
       }
       eyes[4 * i + 3] = RADIUS * (1 + 0.22 * this.wide + 0.10 * this.care + 0.08 * open);
-      if (fruit && !isOver && proud < 0.5) {
-        const dx = fruit.x - at[0], dz = fruit.z - at[2], away = Math.hypot(dx, dz) || 1, strong = 0.65 / (1 + 0.05 * away);
+      const seen = pointer ?? fruit;
+      if (seen && !isOver && proud < 0.5) {
+        const dx = seen.x - at[0], dz = seen.z - at[2], away = Math.hypot(dx, dz) || 1, strong = 0.65 / (1 + 0.05 * away);
         wish[0] += (strong * dx) / away, wish[2] += (strong * dz) / away;
       }
       normalize(lean(gaze, normalize(wish), soon));
@@ -70,6 +72,14 @@ export class Face {
       if (off > TURN) normalize(lean(gaze, VIEWER, 1 - TURN / off));
       for (let k = 0; k < 3; k++) look[3 * i + k] = gaze[k]!;
     });
+    // Both stay on the screen where the head is pressed against its edge.
+    let inX = 0, inZ = 0;
+    for (const i of [0, 4]) {
+      const radius = eyes[i + 3]! + 0.04, seenZ = eyes[i + 2]! - (eyes[i + 1]! - PANE) * FRONT, overX = Math.abs(eyes[i]!) + radius - dish.halfWidth, overZ = Math.abs(seenZ) + radius - dish.halfDepth;
+      if (overX > Math.abs(inX)) inX = -Math.sign(eyes[i]!) * overX;
+      if (overZ > Math.abs(inZ)) inZ = -Math.sign(seenZ) * overZ;
+    }
+    for (const i of [0, 4]) eyes[i]! += inX, eyes[i + 2]! += inZ;
     this.lid[0] = Math.max(shut, 0.24 * this.joy, 0.34 * proud, 0);
     this.lid[1] = 0.56 - 0.24 * this.wide - 0.09 * this.care + 0.10 * this.joy + 0.12 * open;
     this.lid[2] = this.wide;

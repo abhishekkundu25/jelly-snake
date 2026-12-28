@@ -20,6 +20,8 @@ export interface RulesOptions {
   readonly aspect?: number;
   /** Where no fruit may lie, because something else is shown there: from and to, as parts of the field from 0 to 1. */
   readonly taken?: readonly Taken[];
+  /** The first bite at an edge only throws back. */
+  readonly spares?: boolean;
   readonly best?: number;
   /** To look at long snakes. */
   readonly length?: number;
@@ -49,7 +51,7 @@ export function createRules(options: RulesOptions): Rules {
   let x = 0, z = 0, heading = 0, movedX = 0, movedZ = 0;
   /** What the rules hold for the body: a new tail grows into it, so that nobody is bitten by a place that was free just now. */
   let solid = 0;
-  let owed = 0, deepFor = 0, isPressed = false, rolledFor = 0, latelyX = 0, latelyZ = 0, eaten = 0, ids = 0, retryIn = 0, ending = 0;
+  let owed = 0, deepFor = 0, isPressed = false, rolledFor = 0, thrownFor = 0, thrownTo = 0, edgeX = 0, edgeZ = 0, isSpared = options.spares ?? false, latelyX = 0, latelyZ = 0, eaten = 0, ids = 0, retryIn = 0, ending = 0;
   let hot = 0, sinceBite = Infinity, hasPassed = false;
 
   const speedNow = () => start.speed + (pace.top - start.speed) * (1 - Math.exp(-truth.score / pace.over));
@@ -154,6 +156,7 @@ export function createRules(options: RulesOptions): Rules {
   }
 
   function steer(wish: Wish, speed: number): void {
+    if (thrownFor > 0) wish = { x: Math.cos(thrownTo), z: Math.sin(thrownTo) };
     if (!wish) return;
     let off = wrap(Math.atan2(wish.z, wish.x) - heading);
     if (Math.abs(off) > NUMBERS.back) off = Math.abs(off) * (roomBeside(1) >= roomBeside(-1) ? 1 : -1);
@@ -183,15 +186,33 @@ export function createRules(options: RulesOptions): Rules {
     heading = wrap(heading + side * Math.min(into, PRESS.leads * TICK));
   }
 
+  /** Along the edge and away from it, to the side it was going to, or where there is more room. */
+  function throwBack(): void {
+    const { time, angle } = PRESS.thrown, along = Math.sin(heading) * edgeX - Math.cos(heading) * edgeZ;
+    const side = Math.abs(along) > 0.2 ? Math.sign(along) : roomBeside(1) >= roomBeside(-1) ? 1 : -1;
+    // The way inwards, turned towards that side.
+    thrownTo = Math.atan2(edgeZ, edgeX) + side * (Math.PI / 2 - angle);
+    thrownFor = time;
+    deepFor = rolledFor = 0;
+    isSpared = false;
+    told.push({ kind: "thrown" });
+  }
+
   function move(speed: number, isSteered: boolean): void {
     const beforeX = x, beforeZ = z;
+    if (thrownFor > 0) {
+      const away = PRESS.thrown.speed * (thrownFor / PRESS.thrown.time) * TICK;
+      x += Math.cos(thrownTo) * away;
+      z += Math.sin(thrownTo) * away;
+      thrownFor -= TICK;
+    }
     x += Math.cos(heading) * speed * TICK;
     z += Math.sin(heading) * speed * TICK;
     feelSelf();
     // Pushed back the harder the deeper: at a flat angle it comes to rest above `deep` and slides on.
     const back = (speed * PRESS.slides) / PRESS.deep;
     /** The deepest of all, and of what can be bitten. */
-    let deepest = 0, hardest = 0, long: number = PRESS.long;
+    let deepest = 0, hardest = 0, long: number = PRESS.long, isAtEdge = false;
     press.against = "none";
     const push = (deep: number, nx: number, nz: number, against: "rim" | "self", place: number) => {
       if (deep <= 0) return;
@@ -203,6 +224,8 @@ export function createRules(options: RulesOptions): Rules {
       if ((against === "rim" || place * FINE >= PRESS.soft) && deep - out > hardest) {
         hardest = deep - out;
         long = against === "rim" ? PRESS.longAtEdge : PRESS.long;
+        isAtEdge = against === "rim";
+        if (isAtEdge) (edgeX = nx), (edgeZ = nz);
       }
       if (deep - out <= deepest) return;
       deepest = deep - out;
@@ -237,7 +260,8 @@ export function createRules(options: RulesOptions): Rules {
       isPressed = false;
       told.push({ kind: "escaped" });
     }
-    if (against !== "none" && isBitten) {
+    if (isBitten && isAtEdge && isSpared) throwBack();
+    else if (against !== "none" && isBitten) {
       press.depth = 1;
       truth.phase = "bitten";
       ending = Math.min(letGo.most, letGo.least + letGo.each * truth.length);
@@ -334,7 +358,7 @@ export function createRules(options: RulesOptions): Rules {
     for (let i = 0; i < firstLength; i++) colours.push(i < start.length ? FRUIT.colours : Math.floor(random() * FRUIT.colours));
     owed = deepFor = eaten = retryIn = movedX = movedZ = 0;
     isPressed = false;
-    rolledFor = 0;
+    rolledFor = thrownFor = 0;
     latelyX = x;
     latelyZ = z;
     Object.assign(press, { depth: 0, against: "none" });

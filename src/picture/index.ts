@@ -84,6 +84,8 @@ export interface FullPicture extends Picture {
   readonly isReady: boolean;
   /** How much of them is, from 0 to 1. */
   readonly compiled: number;
+  /** Before the start the eyes follow the hand, or null. */
+  lookAt(place: { readonly x: number; readonly z: number } | null): void;
   /** Goes to a step of detail, 0 the best, or lets the speed decide. */
   setDetail(step: number | null): void;
   /** Waits until all that was drawn so far is done. For measuring. */
@@ -353,6 +355,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   // A phone takes the picture away from a page that was in the background. What was drawn only once has to be drawn again.
   canvas.addEventListener("webglcontextrestored", () => (isBaked = isReady = isPlain = false, askedAt = litFor = -1));
 
+  let pointer: { readonly x: number; readonly z: number } | null = null;
   function draw(dt: number, truth: Truth, lumps: readonly Lump[], body: SnakeBody, juice: Juice | null, events: readonly GameEvent[]): void {
     if (known?.halfWidth !== truth.dish.halfWidth || known.halfDepth !== truth.dish.halfDepth) frame(truth.dish);
     if (fixed === null && truth.phase === "running" && speed.took(dt, shake < 0.1, size[2])) resize(...size);
@@ -383,7 +386,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     jelly[2]!.isThere = drops.update(juice?.skin);
     if (isWhole) showSpine(body), showInner(juice?.inner, truth.length), showLumps(lumps, truth.length, dt);
     showSkin(dt, truth.colours);
-    face.step(dt, body, truth);
+    face.step(dt, body, truth, pointer);
 
     if (!prepare(truth.phase !== "running")) return;
     // Juice that only lies there throws the same light as in the last picture.
@@ -437,6 +440,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
 
   return {
     resize, draw,
+    lookAt(place) { pointer = place; },
     get isReady() { return isReady; },
     get compiled() {
       const all = [...quick, ...full];

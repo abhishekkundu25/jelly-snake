@@ -359,7 +359,7 @@ export function createBody(): SnakeBody {
         felt[0]! += side * feel.press.side;
         felt[2]! -= feel.press.along;
       } else if (event.kind === "escaped") felt[0]! += side * feel.free.side;
-      else if (event.kind === "best") felt[0]! += side * FEEL.best.side, (felt[1]! += FEEL.best.up);
+      else if (event.kind === "best" || event.kind === "thrown") felt[0]! += side * FEEL.best.side, (felt[1]! += FEEL.best.up);
     }
     if (held > 0 && (held -= dt) <= 0) felt[0]! += side * feel.feast.side, (felt[1]! += feel.feast.up), (felt[2]! += feel.feast.along);
     swum += truth.head.speed * dt;
@@ -679,7 +679,7 @@ export function createBody(): SnakeBody {
       if (cells) {
         chew(truth, events, dt);
         if (!letting.isOn) touch(truth, dt), holdWide(dt);
-        for (const event of events) if (event.kind === "best") wave = -1;
+        for (const event of events) if (event.kind === "best" || event.kind === "thrown") wave = -1;
         wave += FEEL.best.speed * dt;
         shapeSnake(truth, letting.isOn ? [] : lumps, dt);
         const speed = letting.isOn ? 0 : head.speed;
