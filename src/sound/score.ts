@@ -1,4 +1,6 @@
 import type { GameEvent, Lump, SnakeBody, Truth } from "../contract";
+import { FEEL } from "../body/feel";
+import { HOLD, seenAt } from "../body/gulp";
 import { voices } from "./voices";
 
 const major = [0, 2, 4, 7, 9], minor = [0, 3, 5, 7, 10];
@@ -19,13 +21,16 @@ function pitch(place: number, degree: number) {
 export function score(ctx: BaseAudioContext) {
   const band = voices(ctx);
   let place = -1, time = 0, nextRub = 0, nextBubble = 0, deepest = 0;
+  let coil = false, pressedX = 0, again = false;
+  let wave: { start: number; next: number; best: boolean; place: number } | undefined;
   let release: ((at: number) => void) | undefined;
   let ending: { elapsed: number; duration: number; next: number; positions: Float32Array } | undefined;
   const tune: { time: number; x: number; f: number; gain: number; attack: number; decay: number }[] = [];
 
   function clear(at: number, immediate = false) {
     band.stop(at, immediate);
-    release = ending = undefined;
+    wave = release = ending = undefined;
+    coil = false;
     place = -1;
     nextBubble = nextRub = deepest = tune.length = 0;
   }
@@ -52,10 +57,13 @@ export function score(ctx: BaseAudioContext) {
         case "start":
           clear(at);
           place = Math.min(4, Math.floor(truth.length / 25));
+          if (again) band.again(at, head);
+          again = false;
           break;
         case "gulp": {
           const degree = Math.round(truth.heat * 8);
           band.bite(at, head, pitch(place, degree), event.fruit.big);
+          if (event.fruit.big) wave = { start: time + HOLD, next: 0, best: false, place };
           if (event.fruit.rare) chord([0, 1, 2, 3, 4, 5, 6, 7, 8], .084, .066, .095, .009, .094);
           nextBubble = time + .087;
           break;
@@ -67,7 +75,8 @@ export function score(ctx: BaseAudioContext) {
           break;
         }
         case "best":
-          chord([2, 3, 5, 7], .085, .068, .108, .043, .19);
+          if (wave && wave.start > time) wave.best = true;
+          else wave = { start: time, next: 0, best: true, place };
           break;
         case "place":
           place = event.step;
@@ -76,16 +85,16 @@ export function score(ctx: BaseAudioContext) {
         case "press":
           release?.(at);
           release = band.press(at, head, event.against === "rim");
-          deepest = 0;
           break;
         case "escaped":
           release?.(at);
           release = undefined;
-          band.slip(at, head, deepest);
+          if (!coil) band.slip(at, head, deepest);
           break;
         case "bitten": {
           release?.(at);
           release = undefined;
+          wave = undefined;
           tune.length = 0;
           // The spine disappears as the jellies break away. Keep the whole path for the count.
           const count = Math.max(4, truth.score + 1);
@@ -101,8 +110,32 @@ export function score(ctx: BaseAudioContext) {
       }
     }
 
+    if (truth.phase === "bitten" || truth.phase === "over") again = true;
     if (truth.phase === "running") {
-      deepest = Math.max(deepest, truth.press.depth);
+      const { press } = truth;
+      if (press.against !== "none" && (press.depth > deepest || coil !== (press.against === "self"))) {
+        coil = press.against === "self";
+        pressedX = .72 * press.x / width;
+        deepest = press.depth;
+      }
+      // A coil can spring free without crossing the rules' threshold for a press event.
+      if (press.depth <= .12) {
+        if (coil && deepest > .12) band.recoil(at, pressedX, deepest);
+        deepest = 0;
+      }
+
+      if (wave) {
+        const distance = (time - wave.start) * FEEL.best.speed - 1;
+        const landed = distance >= truth.length;
+        if (landed || (distance >= wave.next && distance < truth.length - 1.8)) {
+          const progress = Math.min(1, distance / truth.length);
+          const degree = wave.best ? 1 + Math.round(progress * 6) : [5, 7, 8, 6][Math.floor(wave.next / 3.5) % 4];
+          const gain = wave.best ? .099 : .063;
+          band.glint(at, along(distance), pitch(wave.place, landed ? (wave.best ? 8 : 5) : degree), landed ? gain * 1.24 : gain);
+          wave.next += 3.5;
+          if (landed) wave = undefined;
+        }
+      }
       if (time >= nextRub && !release) {
         let speed = .3, x = 0;
         for (const touch of body.touches) {
@@ -120,11 +153,11 @@ export function score(ctx: BaseAudioContext) {
         // One moving pocket of air leaves room for the next bite, even in a crowded coil.
         let front = lumps[0];
         for (const lump of lumps) if (lump.at > front.at) front = lump;
-        const p = front.at / truth.length;
+        const distance = seenAt(front), p = distance / truth.length;
         if (p > .12 && p < .91) {
           const size = .72 + Math.random() * .61;
           const f = ((front.big ? 114 : 152) + 55 * p) / size;
-          band.travel(at, along(front.at), f, (front.big ? .061 : .042) * size);
+          band.travel(at, along(distance), f, (front.big ? .061 : .042) * size);
           nextBubble = time + .067 + .134 * Math.random() ** 2;
         }
       }

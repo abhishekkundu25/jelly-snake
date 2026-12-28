@@ -34,8 +34,30 @@ function cues() {
     if (i === 840) events.push({ kind: "gulp", fruit: { rare: true, big: true } }, { kind: "grown", big: true },
       { kind: "press", against: "rim" }, { kind: "best" }, { kind: "place", step: 2 });
     if (i === 1080 || i === 1200) events.push({ kind: "bitten", against: "self", time: i === 1080 ? .75 : 1.4 });
-    return { events, truth: { phase: i < 1080 ? "running" : "bitten", heat, length: 4, score: 4, dish: { halfWidth: 12 }, head: { x: 0 }, press: { depth: .96 } },
+    return { events, truth: { phase: i < 1080 ? "running" : "bitten", heat, length: 4, score: 4, dish: { halfWidth: 12 }, head: { x: 0 }, press: i >= 660 && i < 671 ? { depth: .96, against: "self", x: 0 } : { depth: 0, against: "none" } },
       body: { spine: [-6, 0, 0, .5], spineCount: 1, touches }, lumps: i === 12 || i === 1020 ? [{ at: 2 }] : [] };
+  });
+}
+
+function moments() {
+  return Array.from({ length: 660 }, (_, i) => {
+    const events = [];
+    if (i === 0 || i === 630) events.push({ kind: "start" });
+    if (i === 56) events.push({ kind: "grown", colour: 2 });
+    if (i === 60) events.push({ kind: "gulp", fruit: { big: true } });
+    if (i === 180 || i === 300) events.push({ kind: "best" });
+    if (i === 438) events.push({ kind: "press", against: "self" });
+    if (i === 450) events.push({ kind: "escaped" });
+    if (i === 540) events.push({ kind: "bitten", against: "rim", time: .75 });
+    if (i === 585) events.push({ kind: "over", isBest: false });
+    const depth = i >= 360 && i < 372 ? .25 : i >= 438 && i < 450 ? .9 : i >= 450 && i < 456 ? .16 : 0;
+    const press = { depth, against: depth ? "self" : "none", x: i < 400 ? -9 : 9 };
+    const phase = i < 540 || i >= 630 ? "running" : i < 585 ? "bitten" : "over";
+    const length = i < 216 ? 33 : i < 300 ? 37 : 9;
+    const spine = [];
+    for (let j = 0; j <= 4 * length; j++) spine.push(20 * j / (4 * length) - 10, 0, 0, .5);
+    return { events, truth: { phase, heat: 0, length, score: 5, dish: { halfWidth: 12 }, head: { x: 0 }, press },
+      body: { spine, spineCount: spine.length / 4, touches: [] }, lumps: [] };
   });
 }
 
@@ -130,6 +152,39 @@ function checkCount(pcm) {
   }
 }
 
+function checkMoments(pcm) {
+  function side(time) {
+    let left = 0, right = 0;
+    const start = Math.round(time * rate);
+    for (let i = start; i < start + rate * .065; i++) {
+      left += pcm[2 * i] ** 2;
+      right += pcm[2 * i + 1] ** 2;
+    }
+    return 10 * Math.log10(right / left);
+  }
+  assert.equal(rms(pcm, 0, .3), -Infinity, "first start is quiet");
+  assert.ok(rms(pcm, .956, .03) > -34, "tail sounding before the feast");
+  assert.equal(rms(pcm, 1.004, .08), -Infinity, "the entire hold is silent");
+  assert.ok(rms(pcm, 1.089, .08) > -17);
+  assert.ok(side(2.1) > 4, "the feast finishes on the right");
+  assert.ok(side(3.05) < -4 && side(4.14) > 4, "best follows the spine");
+  for (const [start, length] of [[3, 37], [5, 9]]) {
+    const tail = start + (length + 1) / 34;
+    assert.ok(rms(pcm, tail + .025, .065) > -27 && rms(pcm, tail + .32, .06) < -50);
+  }
+  const graze = rms(pcm, 6.22, .12), close = rms(pcm, 7.62, .12);
+  assert.ok(close - graze > 9 && close - graze < 13);
+  assert.ok(side(6.22) < -4 && side(7.62) > 4);
+  assert.ok(rms(pcm, 7.55, .045) < close - 20, "wait for the coil to spring free");
+  const crossings = start => {
+    let n = 0;
+    for (let i = start * rate; i < (start + .04) * rate; i++) if (pcm[i * 2] < 0 && pcm[i * 2 + 2] >= 0) n++;
+    return n;
+  };
+  assert.ok(crossings(10.6) > crossings(10.51) + 3, "restart rises");
+  console.log({ graze, close, feastTailPanDb: side(2.1), bestHeadPanDb: side(3.05), bestTailPanDb: side(4.14) });
+}
+
 async function checkDevice(page) {
   await page.evaluate(() => {
     window.AudioContext = class extends AudioContext {
@@ -182,7 +237,7 @@ try {
   await page.addScriptTag({ content: source });
   await checkDevice(page);
   await page.addScriptTag({ content: await bundle("tests/sound-round.mjs") });
-  for (const [name, take] of [["cues", cues()], ["round", 20]]) {
+  for (const [name, take] of [["cues", cues()], ["moments", moments()], ["round", 20]]) {
     const { data, ...ms } = await page.evaluate(render, { rate, take });
     const raw = Buffer.from(data, "base64");
     const pcm = new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4);
@@ -198,7 +253,8 @@ try {
       checkCount(pcm);
       checkBalance(pcm);
       checkBalance(new Float32Array(phone.buffer, phone.byteOffset, phone.length / 4));
-    } else assert.ok(levels.lufs >= -18 && levels.lufs <= -16);
+    } else if (name === "moments") checkMoments(pcm);
+    else assert.ok(levels.lufs >= -18 && levels.lufs <= -16);
     if (process.argv.includes("--spectrum")) ffmpeg(raw, ["-lavfi", "showspectrumpic=s=1500x500:scale=log:stop=3000", "-frames:v", "1", "-y", "tests/sound-" + name + ".png"]);
   }
 } finally {

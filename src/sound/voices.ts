@@ -58,14 +58,18 @@ export function voices(ctx: BaseAudioContext) {
   let bus: GainNode | undefined;
   let until = 0;
 
-  function pan(x: number) {
+  function output() {
     if (!bus) {
       bus = ctx.createGain();
       bus.connect(ceiling);
     }
+    return bus;
+  }
+
+  function pan(x: number) {
     const node = ctx.createStereoPanner();
     node.pan.value = Math.max(-1, Math.min(1, x));
-    node.connect(bus);
+    node.connect(output());
     return node;
   }
 
@@ -87,6 +91,7 @@ export function voices(ctx: BaseAudioContext) {
     osc.frequency.setValueAtTime(from, at);
     if (from !== f) osc.frequency.setTargetAtTime(f, at, glide);
     play(osc, osc, out, at, gain, attack, decay);
+    return osc.frequency;
   }
 
   function spray(out: AudioNode, at: number, from: number, to: number, gain: number, attack: number, decay: number) {
@@ -130,16 +135,17 @@ export function voices(ctx: BaseAudioContext) {
     },
     bite(at: number, x: number, f: number, big: boolean) {
       const out = pan(x), size = .89 + Math.random() * .22;
-      const pop = at + .029 * size;
+      const pop = at + (big ? HOLD : .029 * size);
       const wet = ctx.createBufferSource();
       wet.buffer = pull;
       wet.playbackRate.value = 1 / size;
       wet.connect(out);
-      wet.start(at);
+      wet.start(pop - .029 * size);
       spring(out, pop + .004, f, .424 * Math.min(1, 530 / f));
       if (big) {
-        // It is held in the mouth for a moment, and gushes only then (`HOLD` in src/body/gulp.ts).
-        const pop = at + HOLD - .005;
+        // Silence other tails too. The wet pull runs under the hold so its pop lands on the crown.
+        output().gain.setValueAtTime(1, at - .004).linearRampToValueAtTime(0, at)
+          .setValueAtTime(0, pop).linearRampToValueAtTime(1, pop + .004);
         tone(out, pop, 86, .505, .009, .16, 354 / size, .033);
         tone(out, pop, 172, .214, .014, .135, 336, .033);
         for (const side of [-1, 1]) {
@@ -150,6 +156,16 @@ export function voices(ctx: BaseAudioContext) {
           bubble(fan, pop + .24 + .039 * side, 740 - 140 * side, .09);
         }
       }
+    },
+    glint(at: number, x: number, f: number, gain: number) {
+      const out = pan(x);
+      tone(out, at, f, gain, .021, .069, f * .89, .012);
+      tone(out, at + .006, f + 6, gain * .49, .023, .053);
+    },
+    again(at: number, x: number) {
+      const out = pan(x);
+      tone(out, at, 440, .087, .043, .051, 173, .045);
+      bubble(out, at + .072, 401, .037);
     },
     travel(at: number, x: number, f: number, gain: number) {
       const out = pan(x);
@@ -174,6 +190,18 @@ export function voices(ctx: BaseAudioContext) {
       tone(gate, at, f * 2, .073, .155, .086, f * .75, .128);
       spray(gate, at, 280, 980, .166, .14, .072);
       return (time: number) => gate.gain.setTargetAtTime(0, time, .006);
+    },
+    recoil(at: number, x: number, depth: number) {
+      const out = pan(x);
+      const gain = .135 * depth;
+      for (const n of [1, 2]) {
+        const pitch = tone(out, at, 122 * n, n === 1 ? gain : gain * .37, .019, .177);
+        pitch.exponentialRampToValueAtTime(268 * n, at + .072)
+          .exponentialRampToValueAtTime(174 * n, at + .289)
+          .exponentialRampToValueAtTime(226 * n, at + .506)
+          .exponentialRampToValueAtTime(201 * n, at + .723);
+      }
+      bubble(out, at + .032, 339, gain * .46);
     },
     slip(at: number, x: number, depth: number) {
       const out = pan(x), gain = .023 + .097 * depth;
