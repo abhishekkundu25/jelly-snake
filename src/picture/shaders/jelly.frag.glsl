@@ -16,10 +16,11 @@ uniform sampler2D uNear; // what the lamp sees first
 uniform vec2 uField; // where the walls are
 uniform bool uFine; // whether there is time for what is small
 
-// Light of its own that has come through so much dye. Pale and yellow juice needs more of it, or it is grey and olive at night.
+// Light of its own that has come through so much dye. Pale and warm juice needs more of it, or it is grey, olive and brown at
+// night.
 vec3 glowing(vec3 dyed) {
   float pale = dot(dyed, vec3(0.2126, 0.7152, 0.0722));
-  return dyed * (1.0 + 1.3 * pale * pale);
+  return dyed * (1.0 + 1.3 * pale * pale + 1.5 * clamp(dyed.r - dyed.b, 0.0, 1.0) * smoothstep(0.0, 0.35, dyed.g));
 }
 
 // How near to the mirror image of the lamp it glints. Pools do so in a broader line along their edge.
@@ -359,7 +360,8 @@ in vec4 vDye;
 in float vHeight;
 #ifdef PIECE
 in vec3 vPlace;
-in vec4 vFinish; // sugar, light and cream, and how full a moon shines on it or, without light, how matt it is
+in vec4 vFinish; // sugar, light and cream, and how matt it is
+uniform float uDew; // how much dew lies on whole fruits
 #endif
 uniform sampler2D uBack; // the way the far side looks, and how far it is from the eye
 uniform vec2 uScreen;
@@ -466,17 +468,13 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   vec3 around = uFloor * (0.7 * uLampColor + 0.4 * uRoomColor);
   light = mix(light, exp(-0.62 * absorbOf(vDye.rgb)) * (lampNow * (0.06 + 0.46 * facing) + 0.40 * around), vFinish.z);
   float own = vFinish.y;
-  if (vFinish.w > 0.0) {
-    // Two circles, as one sees them from above: what the second leaves of the first is the moon.
-    vec2 on = vec2(vPlace.x, vPlace.z - 0.30 * vPlace.y + 0.10) / 1.22, aside = vFinish.w * vec2(0.72, 0.69);
-    own *= smoothstep(0.80, 0.77, length(on)) * smoothstep(0.71, 0.74, length(on + aside)) * smoothstep(-0.1, 0.1, vPlace.y);
-  }
+  // Where it is thin at the edge away from the lamp, light comes through the skin.
+  if (GLOW > 0.0) light += 0.55 * lampNow * exp(-0.45 * absorbOf(dye)) * pow(1.0 - max(-dot(view, normal), 0.0), 2.0) * smoothstep(-0.3, 0.9, -dot(normal, uToLamp)) * (1.0 - vFinish.x);
   light = light * (1.0 - 0.3 * own) + own * (0.25 + 0.95 * pow(max(-dot(view, normal), 0.0), 1.5)) * exp(-0.5 * absorbOf(vDye.rgb));
-  // Sugar: grains that are white by themselves, more of them where it is steep, over the colour below.
+  // Sugar: a breath of it all over, in a pale shade of what is below, and thicker where it is steep. The grains come in `main`.
   if (vFinish.x > 0.0) {
-    vec3 grain3 = textureLod(uNoise, vPlace * 0.9, 0.0).rgb;
-    float crust = vFinish.x * (0.20 + 0.34 * smoothstep(0.35, 0.65, grain3.r) + 0.30 * smoothstep(0.75, 0.2, -dot(view, normal)));
-    light = mix(light, vec3(0.92) * (lampNow * (0.10 + 0.40 * facing) + 0.45 * around), crust);
+    float crust = vFinish.x * (0.30 + 0.34 * smoothstep(0.80, 0.25, -dot(view, normal)));
+    light = mix(light, mix(exp(-0.30 * absorbOf(dye)), vec3(0.96), 0.45) * (lampNow * (0.10 + 0.40 * facing) + 0.45 * around), crust);
   }
 #endif
   float turn = 1.0 - max(-dot(view, normal), 0.0);
@@ -509,14 +507,28 @@ void main() {
   glint = min(wet, 1.0);
 #elif defined(PIECE)
   // Cut fruit lies flat under the window, and would only mirror that.
-  if (vFinish.y < 0.004) wet = 1.0 - vFinish.w, glint = wet;
+  wet = 1.0 - vFinish.w, glint = wet;
+  if (uDew > 0.0 && vFinish.x + vFinish.w + step(0.5, vFinish.z) < 0.1) {
+    // Drops of dew: wherever a ball in space cuts through the skin. Each is a small lens, dark towards the lamp and bright on
+    // the other side, with a glint of its own.
+    vec3 cells = vPlace * 3.1 + 7.7, cell = floor(cells), off = cells - cell - 0.3 - 0.4 * vec3(hash12(cell.xy + 3.1 * cell.z), hash12(cell.yz + 5.7 * cell.x), hash12(cell.zx + 9.1 * cell.y));
+    float chance = hash12(cell.xz + 11.3 * cell.y), big = 0.30 * fract(chance * 17.0) + 0.06, far = length(off) / big, blur = clamp(3.0 * pixel / big, 0.03, 0.5), is_ = step(chance, uDew) * (1.0 - smoothstep(1.0 - blur, 1.0, far));
+    if (is_ > 0.0) {
+      vec3 aside = off / big - dot(off / big, normal) * normal, dome = normalize(normal * sqrt(max(1.0 - far * far, 0.04)) + 0.9 * aside);
+      float side = dot(dome, uToLamp) - dot(normal, uToLamp);
+      light = mix(light, light * (1.0 - 0.45 * smoothstep(-0.05, 0.55, side) + 1.1 * smoothstep(0.05, 0.6, -side)) + 0.10 * uLampColor * smoothstep(0.1, 0.6, -side), is_);
+      light += is_ * uLampColor * 1.5 * smoothstep(0.90, 0.985, dot(reflect(view, dome), uToLamp));
+      skinNormal = normalize(mix(normal, dome, is_));
+      if (dot(skinNormal, view) > -0.05) skinNormal = normal;
+    }
+  }
   if (vFinish.x > 0.0) {
     // Each grain is a small mirror that looks its own way.
-    vec3 cells = vPlace * 11.0 + 1.5 * textureLod(uNoise, vPlace * 0.35, 0.0).rgb, cell = floor(cells), way = vec3(hash12(cell.xy + 7.1 * cell.z), hash12(cell.yz + 3.7 * cell.x), hash12(cell.zx + 5.3 * cell.y)) - 0.5;
+    vec3 cells = vPlace * 17.0 + 1.5 * textureLod(uNoise, vPlace * 0.35, 0.0).rgb, cell = floor(cells), way = vec3(hash12(cell.xy + 7.1 * cell.z), hash12(cell.yz + 3.7 * cell.x), hash12(cell.zx + 5.3 * cell.y)) - 0.5;
     float far = length(cells - cell - 0.5 - 0.7 * way), is_ = smoothstep(0.55, 0.30, far) * vFinish.x;
     skinNormal = normalize(normal + 1.1 * is_ * way);
     if (dot(skinNormal, view) > -0.05) skinNormal = normal;
-    light += uLampColor * is_ * (0.10 * way.x + 1.6 * smoothstep(0.90, 0.99, dot(reflect(view, normalize(normal + 1.6 * way)), uToLamp)));
+    light += uLampColor * is_ * (0.05 + 0.10 * way.x + 1.3 * smoothstep(0.88, 0.99, dot(reflect(view, normalize(normal + 1.6 * way)), uToLamp)));
     wet = 1.0 - 0.75 * vFinish.x, glint = 1.0 - vFinish.x;
   }
 #else

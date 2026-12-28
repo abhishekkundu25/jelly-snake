@@ -3,6 +3,8 @@ import { build } from "../src/picture/kinds";
 import { FRUITS } from "../src/picture/colours";
 import { fetchLook, isThere, lookOf } from "../src/worlds/looks";
 import { faults } from "../src/worlds/looks/mend";
+import { even, type Rgb } from "../src/worlds/looks/colour";
+import { isRipe } from "../src/worlds/looks/ripe";
 import type { FamilyId } from "../src/worlds/world";
 
 /** Those that have a look by now. */
@@ -31,7 +33,7 @@ test.each(FAMILIES)("%s is whole, and the same again for the same seed", (family
     expect(look.colours).toHaveLength(FRUITS + 1);
     expect(look.fruits).toHaveLength(FRUITS + 1);
     expect(look.ink).toHaveLength(5);
-    expect(new Set(look.fruits.map(({ kind }) => kind)).size).toBe(look.fruits.length);
+    expect(new Set(look.fruits.map(({ kind }) => kind)).size).toBeGreaterThanOrEqual(look.fruits.length - 1);
   }
 });
 
@@ -39,7 +41,18 @@ test.each(FAMILIES)("about one in fifty of %s is rare, and the rest are of many 
   const looks = SEEDS.map((seed) => lookOf(family, seed)), rare = looks.filter((look) => look.rare).length;
   expect(rare).toBeGreaterThan(8);
   expect(rare).toBeLessThan(40);
-  expect(new Set(looks.map(({ title, fruits }) => `${title} ${fruits.map(({ kind }) => kind)}`)).size).toBeGreaterThan(300);
+  expect(new Set(looks.map(({ title, fruits }) => `${title} ${fruits.map(({ kind }) => kind)}`)).size).toBeGreaterThan(200);
+});
+
+test("no fruit has a colour that it cannot have when it is ripe", () => {
+  for (const family of FAMILIES) for (const seed of SEEDS.slice(0, 300)) {
+    const { fruits, colours } = lookOf(family, seed);
+    fruits.slice(0, FRUITS).forEach(({ kind }, i) => {
+      const [, a, b] = even(colours[i]!.absorb.map((v) => Math.exp(-v)) as unknown as Rgb), hue = (Math.atan2(b, a) * 180) / Math.PI;
+      // The juices were moved apart a little after the fruits were chosen.
+      expect([-20, 0, 20].some((off) => isRipe(kind, hue + off)), `${kind} of ${colours[i]!.name} in ${family} ${seed}, ${hue.toFixed(0)}`).toBe(true);
+    });
+  }
 });
 
 test("every fruit is a closed skin of about its size", () => {

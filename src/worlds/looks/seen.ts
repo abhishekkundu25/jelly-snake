@@ -34,7 +34,7 @@ export const inksOf = (moods: readonly Mood[], lights = 0): Ink[] =>
  */
 export function jelly({ absorb }: Colour, { deep, murk, cloud, glow }: Stuff, mood: Mood, { milk = 0, sugar = 0, light = 0, thick = 0.78, lights = 0 } = {}): Rgb {
   const STEPS = 4, slice = thick / STEPS, seen: [number, number, number] = [0, 0, 0];
-  const own = (k: number): number => Math.exp(-0.55 * (deep * absorb[k]! + murk)), pale = 0.2126 * own(0) + 0.7152 * own(1) + 0.0722 * own(2), glows = 0.8 * glow * (1 + 1.3 * pale * pale);
+  const own = (k: number): number => Math.exp(-0.55 * (deep * absorb[k]! + murk)), pale = 0.2126 * own(0) + 0.7152 * own(1) + 0.0722 * own(2), glows = 0.8 * glow * (1 + 1.3 * pale * pale + 1.5 * Math.max(0, own(0) - own(2)) * ((t) => t * t * (3 - 2 * t))(Math.min(1, own(1) / 0.35)));
   for (let k = 0; k < 3; k++) {
     const dye = absorb[k]!, lamp = 0.86 * mood.lamp[k]!, floor = mood.floor[k]!, under = floor * (lamp + 0.4 * mood.room[k]!) + lights * (mood.below?.[k] ?? 0), takes = deep * dye + murk;
     const behind = 0.72 * under * (0.4 + 0.6 * Math.exp(-0.62 * dye)) + mood.caught[k]! * lamp * 0.35 * Math.exp(-1.05 * dye);
@@ -44,7 +44,7 @@ export function jelly({ absorb }: Colour, { deep, murk, cloud, glow }: Stuff, mo
     for (let i = 0; i < STEPS; i++) caught += lamp * fromLamp * down + fromFloor * up, down *= first ** 1.9, up *= first ** 0.2;
     const clear = Math.exp(-0.1 * dye) * (behind * Math.exp(-takes * thick) + cloud * slice * caught) + glows * own(k) + 0.06 * lamp * Math.exp(-takes * 0.8);
     const cream = 0.40 * Math.exp(-0.62 * dye) * lamp * (1 + floor), all = (clear + (cream - clear) * milk) * (1 - 0.3 * light) + light * Math.exp(-0.5 * dye);
-    seen[k] = all + (0.92 * lamp * (0.38 + 0.45 * floor) - all) * 0.45 * sugar;
+    seen[k] = all + ((0.55 * Math.exp(-0.30 * dye) + 0.43) * lamp * (0.38 + 0.45 * floor) - all) * 0.42 * sugar;
   }
   return shown(seen);
 }
