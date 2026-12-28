@@ -27,14 +27,14 @@ const BLUE = hearth("blue flame", [0.200, 0.045, 262], [0.16, 0.62, 1.90], [2.7,
 /** A flavour, and what of it there is. */
 interface Flavour { readonly tone: Tone; readonly kinds: readonly string[]; readonly other?: Tone }
 const flavour = (tone: Tone, kinds: string, other?: Tone): Flavour => ({ tone, kinds: kinds.split(" "), ...(other && { other }) });
-const BLOOD = flavour(["blood orange", 0.70, 0.20, 46], "half mandarin", ["", 0.60, 0.24, 27]), HONEY = flavour(["honey", 0.89, 0.17, 86], "waffle fondant caramel"), CARAMEL = flavour(["caramel", 0.84, 0.17, 78], "caramel fondant waffle"), CHERRY = flavour(["cherry", 0.55, 0.23, 25], "cherry toffee");
-const APPLE = flavour(["red apple", 0.60, 0.24, 24], "toffee chilli"), CHILLI = flavour(["chilli", 0.62, 0.25, 28], "chilli toffee"), PEACHES = flavour(["peach", 0.76, 0.17, 54], "peach mandarin", ["", 0.62, 0.22, 28]), STRAWBERRY = flavour(["strawberry", 0.61, 0.24, 26], "dipped strawberry");
-const RASPBERRY = flavour(["raspberry", 0.68, 0.23, 352], "raspberry"), PLUM = flavour(["plum", 0.60, 0.24, 326], "plum raspberry"), GRAPE = flavour(["black grape", 0.54, 0.24, 296], "grape plum"), MUSCAT = flavour(["muscat", 0.76, 0.21, 137], "grape");
+const BLOOD = flavour(["blood orange", 0.70, 0.20, 46], "half mandarin", ["", 0.60, 0.24, 27]), HONEY = flavour(["honey", 0.86, 0.17, 78], "waffle fondant caramel"), CARAMEL = flavour(["caramel", 0.82, 0.17, 72], "caramel fondant waffle"), CHERRY = flavour(["cherry", 0.62, 0.23, 12], "cherry toffee");
+const APPLE = flavour(["red apple", 0.66, 0.22, 18], "toffee chilli"), CHILLI = flavour(["chilli", 0.66, 0.22, 32], "chilli toffee"), PEACHES = flavour(["peach", 0.76, 0.17, 54], "peach mandarin", ["", 0.62, 0.22, 28]), STRAWBERRY = flavour(["strawberry", 0.68, 0.22, 13], "dipped strawberry");
+const RASPBERRY = flavour(["raspberry", 0.68, 0.23, 352], "raspberry"), PLUM = flavour(["plum", 0.60, 0.24, 326], "plum raspberry"), GRAPE = flavour(["black grape", 0.54, 0.24, 296], "grape plum"), MUSCAT = flavour(["muscat", 0.84, 0.20, 127], "grape");
 const CHORDS: readonly (readonly Flavour[])[] = [
   [STRAWBERRY, BLOOD, HONEY, PLUM, MUSCAT, GRAPE], [CHERRY, CARAMEL, GRAPE, MUSCAT, RASPBERRY, BLOOD], [CHILLI, HONEY, PLUM, MUSCAT, BLOOD, GRAPE],
   [APPLE, CARAMEL, MUSCAT, PLUM, GRAPE, BLOOD], [CHILLI, PEACHES, GRAPE, HONEY, RASPBERRY, MUSCAT], [STRAWBERRY, PEACHES, HONEY, RASPBERRY, GRAPE, MUSCAT], [CHERRY, HONEY, BLOOD, PLUM, GRAPE, MUSCAT],
 ];
-const HEADS: readonly Tone[] = [["candle", 0.93, 0.09, 85], ["blue flame", 0.62, 0.18, 258], ["rose of fire", 0.76, 0.15, 5]];
+const HEADS: readonly Tone[] = [["blue flame", 0.62, 0.18, 258], ["rose of fire", 0.76, 0.15, 5]];
 const GREEN: Rgb = [0.12, 0.40, 0.07], TWIG: Rgb = [0.30, 0.17, 0.08];
 
 export function lava(seed: number): Look {

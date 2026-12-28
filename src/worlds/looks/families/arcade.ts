@@ -33,7 +33,7 @@ const CHORDS: readonly (readonly Flavour[])[] = [
   [CHERRY, LEMON, BLUE_, LIME_, PLUM, ORANGE_], [STRAWBERRY, LIME_, GRAPE, ORANGE_, SODA, RASPBERRY], [MELON, LEMON, GRAPE, SODA, PLUM, LIME_],
   [CHERRY, ORANGE_, LEMON, LIME_, GRAPE, RASPBERRY], [RASPBERRY, LEMON, BLUE_, LIME_, GRAPE, CHERRY], [MELON, ORANGE_, SODA, PLUM, BLUE_, LEMON], [STRAWBERRY, LEMON, LIME_, SODA, GRAPE, PLUM],
 ];
-const HEADS: readonly Tone[] = [["neon rose", 0.74, 0.20, 350], ["ice blue", 0.80, 0.14, 222], ["lilac", 0.74, 0.18, 308], ["pearl", 0.93, 0.07, 95]];
+const HEADS: readonly Tone[] = [["neon rose", 0.74, 0.20, 350], ["ice blue", 0.80, 0.14, 222], ["lilac", 0.74, 0.18, 308]];
 const GREEN: Rgb = [0.07, 0.38, 0.10], TWIG: Rgb = [0.26, 0.16, 0.12];
 
 export function arcade(seed: number): Look {
