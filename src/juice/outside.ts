@@ -1,12 +1,12 @@
 import type { Dish, GameEvent, Juice, SnakeBody, Truth } from "../contract";
 
 /** The same as in native/src. */
-const MOST_BALLS = 1024, MOST_VERTICES = 60000, BALL = 8;
+const MOST_BALLS = 1024, MOST_VERTICES = 80000, BALL = 8;
 /** Numbers of the spine in one place. */
 const SPINE = 4;
 const MOST_PIECES = 160;
 /** Depth that dries in a second: while one plays, and with a new round, which wants a clean table. */
-const DRIES = 0.007, DRIES_FAST = 0.06;
+const DRIES = 0.007, DRIES_FAST = 0.09, CLEANED = 2;
 /** A big fruit gushes for so many seconds. */
 const GUSH = 0.34;
 /** The angle between two of the eleven points of its crown. */
@@ -50,6 +50,8 @@ export class Outside {
   private ends = false;
   private bursts = 40;
   private dries = DRIES;
+  /** Seconds until the picture of the last round is wiped off. */
+  private cleans = 0;
   /** The gush of a big fruit: seconds left, its colour, and particles that are due. */
   private gush = 0;
   private gushColour = 0;
@@ -101,11 +103,10 @@ export class Outside {
       kernel.clear();
     }
     for (const event of events) {
-      if (event.kind === "start") (this.ends = false), (this.pieceCount = 0), (this.dries = DRIES_FAST), (this.gush = 0);
-      else if (event.kind === "bitten") (this.ends = true), (this.dries = 0), (this.pieceCount = 0), (this.bursts = this.fine * Math.max(16, Math.min(56, 2000 / truth.length)));
+      if (event.kind === "start") (this.ends = false), (this.pieceCount = 0), (this.dries = DRIES), (this.cleans = CLEANED), (this.gush = 0);
+      else if (event.kind === "bitten") (this.ends = true), (this.dries = this.cleans = 0), (this.pieceCount = 0), (this.bursts = this.fine * Math.max(16, Math.min(56, 2000 / truth.length)));
       else if (event.kind === "gulp") {
         const { big, rare, colour } = event.fruit;
-        this.dries = DRIES;
         this.gushColour = rare ? -1 : colour;
         if (big) (this.gush = GUSH), (this.due = 0);
         else for (let i = 0; i < 4; i++) this.spit(head, 0.35 + 0.3 * this.random(), 4 + 3 * this.random());
@@ -117,7 +118,8 @@ export class Outside {
       this.skin.vertices = this.skin.indices = 0;
       return;
     }
-    const changed = kernel.step(dt, this.describe(dt, body, truth.phase === "running" || truth.phase === "waiting"), this.dries);
+    const changed = kernel.step(dt, this.describe(dt, body, truth.phase === "running" || truth.phase === "waiting"), this.cleans > 0 ? DRIES_FAST : this.dries);
+    this.cleans -= dt;
     this.undrawn += dt;
     if (!changed || (changed === 1 && this.undrawn < REDRAWN)) return;
     this.undrawn = 0;

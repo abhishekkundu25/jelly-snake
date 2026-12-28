@@ -7,7 +7,7 @@ use crate::colour::{Mixer, NONE, Shares, one};
 use crate::inner::sin;
 use crate::lane::sqrt;
 use crate::loose::walls::{Ball, Walls, within};
-use crate::shape::Shape;
+use crate::shape::{MOST_VERTICES, Shape};
 use core::ptr::addr_of_mut;
 
 pub const WIDE: usize = 272;
@@ -97,8 +97,8 @@ fn corner(t: usize) -> usize {
 fn eddy([a, b]: [f32; 2], c: usize) -> [f32; 2] {
     let (x, z) = (middle(c % WIDE), middle(c / WIDE));
     // The slopes of a sum of waves, turned: nothing is squeezed together by that.
-    let (p, q) = (3.1 * x + 1.3 * sin(1.1 * z + b) + a, 2.7 * z + 1.3 * sin(1.3 * x + a) + b);
-    let (r, t) = (6.7 * x + 2.3 * z + b, 6.1 * z - 2.9 * x + a);
+    let (p, q) = (2.3 * x + 1.1 * sin(1.1 * z + b) + a, 2.0 * z + 1.1 * sin(1.3 * x + a) + b);
+    let (r, t) = (3.7 * x + 1.5 * z + b, 3.4 * z - 1.7 * x + a);
     [sin(p) * sin(q + 1.57) + 0.5 * sin(t), 0.5 * sin(r) - sin(p + 1.57) * sin(q)]
 }
 
@@ -498,7 +498,8 @@ impl Pool {
             };
             let slope = |list: &[f32; ALL], c: usize| ((list[c + 1] - list[c - 1]) * (0.5 / CELL), (list[c + WIDE] - list[c - WIDE]) * (0.5 / CELL));
             (*me).cells(|c| {
-                if (*me).seen[c] <= 0.0 {
+                // Ten for the place itself and its edges, above and below.
+                if (*me).seen[c] <= 0.0 || shape.vertices + 10 > MOST_VERTICES {
                     return;
                 }
                 let (gx, gz) = slope(&(*me).high, c);

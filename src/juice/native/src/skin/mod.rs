@@ -104,28 +104,34 @@ pub fn prepare() {
     }
 }
 
-/// Makes the surface, from the first vertex on.
+/// Adds the surface to the shape.
 pub fn wrap() {
     unsafe {
         let skin = &mut *(&raw mut SKIN);
         let to = shape();
-        (to.vertices, to.indices) = (0, 0);
+        let (first, begin) = (to.vertices, to.indices);
         skin.count = world().count;
         if skin.count == 0 {
             return;
         }
         let cell = if skin.count > MANY { COARSE } else { CELL };
         skin.cell = cell;
-        (skin.lists.vertices, skin.lists.indices) = (0, 0);
+        let lists = &mut skin.lists;
+        (lists.vertices, lists.indices) = (0, 0);
+        (lists.position, lists.colour, lists.index) = (to.position.as_mut_ptr().add(first), to.colour.as_mut_ptr().add(first), to.index.as_mut_ptr().add(begin));
+        skin.most_vertices = MOST_VERTICES - first;
         skin.near.sort(&skin.lists, skin.count, cell);
         field::spread(skin, OFF / cell);
         net::net(skin);
         net::paint(skin);
         balls::draw(skin, OFF);
-        (to.vertices, to.indices) = (skin.lists.vertices, skin.lists.indices);
-        for v in 0..to.vertices {
+        (to.vertices, to.indices) = (first + skin.lists.vertices, begin + skin.lists.indices);
+        for v in 0..skin.lists.vertices {
             let [x, y, z, _] = *skin.lists.normal.add(v);
-            to.normal[v] = [x, y, z].map(|a| a as f32 * (1.0 / 32767.0));
+            to.normal[first + v] = [x, y, z].map(|a| a as f32 * (1.0 / 32767.0));
+        }
+        for index in &mut to.index[begin..to.indices] {
+            *index += first as u32;
         }
     }
 }

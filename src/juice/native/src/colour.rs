@@ -44,14 +44,14 @@ impl Mixer {
     pub fn bytes(&self, share: Shares, last: u8) -> [u8; 4] {
         let (a, b) = (lanes(share[0].by(share[0])), lanes(share[1].by(share[1])));
         let mut sum = V::ZERO;
-        let mut all = 1e-9;
+        let mut all = 1e-30;
         for n in 0..4 {
             sum += self.0[n] * a[n] + self.0[n + 4] * b[n];
             all += a[n] + b[n];
         }
         let [r, g, b, vivid] = lanes(sum * (1.0 / all));
         let (high, low) = (r.max(g).max(b), r.min(g).min(b));
-        let more = (vivid / (high - low).max(0.02)).clamp(1.0, 2.5);
+        let more = (vivid / (high - low).max(0.02)).clamp(1.0, 5.0);
         let byte = |v: f32| ((high + (v - high) * more).clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
         [byte(r), byte(g), byte(b), last]
     }

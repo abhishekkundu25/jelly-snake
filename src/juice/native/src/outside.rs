@@ -12,6 +12,19 @@ const SLIDES: f32 = 0.05;
 /// Less than this part of a particle goes as a whole.
 const CRUMB: f32 = 0.2;
 
+/// While something flies the pool only flows in every second step, and is drawn anew in the others.
+struct Turn {
+    flows: bool,
+    late: f32,
+    /// How much of the shape is the pool.
+    vertices: usize,
+    indices: usize,
+}
+static mut TURN: Turn = Turn { flows: false, late: 0.0, vertices: 0, indices: 0 };
+fn turn() -> &'static mut Turn {
+    unsafe { &mut *addr_of_mut!(TURN) }
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn prepare() {
     loose::prepare();
@@ -37,6 +50,7 @@ pub extern "C" fn clear() {
     world().count = 0;
     pool().clear();
     (shape().vertices, shape().indices) = (0, 0);
+    *turn() = Turn { flows: false, late: 0.0, vertices: 0, indices: 0 };
 }
 
 /// Throws one particle, where 1 is the mass of a whole one.
@@ -74,12 +88,18 @@ pub extern "C" fn step(dt: f32, count: usize, dries: f32) -> u32 {
     }
     pool.sweep(walls);
     let moves = pool.moves > 0.0;
-    pool.flow(dt);
-    if moves {
-        pool.part(dt);
-    }
-    if dries > 0.0 {
-        pool.dry(dries * dt);
+    let turn = turn();
+    turn.late += dt;
+    turn.flows = !flying || !turn.flows;
+    if turn.flows {
+        pool.flow(turn.late);
+        if moves {
+            pool.part(turn.late);
+        }
+        if dries > 0.0 {
+            pool.dry(dries * turn.late);
+        }
+        turn.late = 0.0;
     }
     if flying || moves { 2 } else { (dries > 0.0) as u32 }
 }
@@ -87,8 +107,15 @@ pub extern "C" fn step(dt: f32, count: usize, dries: f32) -> u32 {
 /// Makes the shape anew.
 #[unsafe(no_mangle)]
 pub extern "C" fn draw() {
+    let (shape, turn) = (shape(), turn());
+    if world().count == 0 || !turn.flows {
+        (shape.vertices, shape.indices) = (0, 0);
+        pool().draw(shape);
+        (turn.vertices, turn.indices) = (shape.vertices, shape.indices);
+    }
+    // What flies comes after the pool, which may be that of the last picture.
+    (shape.vertices, shape.indices) = (turn.vertices, turn.indices);
     skin::wrap();
-    pool().draw(shape());
 }
 
 /// What lies on the table, or is thin on the snake, goes over into the pool.

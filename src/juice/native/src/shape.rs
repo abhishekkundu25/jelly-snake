@@ -1,8 +1,8 @@
-//! All juice outside the snake as triangles: first what is in the air, then what lies on the table.
+//! All juice outside the snake as triangles: first what lies on the table, then what is in the air.
 
 use core::ptr::addr_of_mut;
 
-pub const MOST_VERTICES: usize = 60000;
+pub const MOST_VERTICES: usize = 80000;
 pub const MOST_INDICES: usize = 6 * MOST_VERTICES;
 
 #[repr(C, align(64))]
@@ -24,7 +24,7 @@ pub fn shape() -> &'static mut Shape {
 impl Shape {
     #[inline(always)]
     pub fn put(&mut self, position: [f32; 3], normal: [f32; 3], colour: [u8; 4]) -> u32 {
-        let v = self.vertices.min(MOST_VERTICES - 1);
+        let v = self.vertices;
         self.position[v] = position;
         self.normal[v] = normal;
         self.colour[v] = colour;

@@ -93,7 +93,7 @@ impl Near {
     pub unsafe fn shares(&self, lists: &Lists, at: [f32; 3]) -> Shares {
         unsafe {
             let mut sum = NONE;
-            for wide in [2, 4] {
+            for wide in [2, 4, 8] {
                 let reach = 0.5 * wide as f32 * self.size;
                 let mut found = false;
                 self.all(lists, at, wide, |j, far| {
