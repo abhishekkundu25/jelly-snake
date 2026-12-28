@@ -210,11 +210,13 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     isBaked = true;
   }
 
+  /** How far the jelly throws light around itself, and how much more of that there is while its juice lies there at the end. */
+  let spill = 0, spillLoose = 0;
   function enter(look: Look): void {
     const { lamp, jelly: stuff, ground, pattern } = look;
     ({ colours } = look);
     light.enter(look.moods), fruits.enter(look.fruits, colours), pieces.forget();
-    shared.uToLamp.value = normalize([...lamp.from]), shared.uSpill.value = 0.05 + 0.8 * stuff.glow;
+    shared.uToLamp.value = normalize([...lamp.from]), spill = 0.05 + 0.8 * stuff.glow, spillLoose = 5 * stuff.glow;
     shared.uGround.value = [GROUNDS[ground.material], ground.grain, ground.gloss], shared.uGroundAt.value = ground.at;
     shared.uStuff.value = [stuff.deep, stuff.murk, stuff.cloud, stuff.glow];
     shared.uPattern.value = [PATTERNS[pattern.kind], pattern.size, pattern.strength, pattern.turns ?? 0], shared.uPatternInk.value = pattern.ink ?? [1, 1, 1];
@@ -375,6 +377,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     shared.uHeat.value += (truth.heat - shared.uHeat.value) * (1 - Math.exp(-dt * 5));
     const isOver = truth.phase === "bitten" || truth.phase === "over";
     shared.uLoose.value = isOver ? Math.min(1, shared.uLoose.value + dt / 0.8) : 0;
+    shared.uSpill.value = spill * (1 + spillLoose * shared.uLoose.value);
     if (sinceGush < 0 && sinceGush + dt >= 0) shake = 1, startWave(0.8);
     sinceGush += dt;
     const settled = Math.max(0, Math.min(1, (sinceGush - SETTLES.from) / (SETTLES.to - SETTLES.from)));

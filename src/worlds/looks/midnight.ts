@@ -24,7 +24,7 @@ const LAST = night("", [0.15, 0.010, 70], [3.8, 3.2, 2.1], [0.95, 0.85, 0.65]);
 
 /** Juices that belong together, and the head at the end. */
 const CHORDS: readonly (readonly Tone[])[] = [
-  [["rose", 0.60, 0.21, 355], ["starlight", 0.93, 0.04, 225], ["gold", 0.90, 0.14, 94], ["aurora", 0.76, 0.14, 178], ["sapphire", 0.52, 0.20, 264], ["violet", 0.56, 0.22, 300], ["moon", 0.86, 0.06, 235]],
+  [["rose", 0.60, 0.21, 355], ["orchid", 0.76, 0.16, 328], ["gold", 0.90, 0.14, 94], ["aurora", 0.76, 0.14, 178], ["sapphire", 0.52, 0.20, 264], ["violet", 0.56, 0.22, 300], ["moon", 0.86, 0.06, 235]],
   [["ice", 0.90, 0.06, 215], ["azure", 0.66, 0.16, 245], ["indigo", 0.48, 0.21, 274], ["frost mint", 0.82, 0.11, 178], ["lilac", 0.72, 0.15, 308], ["starlight", 0.94, 0.09, 100], ["moon", 0.80, 0.05, 260]],
   [["gold", 0.88, 0.15, 90], ["ember", 0.72, 0.18, 52], ["blood", 0.55, 0.22, 20], ["wild rose", 0.72, 0.18, 0], ["plum", 0.50, 0.20, 325], ["lamplight", 0.95, 0.06, 90], ["copper", 0.80, 0.10, 50]],
   [["glow-worm", 0.88, 0.20, 128], ["emerald", 0.68, 0.17, 157], ["lagoon", 0.72, 0.13, 205], ["violet", 0.54, 0.23, 298], ["orchid", 0.72, 0.20, 340], ["frost", 0.94, 0.04, 200], ["jade", 0.80, 0.10, 170]],
@@ -64,7 +64,7 @@ export function midnight(seed: number): Look {
   return {
     title: start.title, rare, moods, ink: inksOf(moods), fruits, pattern, jelly: stuff,
     colours: mended(wanted, { moods, fruits, jelly: stuff }),
-    ground: { material: "slate", grain: chance.between(0.5, 1), gloss: chance.between(0.10, 0.18), at: [chance.between(0, 30), chance.between(0, 30)] },
+    ground: { material: "slate", grain: chance.between(0.5, 1), gloss: chance.between(0.20, 0.32), at: [chance.between(0, 30), chance.between(0, 30)] },
     lamp: { from: [side * (0.62 + slant), 0.62, -0.60 + slant], window: start.lamp.map((v) => 7.6 * v) as unknown as Rgb, wall: start.room.map((v) => 0.06 * v) as unknown as Rgb, round: 1 },
   };
 }

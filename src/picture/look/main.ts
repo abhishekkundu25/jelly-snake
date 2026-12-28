@@ -5,7 +5,7 @@ import { createJuice } from "../../juice";
 import { createRules } from "../../rules";
 import { createPicture } from "..";
 import { lookOf } from "../../worlds/looks";
-import { juice as mix } from "../../worlds/looks/colour";
+import { even, juice as mix } from "../../worlds/looks/colour";
 import * as seen from "../../worlds/looks/seen";
 import type { Colour } from "../colours";
 import type { FamilyId, FruitRecipe, Look } from "../../worlds/world";
@@ -108,9 +108,9 @@ function basket(world: Look, fruits: readonly { recipe: FruitRecipe; colour: Col
 }
 
 declare global {
-  interface Window { look: { enter: typeof enter; basket: typeof basket; worlds: { lookOf: typeof lookOf; juice: typeof mix } & typeof seen; juice: typeof juice; step: typeof step; pose: typeof pose; draw: typeof draw; picture: typeof picture; rules: typeof rules; body: typeof body; truth: Truth | null; /** Of the snake that lies still. */ worn: number[] | null; /** Steers in the place of the one that finds fruit. */ hand: ((truth: Truth) => Wish) | null } }
+  interface Window { look: { enter: typeof enter; basket: typeof basket; worlds: { lookOf: typeof lookOf; juice: typeof mix; even: typeof even } & typeof seen; juice: typeof juice; step: typeof step; pose: typeof pose; draw: typeof draw; picture: typeof picture; rules: typeof rules; body: typeof body; truth: Truth | null; /** Of the snake that lies still. */ worn: number[] | null; /** Steers in the place of the one that finds fruit. */ hand: ((truth: Truth) => Wish) | null } }
 }
-window.look = { enter, basket, worlds: { lookOf, juice: mix, ...seen }, juice, step, pose, draw, picture, rules, body, truth: null, worn: null, hand: null };
+window.look = { enter, basket, worlds: { lookOf, juice: mix, even, ...seen }, juice, step, pose, draw, picture, rules, body, truth: null, worn: null, hand: null };
 picture.resize(innerWidth, innerHeight, devicePixelRatio);
 rules.restart(number("seed", 3), true);
 // Nothing moves until there is something to see.

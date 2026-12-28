@@ -10,7 +10,7 @@ export type Tone = readonly [name: string, light: number, strong: number, hue: n
  * How far apart things have to be for the eye, at every mood: the snake and the fruits from the ground, any two juices from
  * each other, and any two for whoever is colour blind. The first orchard (seed 0) has 0.12, 0.09 and 0.02.
  */
-export const LEAST = { ground: 0.16, head: 0.21, juices: 0.12, blind: 0.04, flesh: 0.11 };
+export const LEAST = { ground: 0.16, head: 0.21, juices: 0.12, blind: 0.04, flesh: 0.16 };
 
 const tones = ([name, L, C, hue]: readonly [string, number, number, number]): Colour => juice(name, L, C, hue);
 const finish = ({ milk = 0, sugar = 0, glow = 0 }: FruitRecipe): { milk: number; sugar: number; light: number } => ({ milk, sugar, light: 0.4 * glow });

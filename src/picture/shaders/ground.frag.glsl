@@ -36,8 +36,7 @@ void main() {
     vec2 on = xz + uGroundAt;
     vec3 cloud = textureLod(uNoise, vec3(0.045 * on, 0.7), 0.0).rgb - 0.5;
     light *= 1.0 + uGround.y * 0.8 * cloud.r;
-    vec2 away = (xz - uMapMiddle) / uMapHalf - vec2(0.85 * sign(uToLamp.x), -0.95);
-    light += uFloor * uLampColor * 1.3 * exp(-1.3 * dot(away, away)) * (1.0 + 1.2 * uGround.y * cloud.g) * (1.0 - 0.8 * key.a);
+    light = moonlit(light, xz) + (moonlit(vec3(0.0), xz) * 1.5 * uGround.y * cloud.g);
     vec2 cells = on * 1.7 + 0.8 * cloud.gb, cell = floor(cells), off = cells - cell - 0.2 - 0.6 * vec2(hash12(cell), hash12(cell + 13.0));
     float big = hash12(cell + 91.0), is_ = step(0.55, hash12(cell + 47.0) + 0.9 * cloud.b), far = dot(off, off) / (0.0004 + 0.0014 * big * big * big);
     light += uGround.y * is_ * exp(-far) * uLampColor * (0.015 + 0.16 * big * big * big * big) * (1.0 - 0.8 * key.a);

@@ -306,7 +306,12 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
 #else
   float shown = reach;
 #endif
-  vec3 far = vWorld + inward * reach, takes = DEEP * absorbOf(vDye.rgb) + MURK;
+  vec3 dye = vDye.rgb;
+#ifndef PIECE
+  // As in the snake: lighter where two colours meet, instead of a dark line.
+  dye *= max(0.93 / max(dye.r, max(dye.g, dye.b)), 1.0);
+#endif
+  vec3 far = vWorld + inward * reach, takes = DEEP * absorbOf(dye) + MURK;
   vec3 lampNow = uLampColor * poolAt(vWorld.xz), under = floorAt(vWorld.xz, 3.0);
   vec3 leaving = refract(inward, -farNormal, BEND), beyond = leaving == vec3(0.0) || far.y < 0.05 ? floorAt(far.xz, 0.5) : outside(far, leaving);
 #ifndef PIECE
@@ -332,6 +337,19 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   light *= 1.0 - 0.35 * low * smoothstep(0.25, 0.9, -sidewards);
 #endif
   light += GLOW * exp(-0.55 * takes) * (1.0 - exp(-2.2 * shown)) * (0.30 + 0.70 * max(-dot(view, normal), 0.0));
+#ifndef PIECE
+  // By night it lies there like wet stained glass: the moon runs about in it as a net of light, and comes out all along the
+  // rim. The thinner it is, the less of it there is to see, and it ends without a line.
+  if (GLOW > 0.0 && low > 0.0) {
+    float there = 1.0 - exp(-9.0 * max(vHeight - 0.012, 0.0)), rim = smoothstep(0.985, 0.60, normal.y);
+    vec3 a = textureLod(uNoise, vec3(0.10 * vWorld.xz, 0.15 + 0.012 * uClock), 0.0).rgb, b = textureLod(uNoise, vec3(0.13 * vWorld.zx + 0.3, 0.55 - 0.009 * uClock), 0.0).rgb;
+    float net = pow(max(1.0 - 2.6 * abs(a.r - b.g), 0.0), 3.0), broad = smoothstep(0.30, 0.75, a.b);
+    // Only its dye takes light here, no murk: clear glass.
+    vec3 stain = takes - MURK;
+    vec3 glass = moonlit(floorAt(far.xz, 0.5), far.xz) * exp(-stain * 0.30 * there) + lampNow * there * exp(-stain * (0.26 + 0.42 * there)) * (0.12 + 0.22 * broad + 0.50 * net + 0.55 * rim * (0.9 + 0.5 * dot(normal, -uToLamp)));
+    light = mix(light, glass, low);
+  }
+#endif
 #ifdef PIECE
   // Cream throws the light back before it gets deep.
   float facing = 0.5 + 0.5 * dot(normal, uToLamp);
@@ -354,7 +372,7 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   float turn = 1.0 - max(-dot(view, normal), 0.0);
   float edge = smoothstep(0.55, 1.0, turn) * (1.0 - exp(-6.0 * reach));
 #ifndef PIECE
-  edge *= 1.0 - settled;
+  edge *= (1.0 - settled) * (GLOW > 0.0 ? 1.0 - low : 1.0);
 #endif
 #ifdef PIECE
   edge *= 1.0 - 0.7 * max(vFinish.z, vFinish.x);
@@ -397,6 +415,8 @@ void main() {
   // The window lies in it as a few broken shapes and not as a veil over all of it, and at the rim, where it is steep.
   float flat_ = smoothstep(0.5, 0.1, vHeight), shapes = smoothstep(0.555, 0.65, texture(uNoise, vec3(0.085 * vWorld.x + 0.03 * vWorld.z, 0.21 * vWorld.z, 0.55 + 0.01 * uClock)).a);
   wet = mix(1.0, 0.04 + 0.96 * max(shapes, smoothstep(0.75, 0.45, normal.y)), flat_) * (1.0 - 0.3 * settled);
+  // A moon is brighter than a window, and its image would lie there like paper.
+  if (GLOW > 0.0) wet *= 1.0 - 0.55 * flat_;
 #endif
   vec3 off = reflect(view, skinNormal);
   float share = fresnel(max(-dot(view, skinNormal), 0.0), IOR);

@@ -53,8 +53,8 @@ export function sweets(seed: number): Look {
   for (const next of others) if (pale.length < 2 && next !== first && far(next, pale.at(-1) ?? first)) pale.push(next);
   const moods: Mood[] = [first, ...pale, dark[0]!, dark[1]!].map(({ ground: [L, C, hue], lamp, room }) => moodOf([L + chance.sway(0.012), C, hue + chance.sway(7)], lamp, room, L > 0.6 ? 0.45 : 0.31));
   const wanted = (seed === 0 ? CHORDS[0]! : chance.pick(CHORDS)).map(([name, L, C, hue]): Tone => [name, L + chance.sway(0.02), C, hue + chance.sway(8)]);
-  const seen = even(shown(bare(moods[0]!))), stands = ([, L, C, hue]: Tone): number => apart(even(light(L, C, hue)), seen);
-  /** What goes with a juice: some cream or another juice, but nothing that is lost on this ground. */
+  const pales = moods.slice(0, 3).map((mood) => even(shown(bare(mood)))), stands = ([, L, C, hue]: Tone): number => Math.min(...pales.map((ground) => apart(even(light(L, C, hue)), ground)));
+  /** What goes with a juice: some cream or another juice, but nothing that is lost on the first grounds. */
   const beside = (i: number): FruitRecipe["other"] => {
     const all = [...CREAMS, ...[2, 3].map((k): Tone => ((tone) => [tone[0], Math.min(0.93, tone[1] + 0.12), 0.7 * tone[2], tone[3]])(wanted[(i + k) % 6]!))], good = all.filter((tone) => stands(tone) > 0.11);
     return juice(...(seed === 0 ? CREAMS[0]! : chance.pick(good.length ? good : [all.sort((a, b) => stands(b) - stands(a))[0]!])));

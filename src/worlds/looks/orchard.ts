@@ -1,4 +1,4 @@
-import { COLOURS } from "../../picture/colours";
+import { colour, COLOURS } from "../../picture/colours";
 import { MOODS, TO_LAMP, WALL, WINDOW, type Mood } from "../../picture/moods";
 import type { FruitRecipe, Look, Pattern } from "../world";
 import { juice, type Rgb } from "./colour";
@@ -29,12 +29,15 @@ const PLACES: readonly (readonly Mood[])[] = [
 const TONES: readonly Tone[] = [["cherry", 0.63, 0.25, 20], ["orange", 0.735, 0.187, 55], ["lemon", 0.884, 0.187, 92], ["lime", 0.875, 0.249, 137], ["blueberry", 0.52, 0.22, 268], ["grape", 0.60, 0.26, 306], ["mint", 0.83, 0.15, 178]];
 const flesh = (chance: Dice, L: number, C: number, hue: number): Partial<FruitRecipe> => ({ other: juice("", L, C, hue + chance.sway(8)) });
 /** A cut fruit is firmer than its juice, or a pale one would be lost on pale ground. */
-const cut = (chance: Dice, L: number, C: number, hue: number): Partial<FruitRecipe> => ({ ...flesh(chance, L, C, hue), milk: 0.6 });
-const LIME: readonly (readonly [string, ((chance: Dice) => Partial<FruitRecipe>)?])[] = [["half", (chance) => cut(chance, 0.84, 0.20, 128)], ["half", (chance) => cut(chance, 0.84, 0.20, 128)], ["apple"], ["pear"], ["grape"]];
+const cut = (chance: Dice, L: number, C: number, hue: number): Partial<FruitRecipe> => {
+  const { name, css, absorb: [r, g, b] } = juice("", L, C, hue + chance.sway(6));
+  return { other: colour(name, css, 1.6 * r, 1.6 * g, 1.6 * b), milk: 0.75 };
+};
+const LIME: readonly (readonly [string, ((chance: Dice) => Partial<FruitRecipe>)?])[] = [["half", (chance) => cut(chance, 0.80, 0.23, 132)], ["half", (chance) => cut(chance, 0.84, 0.20, 128)], ["apple"], ["pear"], ["grape"]];
 /** What a juice may have been squeezed from. */
 const SLOTS: readonly typeof LIME[] = [
   [["cherry"], ["cherry"], ["strawberry"], ["apple"], ["raspberry"]],
-  [["orange"], ["orange"], ["plum", (chance) => flesh(chance, 0.66, 0.22, 28)], ["half", (chance) => cut(chance, 0.73, 0.19, 54)]],
+  [["orange"], ["orange"], ["plum", (chance) => flesh(chance, 0.66, 0.22, 28)], ["half", (chance) => cut(chance, 0.76, 0.19, 62)]],
   [["lemon"], ["lemon"], ["pear"], ["half", (chance) => cut(chance, 0.91, 0.17, 100)], ["apple"]],
   LIME,
   [["blueberry"], ["blueberry"], ["plum", (chance) => flesh(chance, 0.55, 0.22, 310)]],

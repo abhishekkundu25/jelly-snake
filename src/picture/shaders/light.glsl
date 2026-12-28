@@ -42,4 +42,10 @@ vec3 lit(vec2 xz, vec4 key) {
   return uLampColor * poolAt(xz) * (uFloor * key.rgb + (uCaught - uFloor) * dyed) + uFloor * 0.40 * uRoomColor * (1.0 - 0.5 * key.a) + uCaught * uSpill * glowAt(xz);
 }
 
+// Wet stone by night: the moon lies on it on one side, and on the other it is darker.
+vec3 moonlit(vec3 light, vec2 xz) {
+  vec2 away = ((xz - uMapMiddle) / uMapHalf - vec2(0.80 * sign(uToLamp.x), -1.0)) * vec2(1.35, 0.80);
+  return light * (1.0 - 0.25 * smoothstep(0.6, 2.4, length(away))) + (uFloor + 0.003) * uLampColor * 1.5 * exp(-2.2 * dot(away, away));
+}
+
 vec3 floorAt(vec2 xz, float lod) { return lit(xz, keyAt(xz, lod)); }
