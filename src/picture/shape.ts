@@ -8,6 +8,8 @@ export interface Paint {
   readonly sugar?: number;
   readonly glow?: number;
   readonly milk?: number;
+  /** How full a moon shines on it, 0 for none. */
+  readonly moon?: number;
 }
 type Painter = (x: number, y: number, z: number) => Paint;
 

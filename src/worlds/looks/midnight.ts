@@ -6,7 +6,7 @@ import { inksOf } from "./seen";
 const SILVER: Rgb = [0.10, 0.20, 0.20], TWIG: Rgb = [0.07, 0.07, 0.10];
 
 export function midnight(_seed: number): Look {
-  const moon: Rgb = [2.3, 2.7, 3.4], night = (floor: Rgb, room: Rgb, lamp = moon): Mood => ({ lamp, room, floor, caught: [0.30, 0.31, 0.34] });
+  const moon: Rgb = [2.7, 2.8, 3.1], night = (floor: Rgb, room: Rgb, lamp = moon): Mood => ({ lamp, room, floor, caught: [0.17, 0.17, 0.18] });
   const moods = [
     night([0.0045, 0.0100, 0.0290], [0.50, 0.66, 1.0]),
     night([0.0040, 0.0190, 0.0200], [0.45, 0.80, 0.85]),
@@ -17,16 +17,16 @@ export function midnight(_seed: number): Look {
   const plant = { leaf: SILVER, stalk: TWIG };
   return {
     colours: [
-      juice("rose", 0.60, 0.21, 355), juice("ember", 0.76, 0.14, 62), juice("moonlight", 0.93, 0.07, 100),
+      juice("rose", 0.60, 0.21, 355), juice("ember", 0.72, 0.18, 48), juice("gold", 0.90, 0.14, 94),
       juice("aurora", 0.76, 0.14, 178), juice("sapphire", 0.52, 0.20, 264), juice("violet", 0.56, 0.22, 300), juice("moon", 0.86, 0.06, 235),
     ],
     moods, ink: inksOf(moods),
-    ground: { material: "slate", grain: 0.8, gloss: 0.22 },
-    jelly: { deep: 2.0, murk: 0.5, cloud: 0.34, glow: 0.09 },
+    ground: { material: "slate", grain: 0.8, gloss: 0.14 },
+    jelly: { deep: 2.0, murk: 0.5, cloud: 0.28, glow: 0.17 },
     lamp: { from: [0.62, 0.62, -0.60], window: [20, 24, 30], wall: [0.03, 0.04, 0.07], round: 1 },
     pattern: { kind: "stars", size: 0.24, strength: 1.5, ink: [0.85, 0.95, 1.1] },
     fruits: [
-      { kind: "thorn", seed: 1, glow: 0.9, ...plant }, { kind: "lantern", seed: 2, glow: 0.9, leaf: [0.34, 0.16, 0.05], stalk: TWIG }, { kind: "star", seed: 3, glow: 0.8, ...plant },
+      { kind: "thorn", seed: 1, glow: 0.9, ...plant }, { kind: "lantern", seed: 2, glow: 0.9, leaf: [0.80, 0.30, 0.07], stalk: TWIG }, { kind: "star", seed: 3, glow: 0.8, ...plant },
       { kind: "raspberry", seed: 4, glow: 0.8, ...plant }, { kind: "moonplum", seed: 5, glow: 1, ...plant }, { kind: "grape", seed: 6, glow: 0.8, ...plant }, { kind: "crescent", seed: 7, glow: 0.9, ...plant },
     ],
   };

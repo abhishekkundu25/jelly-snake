@@ -1,11 +1,14 @@
 // The picture by itself: a round that plays without a hand, one step at a time. See scripts/picture.mjs.
-import type { GameEvent, Truth, Wish } from "../../contract";
+import type { Fruit, GameEvent, Truth, Wish } from "../../contract";
 import { createBody } from "../../body";
 import { createJuice } from "../../juice";
 import { createRules } from "../../rules";
 import { createPicture } from "..";
 import { lookOf } from "../../worlds/looks";
-import type { FamilyId } from "../../worlds/world";
+import { juice as mix } from "../../worlds/looks/colour";
+import * as seen from "../../worlds/looks/seen";
+import type { Colour } from "../colours";
+import type { FamilyId, FruitRecipe, Look } from "../../worlds/world";
 
 const query = new URLSearchParams(location.search), number = (name: string, usual: number): number => Number(query.get(name) ?? usual);
 const picture = createPicture(document.getElementById("scene") as HTMLCanvasElement);
@@ -71,7 +74,7 @@ function pose(frames: number, colour = 1, rare = false, mood = 0, big = 4): void
     way[2 * count] = path[2 * from]!, way[2 * count + 1] = path[2 * from + 1]!, count++;
     for (walked = 0; walked < spacing && 2 * from + 3 < path.length; from++) walked += Math.hypot(path[2 * from + 2]! - path[2 * from]!, path[2 * from + 3]! - path[2 * from + 1]!);
   }
-  const heading = Math.atan2(way[1]! - way[9]!, way[0]! - way[8]!), worn = [6, 6, 6, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 0, 0, 1, 2, 2, 3, 4, 4, 5, 0, 1, 1, 2, 3, 5];
+  const heading = Math.atan2(way[1]! - way[9]!, way[0]! - way[8]!), worn = window.look.worn ?? [6, 6, 6, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 0, 0, 1, 2, 2, 3, 4, 4, 5, 0, 1, 1, 2, 3, 5];
   const fruit = { id: 7 + colour + (rare ? 10 : 0), x: isWide ? -5.6 : 3.4, z: isWide ? -3.9 : -6.5, radius: 0.55, colour, big: false, rare }, lumps = [{ at: 9.4, radius: 0.42, colour: 0, big: false }];
   const truth: Truth = { ...rules.truth, phase: "running", way, count, spacing, head: { x: way[0]!, z: way[1]!, heading, speed: 0 }, length, heat: 0, colours: worn, fruit, press: { depth: 0, against: "none", x: 0, z: 0 } };
   const large = { ...fruit, id: 900 + big, x: isWide ? 2.6 : -3.6, z: isWide ? 5.0 : 6.4, radius: 0.88, colour: big, big: true, rare: false }, isShown = big >= 0;
@@ -89,10 +92,25 @@ function pose(frames: number, colour = 1, rare = false, mood = 0, big = 4): void
   picture.draw(10, truth, lumps, both, juice, []), picture.draw(0, truth, lumps, both, juice, []);
 }
 
-declare global {
-  interface Window { look: { enter: typeof enter; juice: typeof juice; step: typeof step; pose: typeof pose; draw: typeof draw; picture: typeof picture; rules: typeof rules; body: typeof body; truth: Truth | null; /** Steers in the place of the one that finds fruit. */ hand: ((truth: Truth) => Wish) | null } }
+/** All fruits of a list side by side, without a snake. */
+function basket(world: Look, fruits: readonly { recipe: FruitRecipe; colour: Colour }[], columns: number, gap = 3.1, radius = 0.88): void {
+  picture.enter({ ...world, fruits: [...fruits.map(({ recipe }) => recipe), fruits[0]!.recipe], colours: [...fruits.map(({ colour }) => colour), world.colours.at(-1)!] });
+  const { truth: { dish } } = rules, big: Fruit = { id: 900, x: 0, z: 0, radius, colour: 0, big: true, rare: false }, now: Truth = { ...rules.truth, fruit: big, phase: "running" };
+  for (let i = 0; i < 90; i++) second.step(1 / 60, { ...now, fruit: { ...big, x: dish.halfWidth - 2, z: dish.halfDepth - 2 } }, [], i ? [] : [{ kind: "start" }]);
+  const [one] = second.pieces, rows = Math.ceil(fruits.length / columns);
+  const pieces = fruits.map((_, i) => {
+    const position = one!.position.slice(), x = ((i % columns) - (columns - 1) / 2) * gap, z = (Math.floor(i / columns) - (rows - 1) / 2) * gap;
+    for (let k = 0; k < position.length; k += 3) position[k]! += x - dish.halfWidth + 2, position[k + 2]! += z - dish.halfDepth + 2;
+    return { ...one!, id: 2000 + i, colour: i, position };
+  });
+  const bare = Object.create(second, { pieces: { value: pieces }, skin: { value: { ...second.skin, indices: 0 } } });
+  for (const dt of [10, 0, 0]) picture.draw(dt, { ...now, fruit: null }, [], bare, null, []);
 }
-window.look = { enter, juice, step, pose, draw, picture, rules, body, truth: null, hand: null };
+
+declare global {
+  interface Window { look: { enter: typeof enter; basket: typeof basket; worlds: { lookOf: typeof lookOf; juice: typeof mix } & typeof seen; juice: typeof juice; step: typeof step; pose: typeof pose; draw: typeof draw; picture: typeof picture; rules: typeof rules; body: typeof body; truth: Truth | null; /** Of the snake that lies still. */ worn: number[] | null; /** Steers in the place of the one that finds fruit. */ hand: ((truth: Truth) => Wish) | null } }
+}
+window.look = { enter, basket, worlds: { lookOf, juice: mix, ...seen }, juice, step, pose, draw, picture, rules, body, truth: null, worn: null, hand: null };
 picture.resize(innerWidth, innerHeight, devicePixelRatio);
 rules.restart(number("seed", 3), true);
 // Nothing moves until there is something to see.

@@ -75,12 +75,14 @@ vec3 starsAt(vec3 q, vec3 d, float enter, float thick, float pixel) {
   for (int i = 0; i < 3; i++) {
     float k = float(i), size = uPattern.y * (1.0 + 0.45 * k);
     vec3 at = q + d * (enter + thick * (0.10 + 0.30 * k));
+    // Where the skin bends the view most, they would be drawn out to lines.
+    float stretched = smoothstep(4.5, 1.8, length(fwidth(at.xy)) / pixel);
     vec3 drift = textureLod(uNoise, vec3(0.10 * at.x - 0.03 * uClock, 0.25 * at.y, 0.3 * k + 0.02 * uClock), 0.0).rgb - 0.5;
     vec2 p = (at.xy + 0.5 * drift.xy - vec2((0.16 + 0.07 * k) * uClock, 0.0)) / size + 17.3 * k, cell = floor(p);
     float a = hash12(cell), b = hash12(cell + 31.7), c = hash12(cell + 77.1);
     vec2 in_ = p - cell, border = smoothstep(0.0, 0.22, 0.5 - abs(in_ - 0.5)), off = (in_ - 0.25 - 0.5 * vec2(a, b)) * size;
     float own = mix(0.008, 0.034, c * c * c * c), r = max(own, 0.55 * pixel), far = dot(off, off) / (r * r);
-    sum += (0.6 + 0.4 * sin((1.0 + 2.0 * a) * uClock + 40.0 * b)) * (own * own) / (r * r) * smoothstep(0.45, 0.95, 0.5 + 1.8 * drift.z + 0.25 * c) * border.x * border.y * (exp(-far) + 0.12 * exp(-0.10 * far)) * (1.0 - 0.22 * k);
+    sum += (0.6 + 0.4 * sin((1.0 + 2.0 * a) * uClock + 40.0 * b)) * (own * own) / (r * r) * smoothstep(0.45, 0.95, 0.5 + 1.8 * drift.z + 0.25 * c) * border.x * border.y * stretched * (exp(-far) + 0.12 * exp(-0.10 * far)) * (1.0 - 0.22 * k);
   }
   return uPattern.z * sum * uPatternInk;
 }
@@ -282,7 +284,7 @@ in vec4 vDye;
 in float vHeight;
 #ifdef PIECE
 in vec3 vPlace;
-in vec4 vFinish; // sugar, light and cream
+in vec4 vFinish; // sugar, light and cream, and how full a moon shines on it, 0 for none
 #endif
 uniform sampler2D uBack; // the way the far side looks, and how far it is from the eye
 uniform vec2 uScreen;
@@ -333,13 +335,20 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
 #ifdef PIECE
   // Cream throws the light back before it gets deep.
   float facing = 0.5 + 0.5 * dot(normal, uToLamp);
-  light = mix(light, exp(-0.62 * absorbOf(vDye.rgb)) * (lampNow * (0.06 + 0.46 * facing) + 0.40 * under), vFinish.z);
-  light += 1.5 * vFinish.y * exp(-0.35 * absorbOf(vDye.rgb));
+  vec3 around = uFloor * (0.7 * uLampColor + 0.4 * uRoomColor);
+  light = mix(light, exp(-0.62 * absorbOf(vDye.rgb)) * (lampNow * (0.06 + 0.46 * facing) + 0.40 * around), vFinish.z);
+  float own = vFinish.y;
+  if (vFinish.w > 0.0) {
+    // Two circles, as one sees them from above: what the second leaves of the first is the moon.
+    vec2 on = vec2(vPlace.x, vPlace.z - 0.30 * vPlace.y + 0.10) / 1.22, aside = vFinish.w * vec2(0.72, 0.69);
+    own *= smoothstep(0.80, 0.77, length(on)) * smoothstep(0.71, 0.74, length(on + aside)) * smoothstep(-0.1, 0.1, vPlace.y);
+  }
+  light = light * (1.0 - 0.3 * own) + own * (0.25 + 0.95 * pow(max(-dot(view, normal), 0.0), 1.5)) * exp(-0.5 * absorbOf(vDye.rgb));
   // Sugar: grains that are white by themselves, more of them where it is steep, over the colour below.
   if (vFinish.x > 0.0) {
     vec3 grain3 = textureLod(uNoise, vPlace * 0.9, 0.0).rgb;
     float crust = vFinish.x * (0.20 + 0.34 * smoothstep(0.35, 0.65, grain3.r) + 0.30 * smoothstep(0.75, 0.2, -dot(view, normal)));
-    light = mix(light, vec3(0.92) * (lampNow * (0.10 + 0.40 * facing) + 0.45 * under), crust);
+    light = mix(light, vec3(0.92) * (lampNow * (0.10 + 0.40 * facing) + 0.45 * around), crust);
   }
 #endif
   float turn = 1.0 - max(-dot(view, normal), 0.0);
@@ -373,8 +382,8 @@ void main() {
 #elif defined(PIECE)
   if (vFinish.x > 0.0) {
     // Each grain is a small mirror that looks its own way.
-    vec3 cells = vPlace * 11.0, cell = floor(cells), way = vec3(hash12(cell.xy + 7.1 * cell.z), hash12(cell.yz + 3.7 * cell.x), hash12(cell.zx + 5.3 * cell.y)) - 0.5;
-    float far = length(cells - cell - 0.5 - 0.3 * way), is_ = smoothstep(0.55, 0.30, far) * vFinish.x;
+    vec3 cells = vPlace * 11.0 + 1.5 * textureLod(uNoise, vPlace * 0.35, 0.0).rgb, cell = floor(cells), way = vec3(hash12(cell.xy + 7.1 * cell.z), hash12(cell.yz + 3.7 * cell.x), hash12(cell.zx + 5.3 * cell.y)) - 0.5;
+    float far = length(cells - cell - 0.5 - 0.7 * way), is_ = smoothstep(0.55, 0.30, far) * vFinish.x;
     skinNormal = normalize(normal + 1.1 * is_ * way);
     if (dot(skinNormal, view) > -0.05) skinNormal = normal;
     light += uLampColor * is_ * (0.10 * way.x + 1.6 * smoothstep(0.90, 0.99, dot(reflect(view, normalize(normal + 1.6 * way)), uToLamp)));

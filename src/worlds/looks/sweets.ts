@@ -22,7 +22,7 @@ export function sweets(_seed: number): Look {
     pattern: { kind: "bands", size: 0.95, strength: 1, turns: 1, ink: [1, 0.95, 0.90] },
     fruits: [
       { kind: "wrapped", seed: 1, other: cream, milk: 0.2 }, { kind: "slice", seed: 2, sugar: 0.8 }, { kind: "drop", seed: 3, sugar: 1 },
-      { kind: "bean", seed: 4, milk: 0.6 }, { kind: "lolly", seed: 5, other: cream }, { kind: "heart", seed: 6, sugar: 0.8 }, { kind: "ring", seed: 7, sugar: 0.7 },
+      { kind: "bean", seed: 4, milk: 0.88 }, { kind: "lolly", seed: 5, other: cream }, { kind: "heart", seed: 6, sugar: 0.8 }, { kind: "ring", seed: 7, sugar: 0.7 },
     ],
   };
 }
