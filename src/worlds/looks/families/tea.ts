@@ -4,6 +4,7 @@ import type { FruitRecipe, Look, Mark } from "../../world";
 import { juice, type Rgb } from "../colour";
 import { dice, type Dice } from "../dice";
 import { mended, type Tone } from "../mend";
+import { areRipe, isRipe } from "../ripe";
 import { inksOf, moodOf } from "../seen";
 import { FRUITS } from "./tea-fruits";
 
@@ -35,16 +36,10 @@ const LIGHTS = 0.45;
 type Tray = readonly (readonly [Tone, ...string[]])[];
 const TRAYS: readonly Tray[] = [
   [[["peach", 0.849, 0.129, 20], "peach"], [["amber", 0.687, 0.166, 48], "persimmon", "mikan"], [["matcha", 0.768, 0.114, 134], "muscat"], [["cherry", 0.549, 0.201, 2], "cherry", "lychee"], [["plum", 0.544, 0.177, 329], "plumhalf"], [["sakura", 0.723, 0.152, 337], "blossom", "dango"], [["honey", 0.754, 0.155, 95]]],
-  [[["lychee", 0.561, 0.172, -4], "lychee", "cherry"], [["mikan", 0.839, 0.195, 58], "mikan", "peach"], [["yuzu", 0.802, 0.172, 103], "yuzu", "honey"], [["matcha", 0.749, 0.125, 132], "blossom", "muscat"], [["iris", 0.560, 0.160, 298], "plumhalf", "dango"], [["peach", 0.837, 0.125, -8], "peach", "dango"], [["amber", 0.640, 0.185, 42]]],
-  [[["strawberry", 0.591, 0.221, 25], "daifuku", "strawberry"], [["apricot", 0.830, 0.145, 68], "honey", "mikan"], [["muscat", 0.829, 0.188, 141], "muscat", "blossom"], [["wisteria", 0.680, 0.120, 305], "blossom", "dango"], [["cherry", 0.553, 0.195, -12], "cherry", "plumhalf"], [["peach blossom", 0.800, 0.135, 351], "peach", "lychee"], [["honey", 0.715, 0.156, 101]]],
-  [[["yuzu", 0.805, 0.203, 110], "yuzu"], [["wild plum", 0.560, 0.190, 345], "plumhalf", "lychee"], [["persimmon", 0.670, 0.190, 44], "mikan", "persimmon"], [["rose", 0.799, 0.145, -5], "peach", "dango"], [["melon", 0.749, 0.120, 140], "muscat", "blossom"], [["heather", 0.670, 0.135, 315], "blossom", "dango"], [["honey", 0.759, 0.123, 79]]],
+  [[["lychee", 0.581, 0.182, 3], "lychee", "cherry"], [["mikan", 0.725, 0.168, 58], "mikan", "peach"], [["honey", 0.803, 0.164, 92], "honey", "yuzu"], [["matcha", 0.722, 0.121, 133], "blossom", "muscat"], [["iris", 0.561, 0.150, 299], "plumhalf", "dango"], [["peach", 0.845, 0.130, 0], "peach", "dango"], [["plum", 0.534, 0.200, 334]]],
+  [[["strawberry", 0.575, 0.218, 26], "daifuku", "strawberry"], [["apricot", 0.842, 0.154, 67], "honey", "mikan"], [["muscat", 0.829, 0.179, 142], "muscat", "blossom"], [["wisteria", 0.680, 0.120, 305], "blossom", "dango"], [["cherry", 0.532, 0.195, -9], "cherry", "plumhalf"], [["peach blossom", 0.800, 0.135, 352], "peach", "lychee"], [["honey", 0.700, 0.145, 94]]],
+  [[["yuzu", 0.800, 0.181, 104], "yuzu"], [["wild plum", 0.560, 0.190, 345], "plumhalf", "lychee"], [["persimmon", 0.669, 0.204, 41], "mikan", "persimmon"], [["rose", 0.844, 0.131, -3], "peach", "dango"], [["melon", 0.750, 0.121, 143], "muscat", "blossom"], [["heather", 0.670, 0.135, 315], "blossom", "dango"], [["amber", 0.763, 0.151, 76]]],
 ];
-/** Which hues they can have (OKLCH, in degrees, below 0 for what lies before red), and how light they are at least. */
-const RIPE: Readonly<Record<string, readonly [from: number, to: number, least?: number]>> = { peach: [-25, 75, 0.66], persimmon: [22, 78], lychee: [-25, 32], yuzu: [55, 135, 0.74], mikan: [28, 80], daifuku: [0, 36, 0.56], honey: [48, 104, 0.70], muscat: [100, 152], plumhalf: [-75, 60], cherry: [-30, 36], strawberry: [0, 36, 0.58] };
-const isRipe = (kind: string, [, L, , hue]: Tone): boolean => {
-  const [from, to, least = 0] = RIPE[kind] ?? [0, 360];
-  return (((hue - from) % 360) + 360) % 360 <= to - from && L >= least;
-};
 const REST = ["peach", "honey", "muscat", "lychee", "persimmon", "plumhalf", "yuzu", "cherry", "strawberry", "blossom", "dango", "drop"];
 
 const YOUNG: Rgb = [0.10, 0.36, 0.05], TWIG: Rgb = [0.24, 0.12, 0.06];
@@ -66,7 +61,7 @@ const SECOND: Readonly<Record<string, (chance: Dice, tone: Tone) => Partial<Frui
 function fruitsOf(chance: Dice, tray: Tray, tones: readonly Tone[], isFirst: boolean): FruitRecipe[] {
   const taken = new Set<string>();
   return [...tray.slice(0, 6), [tray[1]![0], ...chance.mixed(["peach", "honey", "blossom", "muscat"])] as Tray[number]].map(([, ...from], i) => {
-    const order = i === 6 || isFirst || chance.next() < 0.6 ? from : chance.mixed(from), left = [...order, ...REST].filter((one) => !taken.has(one)), kind = left.find((one) => i === 6 || isRipe(one, tones[i]!)) ?? left[0]!;
+    const order = i === 6 || isFirst || chance.next() < 0.6 ? from : chance.mixed(from), left = [...order, ...REST].filter((one) => !taken.has(one)), kind = left.find((one) => i === 6 || isRipe(one, tones[i]![3])) ?? left[0]!;
     taken.add(kind);
     return { kind, seed: chance.whole(), leaf: kind === "mikan" || kind === "blossom" ? undefined : YOUNG, stalk: TWIG, ...SECOND[kind]?.(chance, tones[Math.min(i, 5)]!) };
   });
@@ -80,9 +75,11 @@ export function tea(seed: number): Look {
   const tray = seed === 0 ? TRAYS[0]! : chance.pick(TRAYS), wanted = tray.map(([[name, L, C, hue]]): Tone => [name, L + chance.sway(0.02), C, hue + chance.sway(7)]);
   const fruits = fruitsOf(chance, tray, wanted, seed === 0), stuff = { deep: 1.5, murk: 0.6, cloud: chance.between(0.6, 0.8), glow: 0 };
   const milk: Mark = { kind: "clouds", size: chance.between(0.45, 0.8), strength: 1.5, form: 1, speed: 1.2, ink: [1.5, 1.4, 1.25] }, petals: Mark = { kind: "flakes", size: seed === 0 ? 1.0 : chance.between(0.85, 1.2), strength: 0.95, form: 0.5, shine: 0, speed: 0.9, ink: rare ? [1.65, 1.65, 1.70] : seed === 0 ? [1.60, 1.08, 1.16] : chance.pick<Rgb>([[1.60, 1.08, 1.16], [1.62, 1.50, 1.44], [1.65, 1.35, 0.85], [1.55, 0.88, 0.98]]) };
+  const colours = mended(wanted, { moods, fruits, jelly: stuff, ground: { lights: LIGHTS } });
+  if (seed !== 0 && !areRipe(fruits, colours)) return tea(seed + 7919);
   return {
     title: start.title, rare, moods, ink: inksOf(moods, LIGHTS), fruits, kinds: FRUITS, dew: 0.45, marks: [seed !== 0 && !rare && chance.next() < 0.25 ? milk : petals], jelly: stuff,
-    colours: mended(wanted, { moods, fruits, jelly: stuff, ground: { lights: LIGHTS } }),
+    colours,
     ground: { material: tea_, grain: 1, gloss: 0, lights: LIGHTS, at: [chance.between(0, 30), seed === 0 ? 2.2 : chance.between(0, 30)], more: [start.of, start.before], inks: [start.second, start.shade] },
     lamp: { from: [(seed !== 0 && chance.next() < 0.35 ? 0.62 : -0.62) + chance.sway(0.08), 0.62, -0.60 + chance.sway(0.06)], window: [18, 17, 15.5], wall: [0.18, 0.155, 0.13], round: 0 },
   };

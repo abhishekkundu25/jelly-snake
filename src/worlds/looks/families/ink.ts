@@ -5,7 +5,7 @@ import type { FruitRecipe, Look, Mark } from "../../world";
 import { juice, type Rgb } from "../colour";
 import { dice, type Dice } from "../dice";
 import { mended, type Tone } from "../mend";
-import { isRipe } from "../ripe";
+import { areRipe, isRipe } from "../ripe";
 import { inksOf, moodOf } from "../seen";
 import { FRUITS } from "./ink-fruits";
 
@@ -26,11 +26,13 @@ const LIGHTS = 0.05;
 
 /** Pigments that belong together, each with what it was used for, the likeliest first. The ink of the snake is at the end. */
 type Box = readonly (readonly [Tone, ...string[]])[];
-const INK: Tone = ["ink", 0.735, 0.012, 265];
+const INK: Tone = ["ink", 0.700, 0.012, 265];
+/** Gold ink, for black paper. */
+const GILT: Tone = ["gold", 0.780, 0.140, 78];
 const BOXES: readonly Box[] = [
-  [[["vermilion", 0.610, 0.220, 30], "persimmon", "cherry"], [["peach", 0.807, 0.130, 16], "peach"], [["gamboge", 0.819, 0.173, 98], "yuzu", "pear"], [["young leaf", 0.760, 0.125, 128], "muscat", "apple"], [["indigo", 0.570, 0.145, 262], "blueberries"], [["plum", 0.561, 0.172, 337], "grape", "fig"], [INK]],
+  [[["vermilion", 0.610, 0.220, 30], "persimmon", "cherry"], [["peach", 0.825, 0.130, 16], "peach"], [["gamboge", 0.819, 0.173, 98], "yuzu", "pear"], [["young leaf", 0.760, 0.125, 128], "muscat", "apple"], [["indigo", 0.570, 0.145, 262], "blueberries"], [["plum", 0.561, 0.172, 337], "grape", "fig"], [INK]],
   [[["carmine", 0.570, 0.210, 12], "cherry", "pomegranate"], [["orpiment", 0.750, 0.170, 60], "mikan", "persimmon"], [["yuzu", 0.835, 0.173, 94], "yuzu", "lemon"], [["malachite", 0.775, 0.130, 138], "apple", "pear"], [["wisteria", 0.664, 0.140, 305], "grape"], [["azurite", 0.591, 0.129, 249], "blueberries"], [INK]],
-  [[["cinnabar", 0.600, 0.225, 26], "strawberry", "pomegranate"], [["apricot", 0.787, 0.130, 73], "plumhalf", "mikan", "orange"], [["rose", 0.789, 0.140, 348], "peach", "cherry"], [["celadon", 0.795, 0.122, 134], "muscat", "pear"], [["fig", 0.544, 0.174, 326], "fig", "grape"], [["dayflower", 0.584, 0.132, 261], "blueberries"], [INK]],
+  [[["cinnabar", 0.600, 0.225, 26], "strawberry", "pomegranate"], [["apricot", 0.787, 0.130, 73], "plumhalf", "mikan", "orange"], [["rose", 0.810, 0.140, 348], "peach", "cherry"], [["celadon", 0.795, 0.122, 134], "muscat", "pear"], [["fig", 0.544, 0.174, 326], "fig", "grape"], [["dayflower", 0.584, 0.132, 261], "blueberries"], [INK]],
 ];
 const REST = ["cherry", "persimmon", "peach", "pear", "grape", "muscat", "strawberry", "yuzu", "apple", "lemon", "orange", "fig", "pomegranate", "raspberry", "mikan", "plumhalf", "blueberries"];
 /** Leaves are one stroke of thin ink, with much green left in it. */
@@ -53,13 +55,14 @@ function fruitsOf(chance: Dice, box: Box, tones: readonly Tone[], isFirst: boole
 export function ink(seed: number): Look {
   const chance = dice(seed + 33), rare = seed !== 0 && chance.next() < 0.02, drawing = seed === 0 ? 0 : Math.floor(chance.next() * DRAWINGS.length), later = LATER.map((moods) => (seed === 0 ? moods[0]! : chance.pick(moods)));
   const [L, C, hue] = seed === 0 ? PAPERS[0]! : chance.pick(PAPERS), start = rare ? later.pop()! : moodOf([L + chance.sway(0.006), C, hue], DAY, AIR, 0.47), moods = rare ? [start, later[0]!, later[1]!, later[2]!, LATER[3]![0]!] : [start, ...later];
-  const box = seed === 0 ? BOXES[0]! : chance.pick(BOXES), wanted = box.map(([[name, L, C, hue]], i): Tone => (i === 6 ? [name, L, C, hue] : [name, L + chance.sway(0.02), C, hue + chance.sway(7)]));
+  const box = seed === 0 ? BOXES[0]! : chance.pick(BOXES), wanted = box.map(([[name, L, C, hue]], i): Tone => (i === 6 ? (rare ? GILT : INK) : [name, L + chance.sway(0.02), C, hue + chance.sway(7)]));
   const fruits = fruitsOf(chance, box, wanted, seed === 0), stuff = { deep: 1.5, murk: 0.55, cloud: chance.between(0.5, 0.65), glow: 0, shell: [2.4, 2.4, 2.2] as const };
-  const silk: Mark = { kind: "clouds", size: seed === 0 ? 0.55 : chance.between(0.4, 0.9), strength: 1, form: 1, shine: 0, speed: 0.8, ink: [0.9, 0.9, 0.95] }, leaf: Mark = { kind: "flakes", size: 0.42, strength: 1, shine: 1, speed: 0.7, ink: [1.9, 1.35, 0.45] };
+  const colours = mended(wanted, { moods, fruits, jelly: stuff, ground: { lights: LIGHTS } }), silk: Mark = { kind: "clouds", size: seed === 0 ? 0.55 : chance.between(0.4, 0.9), strength: 1, form: 1, shine: 0, speed: 0.8, ink: [0.9, 0.9, 0.95] }, leaf: Mark = { kind: "flakes", size: 0.42, strength: 1, shine: 1, speed: 0.7, ink: [0.95, 0.55, 0.12] };
+  if (seed !== 0 && !areRipe(fruits, colours)) return ink(seed + 7919);
   return {
     dew: 0.2, title: rare ? "gold leaf on black" : DRAWINGS[drawing]!, rare, moods, ink: inksOf(moods, LIGHTS), fruits, kinds: FRUITS, marks: rare ? [leaf] : [silk], jelly: stuff,
     // Ink stays grey, whatever the others need.
-    colours: [...mended(wanted, { moods, fruits, jelly: stuff, ground: { lights: LIGHTS } }).slice(0, 6), juice(INK[0], rare ? 0.80 : INK[1], INK[2], INK[3])],
+    colours: rare ? colours : [...colours.slice(0, 6), juice(...INK)],
     ground: { material: paper, grain: seed === 0 ? 0.48 : chance.between(0.42, 0.55), gloss: 0, at: [chance.between(0, 30), chance.between(0, 30)], more: [drawing, rare ? 0.4 : 0], inks: [[0.10, 0.11, 0.14], [2, 1.5, 0.6]], lights: LIGHTS },
     lamp: { from: [-0.62 + chance.sway(0.06), 0.66, -0.60 + chance.sway(0.06)], window: [18, 17.7, 17.2], wall: [0.17, 0.165, 0.165], round: 0 },
   };
