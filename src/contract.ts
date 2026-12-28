@@ -18,6 +18,8 @@ export interface Fruit {
   /** Index of the colour, see COLOURS in src/picture. */
   readonly colour: number;
   readonly big: boolean;
+  /** One in about thirty. Its colour is the rainbow. */
+  readonly rare: boolean;
 }
 
 export type GamePhase = "waiting" | "running" | "bitten" | "over";
@@ -38,6 +40,8 @@ export interface Truth {
   /** What one has: what the number shows. */
   readonly score: number;
   readonly best: number;
+  /** How hot the run is: 0 to 1 in eight steps, fading softly. */
+  readonly heat: number;
   /** Colour of each width of the body, from the head on. */
   readonly colours: readonly number[];
   readonly fruit: Fruit | null;
@@ -58,6 +62,10 @@ export type GameEvent =
   | { readonly kind: "escaped" }
   | { readonly kind: "bitten"; readonly against: "rim" | "self" }
   | { readonly kind: "over"; readonly score: number; readonly isBest: boolean; readonly missing: number }
+  /** The best is passed, once in a round, and only if there was one. */
+  | { readonly kind: "best" }
+  /** The snake is 25, 50, 75 or 100 long: another light. */
+  | { readonly kind: "place"; readonly step: 1 | 2 | 3 | 4 }
   | { readonly kind: "full" };
 
 /** A fruit on its way through the body. `at` is widths behind the head. */
