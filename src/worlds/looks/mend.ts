@@ -61,8 +61,11 @@ const darkest = (hue: number): number => {
 /** A blue at its full strength is that of a screen, and of no berry. */
 const strongest = (hue: number): number => 0.27 - 0.085 * Math.exp(-(((((((hue % 360) + 360) % 360) - 266) / 17) ** 2)));
 
-/** Moves the juices apart, a little at a time, until each can be told from the ground and from the others. */
-export function mended(wanted: readonly Tone[], rest: Judged): Colour[] {
+/**
+ * Moves the juices apart, a little at a time, until each can be told from the ground and from the others. `stronger` is how
+ * much stronger than wanted one may get: with a small one a soft set of colours stays soft.
+ */
+export function mended(wanted: readonly Tone[], rest: Judged, stronger = 1): Colour[] {
   const now = wanted.map((tone) => [...tone] as [string, number, number, number]);
   for (let round = 0; round < ROUNDS; round++) {
     const colours = now.map(tones), wrong = faults({ ...rest, colours }).filter(({ kind }) => kind !== "flesh");
@@ -79,7 +82,7 @@ export function mended(wanted: readonly Tone[], rest: Judged): Colour[] {
         if (kind === "juices") a[3] += 2 * turn, b[3] -= 2 * turn;
       }
     }
-    for (const tone of now) tone[1] = Math.max(darkest(tone[3]), Math.min(0.96, tone[1])), tone[2] = Math.max(0.03, Math.min(strongest(tone[3]), tone[2]));
+    for (const [i, tone] of now.entries()) tone[1] = Math.max(darkest(tone[3]), Math.min(0.96, tone[1])), tone[2] = Math.max(0.03, Math.min(strongest(tone[3]), wanted[i]![2] + stronger, tone[2]));
   }
   return now.map(tones);
 }

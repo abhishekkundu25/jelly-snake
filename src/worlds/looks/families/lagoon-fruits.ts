@@ -77,7 +77,7 @@ export const FRUITS: Kinds = {
         high: (out) => 0.02 - 0.13 * smooth(0.74, 0.62, out),
         face: (out, angle) => {
           const wavy = out + 0.008 * Math.sin(9 * angle + start);
-          return wavy < 0.67 ? { dye: mixed(own, [250, 255, 255], 0.72 + 0.18 * smooth(0.45, 0.67, wavy)), milk: 0.10 } : { dye: mixed([255, 253, 246], HUSK, smooth(0.90, 0.925, wavy)), milk: 0.8, matt: 0.35 };
+          return wavy < 0.67 ? { dye: mixed(own, [250, 255, 255], 0.42 + 0.30 * smooth(0.45, 0.67, wavy)), milk: 0.10 } : { dye: mixed([255, 253, 246], HUSK, smooth(0.90, 0.925, wavy)), milk: 0.8, matt: 0.35 };
         },
         skin: (_down, angle) => ({ dye: mixed(HUSK, [196, 150, 108], 0.5 + 0.5 * Math.sin(37 * angle)), milk: 0.75, matt: 0.7 }),
       }),
