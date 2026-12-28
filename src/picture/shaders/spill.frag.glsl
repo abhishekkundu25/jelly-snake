@@ -13,5 +13,5 @@ void main() {
     vec3 dye = exp(-0.9 * max(depth.rgb, 0.0) / max(depth.w, 0.2));
     sum += dye * smoothstep(0.0, 0.3, depth.w) + 0.35 * max(key.rgb - min(key.r, min(key.g, key.b)), 0.0);
   }
-  outColor = vec4(0.25 * sum * uLampColor, 1.0);
+  outColor = vec4(0.25 * sum, 1.0);
 }

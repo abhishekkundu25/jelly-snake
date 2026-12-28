@@ -1,52 +1,41 @@
 import * as THREE from "three";
 
-/** The light of the room. Jelly keeps its colours in all of them: most of what changes is the table and the dark around. */
-export interface Mood {
-  /** On the jelly. */
-  readonly lamp: readonly [number, number, number];
-  /** What the lamp does to the table. */
-  readonly pool: readonly [number, number, number];
-  /** What the jelly mirrors, and what little light there is besides the lamp. */
-  readonly room: readonly [number, number, number];
+export type Rgb = readonly [number, number, number];
+
+/** The dish and the light in it. */
+export interface Look {
+  readonly toLamp: Rgb;
+  /** The light of the lamp, and of all that is not the lamp. */
+  readonly lamp: Rgb;
+  readonly room: Rgb;
+  /** What the jelly mirrors: walls, and a large soft window. */
+  readonly wall: Rgb;
+  readonly window: Rgb;
+  /** What the dish throws back, light that comes through it from below, and how much of a mirror it is. */
+  readonly floor: Rgb;
+  /** What it throws back of light that jelly has coloured. */
+  readonly catch: Rgb;
+  readonly below: Rgb;
+  readonly gloss: number;
+  readonly table: Rgb;
 }
 
-/** The evening one begins with, and what one finds at 25, 50, 75 and 100. */
-export const MOODS: readonly Mood[] = [
-  { lamp: [3.3, 2.85, 2.3], pool: [1.0, 0.86, 0.72], room: [1.0, 1.0, 1.0] },
-  { lamp: [3.3, 2.6, 2.75], pool: [1.35, 0.55, 0.95], room: [1.25, 0.72, 1.0] },
-  { lamp: [2.8, 3.0, 3.2], pool: [0.35, 0.95, 1.45], room: [0.6, 1.0, 1.35] },
-  { lamp: [3.0, 3.1, 2.6], pool: [0.42, 1.35, 0.72], room: [0.7, 1.3, 0.95] },
-  { lamp: [3.6, 3.0, 2.3], pool: [2.1, 1.35, 0.45], room: [1.5, 1.15, 0.8] },
-];
+export const LOOKS: Readonly<Record<string, Look>> = {
+  /** Deep blue-black glass, on which nothing shines but what comes through the jelly. */
+  a: {
+    toLamp: [-0.45, 0.72, -0.62], lamp: [3.6, 3.3, 2.9], room: [1, 1, 1], wall: [0.030, 0.036, 0.055], window: [13, 12.6, 12],
+    floor: [0.0040, 0.0075, 0.021], catch: [0.13, 0.13, 0.15], below: [0, 0, 0], gloss: 0.08, table: [0.006, 0.007, 0.012],
+  },
+  /** Pale milk glass, lit from below. */
+  b: {
+    toLamp: [-0.45, 0.80, -0.55], lamp: [1.15, 1.05, 0.9], room: [1, 1, 1], wall: [0.10, 0.09, 0.08], window: [16, 15.5, 15],
+    floor: [0.30, 0.28, 0.25], catch: [0.36, 0.34, 0.31], below: [0.62, 0.56, 0.47], gloss: 0.08, table: [0.05, 0.035, 0.025],
+  },
+  /** White porcelain in the last sun of the day, which throws long colours over it. */
+  c: {
+    toLamp: [-0.62, 0.62, -0.60], lamp: [2.2, 2.0, 1.7], room: [1, 1, 1], wall: [0.16, 0.15, 0.17], window: [18, 17.5, 17],
+    floor: [0.45, 0.435, 0.42], catch: [0.46, 0.44, 0.43], below: [0, 0, 0], gloss: 0.10, table: [0.075, 0.020, 0.022],
+  },
+};
 
-/** Goes over from one mood to the next in so many seconds. */
-const TURNING = 5;
-
-export class Light {
-  readonly lamp = new THREE.Vector3();
-  readonly pool = new THREE.Vector3();
-  readonly room = new THREE.Vector3();
-  private from = 0;
-  private to = 0;
-  private done = 1;
-
-  constructor() {
-    this.mix();
-  }
-
-  turn(to: number): void {
-    if (to === this.to) return;
-    this.from = this.to, this.to = to, this.done = 0;
-  }
-
-  step(dt: number): void {
-    if (this.done === 1) return;
-    this.done = Math.min(1, this.done + dt / TURNING);
-    this.mix();
-  }
-
-  private mix(): void {
-    const a = MOODS[this.from]!, b = MOODS[this.to]!, f = this.done * this.done * (3 - 2 * this.done);
-    for (const name of ["lamp", "pool", "room"] as const) this[name].fromArray(a[name].map((value, i) => value + (b[name][i]! - value) * f));
-  }
-}
+export const vector = ([x, y, z]: Rgb): THREE.Vector3 => new THREE.Vector3(x, y, z);

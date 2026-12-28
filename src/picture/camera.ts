@@ -2,11 +2,11 @@ import * as THREE from "three";
 import type { Dish } from "../contract";
 import { RIM_HEIGHT, RIM_WIDTH } from "./dish";
 
-const FOV = 26;
+const FOV = 20;
 /** How steeply one looks down, for a wide picture and for an upright one. */
-const SLANT = { wide: 62, upright: 66 };
+const SLANT = { wide: 71, upright: 72 };
 /** What stays free around the dish, as a part of half the picture. */
-const FREE = { side: 0.985, top: 0.94, bottom: 0.985 };
+const FREE = { side: 0.992, top: 0.985, bottom: 0.985 };
 /** The hand points at the middle of the snake, not at the floor below it. */
 const HAND = 0.4;
 

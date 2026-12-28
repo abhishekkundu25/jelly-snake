@@ -19,13 +19,13 @@ const colour = (name: string, css: string, ...absorb: [number, number, number]):
 
 /** The fruits first, in the order in which `Fruit.colour` counts them, and the snake's own at the end. */
 export const COLOURS: readonly Colour[] = [
-  colour("cherry", "#ff1f3d", 0.05, 4.4, 2.9),
-  colour("orange", "#ff8a12", 0.01, 1.05, 5.4),
-  colour("lemon", "#ffd62a", 0.01, 0.24, 3.6),
-  colour("lime", "#7be32a", 1.35, 0.05, 3.8),
-  colour("blueberry", "#3f6bff", 3.3, 1.75, 0.02),
-  colour("grape", "#b04dff", 0.70, 3.4, 0.06),
-  colour("mint", "#35e6c4", 2.9, 0.05, 0.42),
+  colour("cherry", "#ff1f3d", 0.26, 4.6, 2.8),
+  colour("orange", "#ff8a12", 0.04, 1.20, 5.4),
+  colour("lemon", "#ffd62a", 0.03, 0.30, 4.0),
+  colour("lime", "#7be32a", 1.30, 0.14, 3.9),
+  colour("blueberry", "#3f6bff", 2.7, 1.85, 0.20),
+  colour("grape", "#b04dff", 0.95, 3.4, 0.36),
+  colour("mint", "#35e6c4", 2.9, 0.16, 0.55),
 ];
 
 /** How many of them are fruits. */

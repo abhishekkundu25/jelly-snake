@@ -108,30 +108,3 @@ export function eyesGeometry(): THREE.BufferGeometry {
   geometry.setIndex([...index, ...Array.from(index, (i) => i + count)]);
   return geometry;
 }
-
-/** A short bent stalk with a leaf, one high. `green` is 0 on the stalk and from 1 to 2 across the leaf. */
-export function stalkGeometry(): THREE.BufferGeometry {
-  const position: number[] = [], normal: number[] = [], green: number[] = [], index: number[] = [];
-  const ROUND = 8, UP = 7;
-  for (let i = 0; i <= UP; i++) for (let k = 0; k < ROUND; k++) {
-    const t = i / UP, angle = (2 * Math.PI * k) / ROUND, thick = 0.075 - 0.03 * t + 0.03 * t ** 6, x = 0.32 * t * t;
-    position.push(x + thick * Math.cos(angle), t - 0.12, thick * Math.sin(angle)), normal.push(Math.cos(angle), 0, Math.sin(angle)), green.push(0);
-    if (i < UP) {
-      const a = i * ROUND + k, b = i * ROUND + ((k + 1) % ROUND);
-      index.push(a, a + ROUND, b, b, a + ROUND, b + ROUND);
-    }
-  }
-  const ALONG = 12, ACROSS = 6, first = position.length / 3;
-  for (let i = 0; i <= ALONG; i++) for (let k = 0; k <= ACROSS; k++) {
-    const t = i / ALONG, v = (2 * k) / ACROSS - 1, wide = 0.34 * Math.sin(Math.PI * t ** 0.75) * (1 - 0.25 * t);
-    position.push(0.05 - 1.15 * t, 0.36 + 0.42 * t - 0.62 * t * t + 0.16 * Math.abs(v) * wide * 2, v * wide + 0.10 * t), normal.push(0.15 + 0.5 * t, 1, -0.35 * v), green.push(1.5 + v / 2);
-    if (i < ALONG && k < ACROSS) {
-      const a = first + i * (ACROSS + 1) + k, b = a + ACROSS + 1;
-      index.push(a, a + 1, b, b, a + 1, b + 1);
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  for (const [name, list, size] of [["position", position, 3], ["normal", normal, 3], ["green", green, 1]] as const) geometry.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
-  geometry.setIndex(index);
-  return geometry;
-}

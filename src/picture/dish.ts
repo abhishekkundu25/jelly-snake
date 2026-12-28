@@ -3,11 +3,11 @@ import type { Dish } from "../contract";
 
 /** The rim, from the floor up and over: how far outside of the dish, and how high. */
 const RIM: readonly (readonly [number, number])[] = [
-  [-0.10, 0], [0.02, 0.006], [0.10, 0.03], [0.17, 0.08], [0.23, 0.15], [0.29, 0.24], [0.35, 0.32], [0.42, 0.375], [0.50, 0.395], [0.58, 0.38], [0.65, 0.33], [0.70, 0.25], [0.73, 0.12], [0.74, -0.10], [0.74, -0.30],
+  [-0.06, 0], [0.01, 0.004], [0.05, 0.018], [0.09, 0.05], [0.12, 0.10], [0.15, 0.155], [0.185, 0.195], [0.23, 0.21], [0.275, 0.195], [0.31, 0.155], [0.33, 0.09], [0.335, -0.02], [0.335, -0.12],
 ];
 /** How high it is, and how far it reaches beyond the dish. */
-export const RIM_HEIGHT = 0.395, RIM_WIDTH = 0.74;
-const TABLE = -0.30, FAR = 60, TURNS = 24;
+export const RIM_HEIGHT = 0.21, RIM_WIDTH = 0.335;
+const TABLE = -0.12, FAR = 60, TURNS = 24;
 
 /** The dish with its rim, and the table around it, as one skin. */
 export function dishGeometry({ halfWidth, halfDepth, corner }: Dish): THREE.BufferGeometry {

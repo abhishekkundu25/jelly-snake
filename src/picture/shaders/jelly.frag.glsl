@@ -1,4 +1,5 @@
-// Jelly in the light of one lamp that stands behind it.
+// Jelly does not shine, light goes through it. It is as deep as the way through it is long, pale where that is short, bright on
+// the side away from the lamp, and a little cloudy, so that the lamp is caught in it.
 //
 // The snake is a clear skin with juice in it. No mesh stands for the juice, the fruit in it or the air: a line of sight is
 // carried over to the straight snake at rest, where all of them are formulas. Pieces, fruits and drops are one stuff through
@@ -15,12 +16,13 @@ uniform float uHeat; // how hot the run is
 uniform sampler2D uNear; // what the lamp sees first
 uniform bool uFine; // whether there is time for what is small
 
-// What every jelly takes from all light alike, which gives it depth.
-const float MURK = 2.0;
-const float IOR = 1.42, BEND = 1.20;
-
-// Yellow and green have so much more light than red and blue that they would drown their own depth in it.
-vec3 tamed(vec3 light) { return light / (1.0 + 0.55 * luminance(light)); }
+const float IOR = 1.40, BEND = 1.22;
+// How cloudy it is: what a width of it catches from the lamp.
+const float CLOUD = 0.42;
+// How deep the colours are: this many times what the dye says.
+const float DEEP = 1.6;
+// And what it takes from all colours alike, which makes it stand off a bright floor.
+const float MURK = 0.55;
 
 float fresnel(float cosI, float eta) {
   float g = eta * eta - 1.0 + cosI * cosI;
@@ -33,13 +35,12 @@ float fresnel(float cosI, float eta) {
 // What a line of light meets when it has left the jelly: the dish, or the room.
 vec3 outside(vec3 at, vec3 dir) {
   if (dir.y < -0.03) return floorAt(at.xz - dir.xz * (max(at.y, 0.0) / dir.y), 1.0);
-  return roomAt(dir, 2.0);
+  return roomAt(dir, 3.0);
 }
 
-// Wet: the lamp and the window in the skin.
-vec3 wetness(vec3 view, vec3 n, out float share) {
-  share = fresnel(max(-dot(view, n), 0.0), IOR);
-  return min(roomAt(reflect(view, n), 0.7), vec3(12.0));
+// The light that gets to a place inside, after so much jelly on the way from the lamp and from the floor.
+vec3 lightIn(vec3 takes, float fromLamp, float fromFloor, vec3 lampNow, vec3 under) {
+  return lampNow * exp(-takes * (0.30 + fromLamp)) + 0.8 * under * exp(-takes * (0.30 + fromFloor));
 }
 
 #ifdef SNAKE
@@ -64,7 +65,7 @@ vec4 between(sampler2D list, float x, int row) {
   return mix(texelFetch(list, ivec2(i, row), 0), texelFetch(list, ivec2(i + 1, row), 0), x - float(i));
 }
 
-vec3 rainbow(float x) { return exp(-vec3(3.2) * smoothstep(0.55, 0.0, abs(fract(x + vec3(0.0, 0.333, 0.667)) - 0.5))); }
+vec3 rainbow(float x) { return 0.12 + 0.88 * smoothstep(0.0, 1.0, 0.5 + 0.75 * cos(6.2832 * (x - vec3(0.0, 0.333, 0.667)))); }
 
 // The juice at a place: its dye, and how fresh it is.
 vec4 juiceAt(vec3 p, float room) { return textureLod(uDye, vec2(p.x / uReach, 0.5 + clamp(p.y / room, -1.0, 1.0) * 0.46), 0.0); }
@@ -88,7 +89,7 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   vec2 outer = vec2(wide, high) * 1.02;
   float reach = max(toWall(q.yz / outer, d.yz / outer), 0.02);
   bool down = inward.y < -0.01 && vWorld.y / -inward.y < reach + 0.05;
-  if (down) reach = vWorld.y / -inward.y;
+  if (down) reach = max(vWorld.y, 0.0) / -inward.y;
   vec3 far = vWorld + inward * reach, qFar = q + d * reach;
   vec3 farNormal = normalize(side * qFar.y / (outer.x * outer.x) + u * qFar.z / (outer.y * outer.y));
   vec3 beyond;
@@ -97,133 +98,110 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
     vec3 leaving = refract(inward, -farNormal, BEND);
     beyond = leaving == vec3(0.0) ? floorAt(far.xz, 2.0) : outside(far, leaving);
   }
+  vec3 skin = 0.30 * absorbOf(textureLod(uSkin, vec2(s / uSkinWidths, 0.5), 0.0).rgb);
+  vec3 lampNow = uLampColor * poolAt(vWorld.xz), under = floorAt(vWorld.xz, 3.0);
 
-  vec3 skin = absorbOf(textureLod(uSkin, vec2(s / uSkinWidths, 0.5), 0.0).rgb);
-  vec3 lampNow = uLampColor * mix(poolAt(vWorld.xz), 1.0, 0.65), spill = glowAt(vWorld.xz);
-  float facing = max(-dot(view, normal), 0.0), toLamp = dot(normal, uToLamp);
-
-  // The channel in which the juice runs. It ends round at the head and gets thin with the tail.
-  float cap = clamp((s + 0.42) / 0.62, 0.0, 1.0), end = clamp((uLength - s) / 0.9, 0.0, 1.0);
-  vec2 room = vec2(0.80 * wide, 0.78 * high) * sqrt(1.0 - (1.0 - cap) * (1.0 - cap)) * sqrt(1.0 - (1.0 - end) * (1.0 - end)) + 1e-3;
+  // The channel in which the juice runs. It ends round at both ends.
+  float cap = clamp((s + 0.44) / 0.62, 0.0, 1.0), end = clamp((uLength - s - 0.06) / 0.8, 0.0, 1.0);
+  vec2 room = vec2(0.84 * wide, 0.82 * high) * sqrt(1.0 - (1.0 - cap) * (1.0 - cap)) * sqrt(1.0 - (1.0 - end) * (1.0 - end)) + 1e-3;
   vec2 p = q.yz / room, way = d.yz / room;
-  float a = dot(way, way), b = dot(p, way), nearest = sqrt(max(dot(p, p) - b * b / max(a, 1e-4), 0.0));
+  float a = max(dot(way, way), 1e-4), b = dot(p, way), nearest = sqrt(max(dot(p, p) - b * b / a, 0.0));
   float soft = max(fwidth(nearest), 0.004), cover = 1.0 - smoothstep(1.0 - soft, 1.0 + soft, nearest);
-  float half2 = sqrt(max(1.0 - nearest * nearest, 0.0) / max(a, 1e-4)), enter = max(-b / max(a, 1e-4) - half2, 0.0), leave = min(-b / max(a, 1e-4) + half2, reach);
+  float half2 = sqrt(max(1.0 - nearest * nearest, 0.0) / a), enter = max(-b / a - half2, 0.0), leave = min(-b / a + half2, reach);
 
   vec4 wave = between(uWave, clamp(s / uReach, 0.0, 1.0) * (uRows - 1.01), 0);
   // The surface of the juice, which leans to the outside in a bend.
-  float level = 0.50 * room.y + wave.x, above = (q.z + d.z * enter) - level - wave.y * (q.y + d.y * enter), fall = d.z - wave.y * d.y;
+  float level = 0.62 * room.y + wave.x, above = (q.z + d.z * enter) - level - wave.y * (q.y + d.y * enter), fall = d.z - wave.y * d.y;
   bool top = above > 0.0;
-  float dry = 0.0;
-  if (top) {
-    float meets = enter + above / max(-fall, 1e-3);
-    dry = fall < 0.0 ? smoothstep(leave - 0.03, leave, meets) : 1.0;
-    enter = min(meets, leave);
-  }
-  float thick = max(leave - enter, 0.0);
+  if (top) enter = fall < 0.0 ? min(enter + above / max(-fall, 1e-3), leave) : leave;
+  float thick = max(leave - enter, 0.0) * cover;
   vec3 q0 = q + d * enter, q1 = q + d * leave;
-  vec3 wallIn = top ? normalize(vec3(0.0, -wave.y, 1.0)) : normalize(vec3(0.0, q0.yz / (room * room))), wallOut = normalize(vec3(0.0, q1.yz / (room * room)));
 
-  // The skin itself: clear, with a breath of its colour.
-  vec3 tint = exp(-0.42 * skin);
-  float clear = reach - cover * thick;
-  vec3 light = beyond * exp(-0.55 * skin * clear);
-  light += tint * (0.045 * lampNow * (0.35 + 0.65 * smoothstep(-0.6, 0.9, toLamp)) + 0.030 * spill) * (1.0 - exp(-2.6 * clear));
-
-  if (cover > 0.0) {
-    vec3 left = vec3(1.0), held = vec3(0.0);
-    float fresh = 0.0;
-    vec3 mean = vec3(0.0);
-    const int STEPS = 3;
-    float slice = thick / float(STEPS);
-    for (int i = 0; i < STEPS; i++) {
-      vec3 at = q0 + d * slice * (float(i) + 0.5);
-      // It is not the same all the way down.
-      vec3 stir = texture(uNoise, vec3(0.13 * at.xy, 0.25 * at.z + 0.04 * uClock)).rgb - 0.5;
-      vec4 dye = juiceAt(at + vec3(0.7, 0.22, 0.0) * stir, wide);
-      vec3 takes = absorbOf(dye.rgb);
-      fresh += dye.a / float(STEPS);
-      mean += takes / float(STEPS);
-      float deep = toWall(at.yz / room, lamp.yz / room);
-      left *= exp(-0.5 * takes * slice);
-      held += left * exp(-(takes + MURK) * (0.40 + 1.05 * deep)) * slice;
-      left *= exp(-0.5 * takes * slice);
-    }
-    // It is a lens: the lamp gathers on the side away from it.
-    float gathers = pow(max(-dot(wallOut, lamp), 0.0), 2.0) + 0.55 * pow(max(-dot(wallIn, lamp), 0.0), 2.0);
-    vec3 hot = exp(-0.36 * mean), body2 = exp(-0.95 * mean);
-    float burns = 1.0 + 0.9 * uHeat + 0.6 * fresh + 0.5 * wave.z;
-    vec3 body = beyond * left + lampNow * (0.55 * held + 0.62 * gathers * (1.0 - exp(-4.0 * thick)) * mix(body2, hot, 0.30));
-    body += (0.035 * spill + 0.018 * uLampColor * burns * burns) * body2 * (1.0 - exp(-3.0 * thick));
-    body += hot * uGush.y * exp(-0.35 * (s - uGush.x) * (s - uGush.x));
-
-#ifndef PLAIN
-    // Foam on the surface where it has been stirred.
-    if (uFine && top) {
-      float froth = texture(uNoise, vec3(q0.xy * 1.9, 0.2 * uClock)).g * 0.6 + texture(uNoise, vec3(q0.xy * 4.7, 0.6)).r * 0.4;
-      body = mix(body, (0.55 * hot + 0.12) * lampNow, 0.30 * smoothstep(0.62, 0.28, froth + 0.3 * (1.0 - wave.w)) * wave.w);
-    }
-#endif
-
-    // Fruit that swims in it.
-    for (int i = 0; i < uLumpCount; i++) {
-      vec4 lump = uLumps[i];
-      if (abs(lump.x - s) > 2.0) continue;
-      vec3 size = lump.y * vec3(1.02, 0.90, 0.84), o = (q - vec3(lump.x, 0.0, 0.0)) / size, w = d / size;
-      float aa = dot(w, w), bb = dot(o, w), off = sqrt(max(dot(o, o) - bb * bb / aa, 0.0)), blur = max(fwidth(off), 0.01);
-      float seen = 1.0 - smoothstep(1.0 - blur, 1.0 + blur, off);
-      if (seen <= 0.0) continue;
-      float meet = (-bb - sqrt(max(aa * (1.0 - off * off), 0.0))) / aa;
-      vec3 n = normalize((o + w * meet) / size), takes = absorbOf(uLumpDye[i]);
-      vec3 hue = lump.w > 0.5 ? rainbow(0.35 * (n.x + n.y) + 0.15 * uClock) : exp(-0.50 * takes);
-      float wrap = 0.5 + 0.5 * dot(n, lamp), under = pow(max(-dot(n, lamp), 0.0), 1.5);
-      vec3 flesh = lampNow * (0.05 + 0.42 * wrap * wrap) * hue + lampNow * 0.55 * under * sqrt(hue) + 0.5 * lump.z * hue;
-      vec3 out3 = n.x * t + n.y * side + n.z * u;
-      flesh += 0.07 * min(roomAt(reflect(inward, out3), 1.0), vec3(8.0));
-      flesh *= 1.0 - 0.6 * smoothstep(0.55, 1.0, off);
-      body = mix(body, flesh * exp(-0.30 * mean * max(meet - enter, 0.0)), 0.94 * seen);
-    }
+  // All that the light loses, and all that the cloud catches, along the way.
+  vec3 left = exp(-skin * min(enter, reach)), caught = CLOUD * 0.2 * (1.0 - exp(-2.0 * enter)) * lightIn(skin, 0.3, 0.6, lampNow, under), mean = vec3(0.0);
+  float fresh = 0.0;
+  const int STEPS = 4;
+  float slice = thick / float(STEPS);
+  vec3 lumpSeen = vec3(0.0);
+  float hasLump = 0.0, lumpAt = 1e3;
+  for (int i = 0; i < uLumpCount; i++) {
+    vec4 lump = uLumps[i];
+    if (abs(lump.x - s) > 2.0) continue;
+    vec3 size = lump.y * vec3(1.02, 0.90, 0.84), o = (q - vec3(lump.x, 0.0, 0.0)) / size, w = d / size;
+    float aa = dot(w, w), bb = dot(o, w), off = sqrt(max(dot(o, o) - bb * bb / aa, 0.0)), blur = max(fwidth(off), 0.01), seen = 1.0 - smoothstep(1.0 - blur, 1.0 + blur, off);
+    if (seen <= 0.0) continue;
+    float half3 = sqrt(max(1.0 - off * off, 0.0) / aa), meet = -bb / aa - half3;
+    vec3 n = normalize((o + w * meet) / size), n1 = normalize((o + w * (meet + 2.0 * half3)) / size), takes = lump.w > 0.5 ? -2.0 * log(rainbow(0.35 * (n.x + n.y) + 0.15 * uClock)) : absorbOf(uLumpDye[i]);
+    vec3 passed = exp(-1.5 * takes * half3);
+    float focus = pow(max(-dot(n1, lamp), 0.0), 2.0);
+    // A fruit is firmer than the juice: cloudier, and with a skin of its own.
+    lumpSeen = beyond * passed + lampNow * (0.42 * exp(-0.7 * takes) * (0.35 + 0.65 * smoothstep(-0.7, 0.9, dot(n, lamp))) + 0.65 * focus * exp(-1.0 * takes)) + 0.35 * lump.z * lampNow * exp(-0.8 * takes);
+    lumpSeen *= 1.0 - 0.65 * smoothstep(0.62, 1.0, off);
+    vec3 out3 = n.x * t + n.y * side + n.z * u;
+    lumpSeen += 0.05 * min(roomAt(reflect(inward, out3), 1.5), vec3(6.0));
+    hasLump = seen, lumpAt = meet;
+  }
+  for (int i = 0; i < STEPS; i++) {
+    float far2 = enter + slice * (float(i) + 0.5);
+    vec3 at = q + d * far2;
+    // It is not the same all the way down.
+    vec3 stir = texture(uNoise, vec3(0.13 * at.xy, 0.25 * at.z + 0.04 * uClock)).rgb - 0.5;
+    vec4 dye = juiceAt(at + vec3(0.7, 0.22, 0.0) * stir + vec3(0.13 * (float(i) - 1.5), 0.0, 0.0), wide);
+    vec3 takes = absorbOf(dye.rgb) * (DEEP + 0.5 * stir.z) + MURK;
+    float isBefore = mix(1.0, smoothstep(0.0, 0.05, lumpAt - far2), hasLump);
+    fresh += dye.a / float(STEPS), mean += takes / float(STEPS);
+    vec3 half4 = exp(-0.5 * takes * slice * isBefore);
+    left *= half4;
+    caught += isBefore * left * CLOUD * slice * lightIn(takes, toWall(at.yz / room, lamp.yz / room), max(at.z + high, 0.0), lampNow, under);
+    left *= half4;
+  }
+  // It is a lens: what comes through from the lamp gathers on the side away from it.
+  vec3 wallOut = normalize(vec3(0.0, q1.yz / (room * room)));
+  float gathers = pow(max(-dot(wallOut, lamp), 0.0), 2.5) * (1.0 - exp(-5.0 * thick)) * (1.0 - hasLump);
+  vec3 light = mix(beyond, lumpSeen, hasLump) * left + caught;
+  light += 0.45 * lampNow * gathers * exp(-mean * (0.35 + 0.55 * thick)) * (1.0 + 0.5 * fresh);
+  light += (0.10 * uHeat * uHeat + 0.05 * fresh * uHeat + uGush.y * exp(-0.35 * (s - uGush.x) * (s - uGush.x))) * lampNow * exp(-0.8 * mean) * (1.0 - exp(-3.0 * thick));
 
 #ifndef PLAIN
-    // Air in it. Each bubble is a bright rim and a glint.
-    if (uFine) {
-      int bin = int(q0.x * 2.0);
-      for (int i = 0; i < 9; i++) {
-        ivec2 where = ivec2(bin + i / 3 - 1, i % 3);
-        if (where.x < 0) continue;
-        vec4 air = texelFetch(uAir, where, 0);
-        if (air.w <= 0.0) continue;
-        vec3 o = air.xzy - q;
-        float along = dot(o, d);
-        vec3 closest = d * along - o;
-        float r = length(closest) / air.w, blur = clamp(pixel / air.w, 0.05, 0.6);
-        if (r > 1.0 + blur) continue;
-        vec3 n = normalize(closest / air.w - d * sqrt(max(1.0 - r * r, 0.0)));
-        float edge = 1.0 - smoothstep(1.0 - blur, 1.0 + blur, r), rim = smoothstep(0.45, 0.95, r);
-        float glint = smoothstep(0.80, 0.96, dot(n, normalize(lamp - d)));
-        vec3 shell = lampNow * (0.35 * rim * hot + 0.9 * smoothstep(0.2, 0.9, dot(n, -lamp)) * rim * hot + 2.4 * glint);
-        body = mix(body, body * 0.72 + shell, edge * mix(0.5, 0.95, rim));
-      }
+  // Air in it. Each bubble is a dark rim with a bright one inside, and a glint.
+  if (uFine && cover > 0.0) {
+    int bin = int(q0.x * 2.0);
+    for (int i = 0; i < 9; i++) {
+      ivec2 where = ivec2(bin + i / 3 - 1, i % 3);
+      if (where.x < 0) continue;
+      vec4 air = texelFetch(uAir, where, 0);
+      if (air.w <= 0.0) continue;
+      vec3 o = air.xzy - q;
+      float along = dot(o, d);
+      vec3 closest = d * along - o;
+      float r = length(closest) / air.w, blur = clamp(pixel / air.w, 0.05, 0.6);
+      if (r > 1.0 + blur) continue;
+      vec3 n = normalize(closest / air.w - d * sqrt(max(1.0 - r * r, 0.0)));
+      float edge = 1.0 - smoothstep(1.0 - blur, 1.0 + blur, r), rim = smoothstep(0.45, 0.95, r);
+      vec3 shell = lampNow * exp(-0.35 * mean) * (0.55 * smoothstep(0.2, 0.9, dot(n, -lamp)) * rim + 1.3 * smoothstep(0.80, 0.96, dot(n, normalize(lamp - d))));
+      light = mix(light, light * (1.15 - 0.55 * rim) + shell, edge);
     }
+  }
 #endif
 
-    body = tamed(body);
-    // The wet edge of the juice, and the lamp in it.
-    vec3 wallWorld = wallIn.y * side + wallIn.z * u;
-    float across = max(-dot(inward, wallWorld), 0.0);
-    body += min(roomAt(reflect(inward, wallWorld), 1.6), vec3(8.0)) * (top ? 0.06 + 0.5 * pow(1.0 - across, 4.0) : 0.05);
-    float rim = smoothstep(0.80, 0.985, nearest);
-    body *= 1.0 - 0.45 * rim;
-    body += hot * lampNow * 0.35 * smoothstep(0.90, 0.985, nearest) * (0.4 + 0.6 * smoothstep(-0.3, 0.8, dot(wallIn, lamp)));
-    light = mix(light, body * exp(-0.25 * skin * enter), cover * (1.0 - dry));
+  // The wall between the juice and the skin: a fine dark line, and a bright one inside it.
+  float rim = smoothstep(0.86, 0.985, nearest) * cover;
+  light *= 1.0 - 0.30 * rim;
+  vec3 wallWorld = top ? normalize(u - wave.y * side) : normalize(side * q0.y / (room.x * room.x) + u * q0.z / (room.y * room.y));
+  light += 0.014 * cover * min(roomAt(reflect(inward, wallWorld), 4.0), vec3(5.0));
+
+  // The part of the eyes that is sunk in.
+  if (s < 1.4) for (int i = 0; i < 2; i++) {
+    vec3 o = vWorld - uEyes[i].xyz;
+    float along = -dot(o, inward), off = length(o + inward * along) / uEyes[i].w, blur = max(fwidth(off), 0.01), meet = along - sqrt(max(1.0 - off * off, 0.0)) * uEyes[i].w;
+    if (off > 1.0 + blur || along < 0.0) continue;
+    vec3 n = normalize(o + inward * meet);
+    light = mix(light, eyeSeen(i, n, inward, vWorld) * exp(-1.6 * skin * max(meet, 0.0)), 1.0 - smoothstep(1.0 - blur, 1.0 + blur, off));
   }
 
-  // Away from the lamp the skin glows in its colour, and where it turns away from the eye it gets dark, which keeps one coil
-  // apart from the next.
-  float turn = 1.0 - facing;
-  light += tint * lampNow * 0.16 * pow(max(-dot(normal, uToLamp), 0.0), 1.5) * smoothstep(0.3, 0.9, turn);
-  light *= 1.0 - 0.72 * smoothstep(0.62, 0.98, turn) * (1.0 - 0.5 * smoothstep(0.1, 0.8, toLamp));
-  return light;
+  // At the edge light goes astray: darker, but in the colour, which keeps one coil apart from the next.
+  float turn = 1.0 - max(-dot(view, normal), 0.0), edge = smoothstep(0.55, 1.0, turn);
+  return light * exp(-(0.45 * mean * step(0.001, thick) + 0.8 * skin + 0.55) * edge);
 }
 #else
 in vec4 vDye;
@@ -234,47 +212,40 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   vec4 back = textureLod(uBack, gl_FragCoord.xy / uScreen, 0.0);
   float chord = clamp(back.w - distance(vWorld, uEye), 0.02, 2.5);
   vec3 inward = refract(view, normal, 1.0 / BEND), farNormal = length(back.xyz) > 0.3 ? normalize(back.xyz) : inward;
-  float reach = inward.y < -0.01 ? min(chord, vWorld.y / -inward.y) : chord;
-  vec3 far = vWorld + inward * reach, takes = absorbOf(vDye.rgb);
+  float reach = inward.y < -0.01 ? min(chord, max(vWorld.y, 0.0) / -inward.y) : chord;
+  vec3 far = vWorld + inward * reach, takes = DEEP * absorbOf(vDye.rgb) + MURK;
 #ifndef PIECE
-  takes *= 1.6;
+  takes *= 1.8;
 #endif
-  vec3 lampNow = uLampColor * mix(poolAt(vWorld.xz), 1.0, 0.65), spill = glowAt(vWorld.xz);
+  vec3 lampNow = uLampColor * poolAt(vWorld.xz), under = floorAt(vWorld.xz, 3.0);
   vec3 leaving = refract(inward, -farNormal, BEND), beyond = leaving == vec3(0.0) || far.y < 0.05 ? floorAt(far.xz, 0.5) : outside(far, leaving);
-  vec3 left = vec3(1.0), held = vec3(0.0);
+  vec3 left = vec3(1.0), caught = vec3(0.0);
   const int STEPS = 3;
   float slice = reach / float(STEPS);
   for (int i = 0; i < STEPS; i++) {
     vec3 at = vWorld + inward * slice * (float(i) + 0.5);
     float deep = max(textureLod(uNear, mapUv(at.xz - uToLamp.xz / uToLamp.y * at.y), 0.0).w - at.y, 0.0) / uToLamp.y;
     left *= exp(-0.5 * takes * slice);
-    held += left * exp(-(takes + MURK) * (0.40 + 1.05 * deep)) * slice;
+    caught += left * CLOUD * slice * lightIn(takes, deep, max(at.y, 0.0), lampNow, under);
     left *= exp(-0.5 * takes * slice);
   }
-  vec3 hot = exp(-0.36 * takes), deepHue = exp(-0.95 * takes);
-  float gathers = pow(max(-dot(farNormal, uToLamp), 0.0), 2.0) + 0.5 * pow(max(-dot(normal, uToLamp), 0.0), 2.0);
-  vec3 light = beyond * left + lampNow * (0.50 * held + 0.50 * gathers * (1.0 - exp(-4.0 * reach)) * mix(deepHue, hot, 0.35));
-  light += (0.035 * spill + 0.035 * uLampColor) * deepHue * (1.0 - exp(-3.0 * reach));
+  float gathers = pow(max(-dot(farNormal, uToLamp), 0.0), 2.5) * (1.0 - exp(-5.0 * reach));
+  vec3 light = beyond * left + caught + 0.55 * lampNow * gathers * exp(-takes * (0.35 + 0.55 * reach));
   float turn = 1.0 - max(-dot(view, normal), 0.0);
-  light = tamed(light) * (1.0 - 0.55 * smoothstep(0.55, 0.98, turn));
-  light += hot * lampNow * 0.10 * smoothstep(0.70, 0.98, turn) * smoothstep(-0.2, 0.8, dot(normal, uToLamp));
-  return light;
+  return light * exp(-(0.45 * takes + 0.4) * smoothstep(0.55, 1.0, turn) * (1.0 - exp(-6.0 * reach)));
 }
 #endif
 
 void main() {
   vec3 view = vWorld - uEye;
-  float away = length(view), pixel = max(length(dFdx(vWorld)), length(dFdy(vWorld)));
-  view /= away;
+  float pixel = max(length(dFdx(vWorld)), length(dFdy(vWorld)));
+  view = normalize(view);
   vec3 normal = normalize(vNormal);
-#if defined(SNAKE) && !defined(PLAIN)
-  // Nothing that was poured is quite even.
-  vec3 uneven = texture(uNoise, vRest * vec3(0.16, 0.22, 0.22)).rgb - 0.5;
-  normal = normalize(normal + 0.10 * uneven);
-#endif
   if (dot(normal, view) > -0.05) normal = normalize(normal - (dot(normal, view) + 0.05) * view);
   vec3 light = jelly(view, normal, pixel);
-  float share;
-  vec3 mirrored = wetness(view, normal, share);
-  outColor = developed(max(light * (1.0 - share) + mirrored * share * 1.7, 0.0));
+  vec3 off = reflect(view, normal);
+  float share = fresnel(max(-dot(view, normal), 0.0), IOR);
+  // A jelly beside it is mirrored as well, or its skin would shine where two of them touch.
+  vec3 mirrored = off.y < 0.0 ? floorAt(vWorld.xz + off.xz * 0.5, 2.0) : roomAt(off, 1.0);
+  outColor = developed(max(light * (1.0 - share) + min(mirrored, vec3(9.0)) * share, 0.0));
 }

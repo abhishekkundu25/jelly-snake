@@ -1,8 +1,8 @@
-// Two eyes, each a ball that sits in the head.
+// Two eyes, each a ball that is half sunk into the head.
 in vec3 position;
 in float which;
 uniform mat4 uViewProjection;
-uniform vec4 uEyes[2]; // the middle and the radius
+uniform vec4 uEyes[2];
 out vec3 vBall;
 out vec3 vWorld;
 flat out int vWhich;
