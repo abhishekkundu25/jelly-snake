@@ -26,16 +26,20 @@ export function blend(across: number, up: number, out: Float32Array | number[] =
   return out;
 }
 
-/** Smooth weights of four slices in a row, `part` of the way from the second to the third, and how they change. */
+/**
+ * Weights of four slices in a row for a place `t` of the way from the second to the third, and how they change.
+ * A curve that passes near the slices and not through them, so that a sharp turn stays round.
+ */
 export function smooth(t: number, weight: number[], change: number[]): void {
-  weight[0] = 0.5 * t * (t * (2 - t) - 1);
-  weight[1] = 0.5 * (t * t * (3 * t - 5) + 2);
-  weight[2] = 0.5 * t * (t * (4 - 3 * t) + 1);
-  weight[3] = 0.5 * t * t * (t - 1);
-  change[0] = 0.5 * (t * (4 - 3 * t) - 1);
-  change[1] = 0.5 * t * (9 * t - 10);
-  change[2] = 0.5 * (t * (8 - 9 * t) + 1);
-  change[3] = 0.5 * t * (3 * t - 2);
+  const s = 1 - t;
+  weight[0] = (s * s * s) / 6;
+  weight[1] = (3 * t * t * t - 6 * t * t + 4) / 6;
+  weight[2] = (3 * s * s * s - 6 * s * s + 4) / 6;
+  weight[3] = (t * t * t) / 6;
+  change[0] = -0.5 * s * s;
+  change[1] = 1.5 * t * t - 2 * t;
+  change[2] = 2 * s - 1.5 * s * s;
+  change[3] = 0.5 * t * t;
 }
 
 /** Slices and weights for the place `u` slices behind the nose of a snake with `last` as its last slice. */
@@ -44,10 +48,14 @@ export function place(u: number, last: number, slices: Uint32Array | number[], w
   smooth(u - j, weight, change);
   for (let k = 0; k < 4; k++) slices[k] = Math.min(last, Math.max(0, j - 1 + k));
   // Beyond an end the snake goes straight on.
-  for (const [list] of [[weight], [change]] as const) {
-    if (j === 0) list[1]! += 2 * list[0]!, list[2]! -= list[0]!, list[0] = 0;
-    if (j === last - 1) list[2]! += 2 * list[3]!, list[1]! -= list[3]!, list[3] = 0;
-  }
+  if (j === 0) fold(weight, 0, 1, 2), fold(change, 0, 1, 2);
+  if (j === last - 1) fold(weight, 3, 2, 1), fold(change, 3, 2, 1);
+}
+
+function fold(list: number[], beyond: number, end: number, before: number): void {
+  list[end]! += 2 * list[beyond]!;
+  list[before]! -= list[beyond]!;
+  list[beyond] = 0;
 }
 
 function writeTable(kernel: Kernel, table: number, radius: number, along: number, outward: number): void {

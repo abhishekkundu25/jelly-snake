@@ -10,7 +10,7 @@ const [name, query, seconds = "6", from = "0", every = "2"] = process.argv.slice
 const folder = ".shots/body";
 mkdirSync(folder, { recursive: true });
 // Its own server, which does not load the page again when somebody saves a file.
-const server = await createServer({ server: { port: 5221, hmr: false, watch: null }, logLevel: "error" });
+const server = await createServer({ server: { port: 0, hmr: false, watch: null }, logLevel: "error" });
 await server.listen();
 const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 960, height: 640 } });
 page.on("pageerror", (e) => console.log(e.message));

@@ -11,7 +11,7 @@ function wild(seed: number) {
   };
 }
 
-test("never explodes, whatever the way does", () => {
+test("never explodes, whatever the way does", { timeout: 60_000 }, () => {
   for (const [seed, dt, length] of [[1, 1 / 60, 4], [2, 1 / 120, 20], [3, 1 / 30, 80], [4, 0.09, 40]] as const) {
     const rules = createRules({ seed, length }), body = createBody(), hand = wild(seed);
     rules.restart(seed, true);

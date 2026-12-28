@@ -386,8 +386,10 @@ unsafe fn ground(chain: &Chain) {
                 }
             }
             let (far, out) = rim(c);
-            if far > -1.3 {
-                let plane = c.dot(out) - far;
+            if far > -1.3 || chain.grip > 0.0 {
+                // What flies stays further inside the higher it is, because one looks from above.
+                let lean = if chain.grip > 0.0 { 0.25 * (c.y() - 0.6).max(0.0) } else { 0.0 };
+                let plane = c.dot(out) - far - lean;
                 if let Some(answer) = s.answer(x, &s.heights(x, out, &BLEND), plane, &BLEND) {
                     let speed = s.mean(|i| SPEED[i], &answer).dot(out);
                     if speed > 0.7 {
@@ -512,10 +514,11 @@ pub extern "C" fn run(steps: u32, dt: f32) {
             }
             for chain in &LIST[..chains] {
                 let first = 9 * chain.first as usize;
+                let most = if chain.grip > 0.0 { LOOSE } else { MOST };
                 for i in first..first + 9 * chain.slices as usize {
                     let v = (X[i] - PREV[i]) * V::new(1.0 / dt, 1.0 / dt, 1.0 / dt, 0.0);
                     let fast = v.dot(v);
-                    SPEED[i] = if fast < MOST * MOST { v } else if fast.is_finite() { v * (MOST / length(v)) } else { V::ZERO };
+                    SPEED[i] = if fast < most * most { v } else if fast.is_finite() { v * (most / length(v)) } else { V::ZERO };
                 }
             }
         }
@@ -524,5 +527,7 @@ pub extern "C" fn run(steps: u32, dt: f32) {
 
 /// Nothing is ever faster than this, in widths a second.
 const MOST: f32 = 60.0;
+/// And no fruit or piece faster than this.
+const LOOSE: f32 = 22.0;
 
 pub static mut ORDER: [u32; 2 * SLICES] = [0; 2 * SLICES];

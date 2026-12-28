@@ -73,6 +73,7 @@ export function createBody(): SnakeBody {
   const shiver = new Float32Array(3 * (LONGEST + 1)), felt = new Float32Array(3);
   let letting = { next: 0, every: 0, whole: 0, isOn: false };
   let chance = 1;
+  let swum = 0, stroke = 1;
 
   const free: Small[] = [];
   const smalls: Small[] = [];
@@ -268,6 +269,15 @@ export function createBody(): SnakeBody {
       } else if (event.kind === "escaped") felt[0]! += side * feel.free.side;
       else if (event.kind === "best") felt[0]! += side * feel.feast.up, (felt[1]! += feel.feast.up);
     }
+    swum += truth.head.speed * dt;
+    if (swum > feel.stroke.every) {
+      swum -= feel.stroke.every;
+      stroke = -stroke;
+      const much = 0.7 + 0.6 * random();
+      felt[0]! += stroke * much * feel.stroke.side;
+      felt[1]! += much * feel.stroke.up;
+      felt[2]! += much * feel.stroke.along;
+    }
     const turned = Math.atan2(Math.sin(truth.head.heading - wasHeading), Math.cos(truth.head.heading - wasHeading)) / dt;
     const shift = (feel.pace * dt) / CELL, stay = Math.exp((-feel.pace * dt) / feel.dies);
     for (let i = cells; i >= 0; i--) {
@@ -339,7 +349,7 @@ export function createBody(): SnakeBody {
     small.size.fill(fruit.radius);
     const ax = Math.cos(small.turn), az = Math.sin(small.turn), up = isFalling ? FEEL.fruit.from : 0;
     for (let k = 0; k < 27; k++) {
-      const s = (Math.floor(k / 9) - 1) * fruit.radius, w = ((k % 3) - 1) * fruit.radius, at = 4 * (9 * small.first + k);
+      const s = (1 - Math.floor(k / 9)) * fruit.radius, w = ((k % 3) - 1) * fruit.radius, at = 4 * (9 * small.first + k);
       X[at] = fruit.x + ax * s - az * w;
       X[at + 1] = Math.floor((k % 9) / 3) * fruit.radius + up;
       X[at + 2] = fruit.z + az * s + ax * w;
@@ -347,7 +357,7 @@ export function createBody(): SnakeBody {
     }
     weighSmall(small);
     for (let s = 0; s < 3; s++) {
-      const g = GUIDE * (small.first + s), x = fruit.x + ax * (s - 1) * fruit.radius, z = fruit.z + az * (s - 1) * fruit.radius;
+      const g = GUIDE * (small.first + s), x = fruit.x + ax * (1 - s) * fruit.radius, z = fruit.z + az * (1 - s) * fruit.radius;
       const pull = (TWO_PI * FEEL.fruit.pull) ** 2;
       guides.set([x, z, x, z, -az, ax, pull, pull, 1.5, 1, 0, 0, 200], g);
     }
