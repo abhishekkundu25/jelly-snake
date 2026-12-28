@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import type { GameEvent, Rules } from "../src/contract";
+import { curl, CURLS } from "./curls";
 import { createHand, type Hand, type ToTable } from "../src/hand";
 import { createRules, wrap } from "../src/rules";
 
@@ -70,12 +71,12 @@ test("a pointer led just in front of the head leads it, however slowly", () => {
   const { rules, go } = table();
   let x = 0, z = 0;
   go(2.4, ({ truth: { head } }, hand, now) => {
-    const angle = now / 700;
+    const angle = now / 450;
     x = head.x + Math.cos(angle) * 1.5;
     z = head.z + Math.sin(angle) * 1.5;
     hand.mouse(x * POINTS, z * POINTS, now);
   });
-  expect(Math.abs(wrap(rules.truth.head.heading - 2400 / 700))).toBeLessThan(0.35);
+  expect(Math.abs(wrap(rules.truth.head.heading - 2400 / 450))).toBeLessThan(0.35);
 });
 
 test("a pointer beyond the edge leads along it", () => {
@@ -154,13 +155,18 @@ test("a loop to something behind leaves room beside the own neck", () => {
   expect(off(rules, -9, -1)).toBeLessThan(0.2);
 });
 
-test("nobody can bite their own neck, however they turn", () => {
-  for (const turn of [3, 6, 9, 12, 20]) {
-    const rules = createRules({ seed: 3, length: 6 });
-    rules.restart(3, true);
-    let angle = 0;
-    for (let i = 0; i < 400; i++) rules.step(PICTURE, { x: Math.cos((angle += turn * PICTURE)), z: Math.sin(angle) });
-    expect(rules.truth.phase).toBe("running");
+test("whoever rolls up gets out by steering, or it ends: nobody stays in there", async () => {
+  const run = await curl(new URL("..", import.meta.url).pathname);
+  for (const name of Object.keys(CURLS))
+    for (let length = 5; length < 15; length += 1) for (const amount of [0, 0.25, 0.5, 0.75, 1]) expect(run(name, length, amount).stays, `${name}, ${length} long, ${amount}`).toBeLessThan(2);
+});
+
+test("a snake that nobody steers ends at the edge", () => {
+  for (const [x, z] of [[8, 0], [3, 6], [2, -4]] as const) {
+    const { rules, go, at } = table();
+    at(x, z);
+    go(4);
+    expect(rules.truth.phase).not.toBe("running");
   }
 });
 

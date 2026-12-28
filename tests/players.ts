@@ -4,6 +4,7 @@ import { createHand, type ToTable } from "../src/hand/index.ts";
 import { clampInto, fromEdge } from "../src/rules/dish.ts";
 import { createRules, NUMBERS, wrap } from "../src/rules/index.ts";
 import { createRandom } from "../src/rules/random.ts";
+import { createStay } from "./curls.ts";
 import { measureRoom, type Room } from "../src/rules/room.ts";
 
 const PICTURE = 1 / 60, GLANCE = 1 / 30, LONGEST = 400;
@@ -159,10 +160,10 @@ export const LAZY: Record<string, (seed: number) => Aim> = {
   "wild mouse": wild,
 };
 
-export interface Round { readonly seconds: number; readonly score: number; readonly bites: number[]; readonly feast: number; readonly against: string; readonly passed: boolean }
+export interface Round { readonly seconds: number; readonly score: number; readonly bites: number[]; readonly feast: number; readonly against: string; readonly passed: boolean; readonly stays: number }
 
 export function play(aim: Aim, seed: number, aspect = 1.6): Round {
-  const rules = createRules({ seed, aspect }), hand = createHand(), bites: number[] = [];
+  const rules = createRules({ seed, aspect }), hand = createHand(), bites: number[] = [], stay = createStay();
   let feast = Infinity, against = "nothing", passed = false, time = 0;
   rules.restart(seed, true);
   hand.mouse(0, 0, 0);
@@ -174,8 +175,9 @@ export function play(aim: Aim, seed: number, aspect = 1.6): Round {
       if (event.kind === "bitten") ({ against } = event);
       if (event.kind === "best") passed = true;
     }
+    stay.see(rules, time);
   }
-  return { seconds: time, score: rules.truth.score, bites, feast, against, passed };
+  return { seconds: time, score: rules.truth.score, bites, feast, against, passed, stays: stay.longest };
 }
 
 export const middle = (values: readonly number[], part = 0.5) => [...values].sort((a, b) => a - b)[Math.floor((values.length - 1) * part)]!;
@@ -195,7 +197,7 @@ if (import.meta.main) {
       score: middle(all.map((r) => r.score)), top: Math.max(...all.map((r) => r.score)), rim: all.filter((r) => r.against === "rim").length, self: all.filter((r) => r.against === "self").length,
       "first bite": +middle(all.map((r) => r.bites[0] ?? 99)).toFixed(1), "in 10 s": middle(all.map((r) => r.bites.filter((at) => at < 10).length)),
       gap: +middle(gaps.length ? gaps : [99]).toFixed(1), "gap 95%": +middle(gaps.length ? gaps : [99], 0.95).toFixed(1), "over 6 s": `${((100 * gaps.filter((gap) => gap > 6).length) / (gaps.length || 1)).toFixed(1)}%`,
-      feast: Math.round(middle(all.map((r) => r.feast))), "new best in 5": `${Math.round((100 * news) / Math.floor(rounds / 5))}%`,
+      "stays 2 s": all.filter((r) => r.stays > 2).length, feast: Math.round(middle(all.map((r) => r.feast))), "new best in 5": `${Math.round((100 * news) / Math.floor(rounds / 5))}%`,
     };
   }
   console.table(table);

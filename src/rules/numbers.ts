@@ -21,6 +21,8 @@ export const NUMBERS = {
     /** One in so many is a rainbow, but none of the first ones. */
     rare: 30,
     rareAfter: 6,
+    /** So far from the edges they lie if there is room, beside what every fruit needs. */
+    inside: 1.9,
     /** The first lies so far ahead. */
     first: 5.5,
     /** So far one swims to a fruit: the first few, and later. */
@@ -36,6 +38,8 @@ export const NUMBERS = {
     /** So deep and so long is a bite. */
     deep: 0.35,
     long: 0.28,
+    /** At an edge there is a little more time to turn away. */
+    longAtEdge: 0.4,
     /** Nothing gets in further than this. */
     stop: 0.44,
     /** Sine of the steepest angle at which the head slides off by itself. */
@@ -47,14 +51,17 @@ export const NUMBERS = {
     /** Whoever pushes so hard that less than `stuck` of the speed is left is bitten after a while too. */
     stuck: 0.4,
     stuckLong: 0.6,
-    /** So quickly the head is led along by what it slides on, if nobody steers. Radians a second. */
+    /** So quickly the head is led along by what it slides on, if nobody steers, in radians a second, and up to which sine of the angle. */
     leads: 4,
+    leadsTo: 0.6,
     /** The snake cannot touch what lies less than this behind its head. */
     neck: 2.2,
-    /** Nobody bites their own neck: up to here behind the head it is only pressed, and leads the head along. */
-    soft: 9,
-    /** Radians a second by which it does, more than anybody can steer against. */
-    softLeads: 16,
+    /** Up to here behind the head it is the neck, which a usual turn may press: that is no bite. */
+    soft: 3.5,
+    /** Whoever touches something for so long, and is all the time within `rolledIn` widths of where they were `lately`, has rolled up and is bitten. */
+    rolled: 0.9,
+    rolledIn: 2.2,
+    lately: 0.7,
     /** The tail gets thinner over so many widths, down to `tip` of half a width. */
     taper: 1.5,
     tip: 0.3,

@@ -25,8 +25,6 @@ const HAND = {
   /** Faster than this, in widths a second, nobody knows yet where a pointer behind the head will come to rest. */
   flies: 9,
   passing: 4,
-  /** Whoever moves the pointer on by so many widths while they are led past something insists on their way. */
-  insists: 2,
   /** So far it has to go, in points, to take over from the keys or to start the game, within `forget` seconds. */
   clear: 24,
   forget: 0.4,
@@ -132,7 +130,7 @@ export function createHand(kind: "a" | "b" = "a"): Hand {
   const mouse = { x: 0, y: 0, isKnown: false, lastX: 0, lastY: 0, speedX: 0, speedY: 0, restX: 0, restY: 0, time: 0 };
   const push = createStick(HAND.stick.mouse);
   /** The place near which the head has been led, and whether it has gone past it. */
-  const place = { x: 0, z: 0, isSet: false, isPassed: false }, helped = { x: 0, z: 0, isOn: false };
+  const place = { x: 0, z: 0, isSet: false, isPassed: false };
   function moveMouse(now: number): void {
     const dt = (now - mouse.time) / 1000;
     if (dt <= 0) return;
@@ -178,16 +176,6 @@ export function createHand(kind: "a" | "b" = "a"): Hand {
     goal = meant;
     // It has gone round to the fruit instead.
     if (isResting && Math.abs(wrap(meant - head.heading)) < 0.05) isDone = true;
-  }
-
-  /** Whether the pointer was clearly moved on while the head was led past something. */
-  function isInsisting(toTable: ToTable): boolean {
-    const here = toTable(mouse.x, mouse.y);
-    if (!helm.isHelping && !helped.isOn) return false;
-    if (!helped.isOn) Object.assign(helped, { ...here, isOn: true });
-    const insists = Math.hypot(here.x - helped.x, here.z - helped.z) > HAND.insists;
-    if (!helm.isHelping && !insists) helped.isOn = false;
-    return insists;
   }
 
   const down = new Map<string, number>();
@@ -264,7 +252,7 @@ export function createHand(kind: "a" | "b" = "a"): Hand {
     },
     fresh(since) {
       if (charge !== "keys" || pressed < since) goal = null;
-      place.isSet = place.isPassed = helped.isOn = false;
+      place.isSet = place.isPassed = false;
       finger.fresh();
       push.fresh();
       helm.fresh();
@@ -277,17 +265,15 @@ export function createHand(kind: "a" | "b" = "a"): Hand {
     wish(now, truth, toTable) {
       const dt = Math.max(1 / 240, Math.min(1 / 20, (now - last) / 1000));
       last = now;
-      let insists = false;
       if (charge === "mouse" && mouse.isKnown) {
         moveMouse(now);
         if (kind === "a") followMouse(truth, toTable);
         else followStick(push, push.isResting(now), truth);
-        insists = isInsisting(toTable);
       } else if (charge === "keys") {
         followKeys(now);
         if (goal !== null && !down.size && Math.abs(wrap(goal - truth.head.heading)) < 0.05) goal = null;
       } else if (charge === "finger") followStick(finger, !touch.isDown || finger.isResting(now), truth);
-      return helm.steer(goal, insists, truth, dt);
+      return helm.steer(goal, truth, dt);
     },
   };
 }

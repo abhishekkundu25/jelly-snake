@@ -1,6 +1,7 @@
 // Somebody at a mouse, who looks at the fruit and moves the hand there, and does not plan. Counts what they did not want:
 // node tests/mouser.ts [rounds] [a|b] [folder of another version]
 import { pathToFileURL } from "node:url";
+import { createStay } from "./curls.ts";
 import type { GameEvent, Rules, Truth } from "../src/contract.ts";
 
 const PICTURE = 1 / 60, LONGEST = 300;
@@ -89,13 +90,13 @@ function isFree(truth: Truth, angle: number, most: number, from = 5): number {
   return most;
 }
 
-export interface Outcome { seconds: number; score: number; behind: number; against: string; wrong: number; endsWrong: boolean; feast: number; bites: number[]; held: number }
+export interface Outcome { seconds: number; score: number; behind: number; against: string; wrong: number; endsWrong: boolean; feast: number; bites: number[]; held: number; stays: number }
 
 export async function setUp(hand: "a" | "b" = "a", tree = new URL("..", import.meta.url).pathname) {
   const load = (file: string) => import(pathToFileURL(`${tree}/${file}`).href);
   const { createRules } = await load("src/rules/index.ts"), { createHand } = await load("src/hand/index.ts"), { createRandom } = await load("src/rules/random.ts");
   return (person: Person, seed: number, aspect = 1.6): Outcome => {
-    const rules: Rules = createRules({ seed, aspect }), own = createHand(hand), random = createRandom(seed * 31 + 7), mouse = arm(person, random);
+    const rules: Rules = createRules({ seed, aspect }), own = createHand(hand), random = createRandom(seed * 31 + 7), mouse = arm(person, random), stay = createStay();
     const { truth } = rules, turns: number[] = [], bites: number[] = [];
     let time = 0, next = 0, seen = -1, last = 0, wrong = 0, lastWrong = -9, sinceWrong = 0, feast = Infinity, detour = 0, against = "nothing", held = 0;
     rules.restart(seed, true);
@@ -140,6 +141,7 @@ export async function setUp(hand: "a" | "b" = "a", tree = new URL("..", import.m
       const now = 1000 * (time + PICTURE), [x, y] = mouse.at(time);
       own.mouse(x, y, now);
       const events = rules.step(PICTURE, own.wish(now, truth, toTable)) as readonly GameEvent[];
+      stay.see(rules, time);
       turns.push(wrap(head.heading - last));
       last = head.heading;
       if (turns.length > 30) turns.shift();
@@ -162,7 +164,7 @@ export async function setUp(hand: "a" | "b" = "a", tree = new URL("..", import.m
         if (away < near) near = away, (behind = i * spacing);
       }
     }
-    return { seconds: time, score: truth.score, behind, against, wrong, endsWrong: against !== "nothing" && sinceWrong < 1.5, feast, bites, held };
+    return { seconds: time, score: truth.score, behind, against, wrong, endsWrong: against !== "nothing" && sinceWrong < 1.5, feast, bites, held, stays: stay.longest };
   };
 }
 
@@ -178,7 +180,7 @@ if (import.meta.main) {
       seconds: Math.round(middle(seconds)), "10%": Math.round(middle(seconds, 0.1)), "90%": Math.round(middle(seconds, 0.9)), "under 15 s": count((r) => r.seconds < 15), score: middle(all.map((r) => r.score)),
       edge: count((r) => r.against === "rim"), "neck (8)": count((r) => r.behind < 8), "body": count((r) => r.against === "self" && r.behind >= 8),
       "wrong turns a minute": +(all.reduce((sum, r) => sum + r.wrong, 0) / minutes).toFixed(2), "ends by one": count((r) => r.endsWrong),
-      "bites apart": +middle(all.flatMap((r) => r.bites.slice(1).map((at, i) => at - r.bites[i]!))).toFixed(1), feast: Math.round(middle(all.map((r) => r.feast))),
+      "stays 2 s": all.filter((r) => r.stays > 2).length, "bites apart": +middle(all.flatMap((r) => r.bites.slice(1).map((at, i) => at - r.bites[i]!))).toFixed(1), feast: Math.round(middle(all.map((r) => r.feast))),
     };
   }
   console.table(table);

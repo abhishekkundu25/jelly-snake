@@ -49,7 +49,7 @@ export function createRules(options: RulesOptions): Rules {
   let x = 0, z = 0, heading = 0, movedX = 0, movedZ = 0;
   /** What the rules hold for the body: a new tail grows into it, so that nobody is bitten by a place that was free just now. */
   let solid = 0;
-  let owed = 0, deepFor = 0, isPressed = false, isAtNeck = false, eaten = 0, ids = 0, retryIn = 0, ending = 0;
+  let owed = 0, deepFor = 0, isPressed = false, rolledFor = 0, latelyX = 0, latelyZ = 0, eaten = 0, ids = 0, retryIn = 0, ending = 0;
   let hot = 0, sinceBite = Infinity, hasPassed = false;
 
   const speedNow = () => start.speed + (pace.top - start.speed) * (1 - Math.exp(-truth.score / pace.over));
@@ -134,7 +134,7 @@ export function createRules(options: RulesOptions): Rules {
         // At last it may also lie where there is no way to just now: the snake moves on and opens one.
         if (strict ? swim > most / strict || swim < least * (0.6 + 0.4 * strict) : Math.hypot(px - x, pz - z) < least) continue;
         if (Math.abs(wrap(Math.atan2(pz - z, px - x) - heading)) > Math.PI - 1.6 * ease * strict) continue;
-        if (fromEdge(dish, px, pz) < radius + 0.3 + (1.1 + 0.6 * ease) * strict) continue;
+        if (fromEdge(dish, px, pz) < radius + 0.3 + (FRUIT.inside + 0.6 * ease) * strict) continue;
         if (taken.some((part) => isUnder(part, px, pz, radius + 0.2))) continue;
         const clear = radius + 0.5 + (0.35 + 0.6 * ease) * strict;
         let isFree = true;
@@ -176,11 +176,11 @@ export function createRules(options: RulesOptions): Rules {
   }
 
   /** Whoever does not steer is led along by what the head slides on. */
-  function follow(nx: number, nz: number, fast: number): void {
+  function follow(nx: number, nz: number): void {
     const into = -(Math.cos(heading) * nx + Math.sin(heading) * nz);
-    if (into <= 0) return;
+    if (into <= 0 || into > PRESS.leadsTo) return;
     const side = Math.sign(Math.cos(heading) * nz - Math.sin(heading) * nx) || 1;
-    heading = wrap(heading + side * Math.min(into, fast * TICK));
+    heading = wrap(heading + side * Math.min(into, PRESS.leads * TICK));
   }
 
   function move(speed: number, isSteered: boolean): void {
@@ -190,9 +190,8 @@ export function createRules(options: RulesOptions): Rules {
     feelSelf();
     // Pushed back the harder the deeper: at a flat angle it comes to rest above `deep` and slides on.
     const back = (speed * PRESS.slides) / PRESS.deep;
-    let stillAtNeck = false;
     /** The deepest of all, and of what can be bitten. */
-    let deepest = 0, hardest = 0;
+    let deepest = 0, hardest = 0, long: number = PRESS.long;
     press.against = "none";
     const push = (deep: number, nx: number, nz: number, against: "rim" | "self", place: number) => {
       if (deep <= 0) return;
@@ -200,12 +199,11 @@ export function createRules(options: RulesOptions): Rules {
       x += nx * out * (1 - given);
       z += nz * out * (1 - given);
       if (given) yieldAt(place, -nx * out * given, -nz * out * given);
-      // What it began to press as its neck stays its neck until it lets go of it.
-      const behind = place * FINE, isSoft = against === "self" && (behind < PRESS.soft || (isAtNeck && behind < 2 * PRESS.soft));
-      if (isSoft) stillAtNeck = true;
-      if (isSoft) follow(nx, nz, PRESS.softLeads);
-      else if (!isSteered) follow(nx, nz, PRESS.leads);
-      if (!isSoft) hardest = Math.max(hardest, deep - out);
+      if (!isSteered) follow(nx, nz);
+      if ((against === "rim" || place * FINE >= PRESS.soft) && deep - out > hardest) {
+        hardest = deep - out;
+        long = against === "rim" ? PRESS.longAtEdge : PRESS.long;
+      }
       if (deep - out <= deepest) return;
       deepest = deep - out;
       press.against = against;
@@ -216,16 +214,21 @@ export function createRules(options: RulesOptions): Rules {
     for (const side of sides) push(side.deep, side.nx, side.nz, "self", side.place);
     push(0.5 - dish.halfWidth + Math.abs(x), -Math.sign(x), 0, "rim", 0);
     push(0.5 - dish.halfDepth + Math.abs(z), 0, -Math.sign(z), "rim", 0);
-    isAtNeck = stillAtNeck;
     movedX = (x - beforeX) / TICK;
     movedZ = (z - beforeZ) / TICK;
     trail.go(x, z);
 
     const isStopped = hardest > 0 && Math.hypot(movedX, movedZ) < PRESS.stuck * speed;
     if (hardest >= PRESS.deep) deepFor += TICK;
-    else if (isStopped) deepFor += (TICK * PRESS.long) / PRESS.stuckLong;
+    else if (isStopped) deepFor += (TICK * long) / PRESS.stuckLong;
     else deepFor = Math.max(0, deepFor - 2 * TICK);
-    press.depth = Math.min(1, 0.75 * Math.min(1, deepest / PRESS.deep) * (hardest > 0 ? 1 : 0.6) + 0.25 * Math.min(1, deepFor / PRESS.long));
+    // Where it has been lately, on the whole. Whoever swims on leaves that far behind.
+    latelyX += ((x - latelyX) * TICK) / PRESS.lately;
+    latelyZ += ((z - latelyZ) * TICK) / PRESS.lately;
+    const isRolled = deepest > 0 && Math.hypot(x - latelyX, z - latelyZ) < PRESS.rolledIn;
+    rolledFor = Math.max(0, rolledFor + (isRolled ? TICK : -TICK / 4));
+    const isBitten = deepFor >= long || rolledFor >= PRESS.rolled;
+    press.depth = Math.min(1, 0.75 * Math.min(1, deepest / PRESS.deep) * (hardest > 0 ? 1 : 0.6) + 0.25 * Math.min(1, deepFor / long));
     const { against } = press;
     if (against !== "none" && !isPressed && press.depth > PRESS.told) {
       isPressed = true;
@@ -234,7 +237,7 @@ export function createRules(options: RulesOptions): Rules {
       isPressed = false;
       told.push({ kind: "escaped" });
     }
-    if (against !== "none" && deepFor >= PRESS.long) {
+    if (against !== "none" && isBitten) {
       press.depth = 1;
       truth.phase = "bitten";
       ending = Math.min(letGo.most, letGo.least + letGo.each * truth.length);
@@ -330,7 +333,10 @@ export function createRules(options: RulesOptions): Rules {
     lumps.length = colours.length = 0;
     for (let i = 0; i < firstLength; i++) colours.push(i < start.length ? FRUIT.colours : Math.floor(random() * FRUIT.colours));
     owed = deepFor = eaten = retryIn = movedX = movedZ = 0;
-    isPressed = isAtNeck = false;
+    isPressed = false;
+    rolledFor = 0;
+    latelyX = x;
+    latelyZ = z;
     Object.assign(press, { depth: 0, against: "none" });
     hot = truth.heat = 0;
     sinceBite = Infinity;

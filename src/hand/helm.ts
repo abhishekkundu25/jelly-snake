@@ -13,28 +13,18 @@ const HELM = {
   soft: 0.045,
   /** So far ahead it looks for the body and the edges, and in such steps. */
   sees: 0.5,
-  /** While nobody steers it is led past what is so near, and looks so far for a way. */
-  leadsAt: 0.4,
-  leadsTo: 0.75,
   step: 0.05,
   /** Free is what has this much room beside the middle of the head. The neck, so far behind, does not count. */
   beside: 0.86,
   edge: 0.52,
-  neck: 4,
-  /** It may go this far beside the wish to get past something, tried in this order. */
-  helps: [0.2, 0.4, 0.61],
-  /** While nobody steers it may turn further, until it runs along an edge. */
-  leads: [0.2, 0.4, 0.61, 0.9, 1.2, 1.57, 2, 2.4],
+  neck: 2.2,
+  /** It may go this far beside the wish to get past something that it would only just touch, tried in this order. */
+  helps: [0.15, 0.3],
 } as const;
 
 export interface Helm {
-  /**
-   * @param angle Where to, or null to hold the course.
-   * @param insists Whether somebody clearly wants to go there, whatever lies in the way.
-   */
-  steer(angle: number | null, insists: boolean, truth: Truth, dt: number): Wish;
-  /** Whether it goes past something just now, and not quite where it was told to. */
-  readonly isHelping: boolean;
+  /** @param angle Where to, or null to hold the course. */
+  steer(angle: number | null, truth: Truth, dt: number): Wish;
   fresh(): void;
 }
 
@@ -67,31 +57,22 @@ export function createHelm(): Helm {
     return most;
   }
 
-  /** The angle itself, or the nearest one beside it that is free. */
-  function past(truth: Truth, angle: number, isHeld: boolean): number {
-    const { turn } = HELM, sees = isHeld ? HELM.leadsTo : HELM.sees, helps = isHeld ? HELM.leads : HELM.helps;
-    let longest = free(truth, angle, turn, sees), best = 0;
-    if (longest >= (isHeld ? HELM.leadsAt : sees)) return 0;
-    for (const off of helps) {
-      // The side that was good a moment ago first, or it would tremble between both.
-      const first = Math.sign(help) || 1;
-      for (const way of [first, -first]) {
-        const time = free(truth, angle + way * off, turn, sees);
-        if (time >= sees) return way * off;
-        if (time > longest + 0.1) longest = time, best = way * off;
-      }
-    }
-    // Shut in: whoever does not steer goes where it takes longest.
-    return isHeld ? best : 0;
+  /** What to add to an angle to get just past something, or 0. */
+  function past(truth: Truth, angle: number): number {
+    const { turn, sees, helps } = HELM;
+    if (free(truth, angle, turn, sees) >= sees) return 0;
+    // The side that was good a moment ago first, or it would tremble between both.
+    const first = Math.sign(help) || 1;
+    for (const off of helps) for (const way of [first, -first]) if (free(truth, angle + way * off, turn, sees) >= sees) return way * off;
+    return 0;
   }
 
   return {
-    get isHelping() { return help !== 0; },
     fresh() {
       course = null;
       side = help = 0;
     },
-    steer(angle, insists, truth, dt) {
+    steer(angle, truth, dt) {
       const { heading, speed } = truth.head;
       const isHeld = angle === null, goal = angle ?? (course ??= heading);
       if (!isHeld) course = null;
@@ -105,11 +86,9 @@ export function createHelm(): Helm {
         radius = HELM.loop;
         help = 0;
       } else {
-        help = insists ? 0 : past(truth, goal, isHeld);
+        help = past(truth, goal);
         off = wrap(off + help);
       }
-      // Led along something, it does not turn back into it afterwards.
-      if (isHeld && help) course = heading;
       if (isHeld && !help && !side) return null;
       const most = (Math.max(speed, 5) / radius) * dt, by = Math.sign(off) * Math.min(most, Math.abs(off) * (1 - Math.exp(-dt / HELM.soft)), Math.abs(off));
       wish.x = Math.cos(heading + by);
