@@ -43,6 +43,8 @@ const body = createBody(), picture = createPicture(canvas);
 const juice = createJuice(COLOURS.map(({ dye: [red, green, blue] }) => [red / 255, green / 255, blue / 255]));
 
 let drawn = performance.now(), quietSince = drawn, bittenAt = 0, backAt = -Infinity, isAway = false, isFirst = true;
+/** Whether the last hand was a finger. */
+let isTouch = false;
 const nothing: readonly GameEvent[] = [];
 const times = { script: new Float32Array(600), count: 0 };
 
@@ -57,6 +59,8 @@ function resize(): void {
 function begin(): boolean {
   const ask = hand.take(), { phase } = rules.truth;
   if (!ask || phase === "running") return false;
+  // Only a click may lock the mouse, and a push needs a mouse without an end.
+  if (ask.kind === "move" && kind === "b" && !isTouch) return false;
   if (phase !== "waiting") {
     // A click or a tap is never steering. An arrow is, until the round is over and was to be seen.
     if (ask.kind === "move" || ask.since < bittenAt + PAGE.guard || (ask.kind === "arrow" && phase !== "over")) return false;
@@ -140,7 +144,8 @@ addEventListener("pointermove", (event) => {
 });
 addEventListener("pointerdown", (event) => {
   comeBack();
-  signs.isTouched(event.pointerType !== "mouse");
+  isTouch = event.pointerType !== "mouse";
+  signs.isTouched(isTouch);
   if (!event.isPrimary || signs.button.contains(event.target as Node)) return;
   sound.unlock();
   if (event.pointerType === "mouse") {

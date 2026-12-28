@@ -12,8 +12,11 @@ export function createSigns(field: HTMLElement) {
   const say = (text: string) => {
     if (text !== shown) number.textContent = shown = text;
   };
+  /** What to do next. The first screen only tells whoever has to click there. */
+  let press = "Click";
   const isTouched = (is: boolean) => {
-    next.textContent = is ? "Tap for another" : "Click for another";
+    press = is ? "Tap" : "Click";
+    next.textContent = `${press} ${phase === "over" ? "for another" : "to play"}`;
   };
   isTouched(matchMedia("(pointer: coarse)").matches);
   return {
@@ -28,7 +31,10 @@ export function createSigns(field: HTMLElement) {
     },
     show(dt: number, truth: Truth, events: readonly GameEvent[]): void {
       const { score, length } = truth;
-      if (truth.phase !== phase) document.body.className = phase = truth.phase;
+      if (truth.phase !== phase) {
+        document.body.className = phase = truth.phase;
+        isTouched(press === "Tap");
+      }
       for (const event of events) {
         // The dish turns dark at the third place: the letters over it go with it.
         if (event.kind === "start") document.body.dataset.place = "0";

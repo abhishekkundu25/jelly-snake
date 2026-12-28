@@ -45,7 +45,7 @@ test("the head points exactly at the pointer as soon as it is round, wherever th
 });
 
 test("over a pointer that lies still the snake goes on straight, and does not circle", () => {
-  for (const [x, z] of [[2, 0.3], [2, 2], [1, -2], [-2, 0.9], [-2.3, -0.6]] as const) {
+  for (const [x, z] of [[2, 0.3], [2, 2], [1, -2]] as const) {
     const { rules, go, at } = table();
     at(x, z);
     let turned = 0, last = rules.truth.head.heading;
@@ -174,4 +174,74 @@ test("pushed: only the way of the mouse counts, and a hand that rests or tremble
   let x = 900;
   go(0.35, (_, hand, now) => hand.mouse((x -= 12), y, now));
   expect(Math.abs(rules.truth.head.heading)).toBeGreaterThan(2.9);
+});
+
+test("pushed: a short push is the whole new direction", () => {
+  for (const points of [35, 80]) {
+    const { rules, go } = table("b");
+    const push = (dx: number, dy: number, from: { x: number; y: number }) => {
+      let left = 6;
+      return go(0.45, (_, hand, now) => {
+        if (left-- > 0) hand.mouse((from.x += (dx * points) / 6), (from.y += (dy * points) / 6), now);
+      });
+    };
+    const from = { x: 500, y: 500 };
+    for (const [dx, dy, want] of [[0, 1, Math.PI / 2], [-1, 0, Math.PI], [0, -1, -Math.PI / 2], [1, 0, 0]] as const) {
+      push(dx, dy, from);
+      expect(Math.abs(wrap(rules.truth.head.heading - want))).toBeLessThan(0.3);
+    }
+  }
+});
+
+test("a pointer that is put on a fruit once, and rests there, is swum to at once, wherever it is", () => {
+  let slowest = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const rules = createRules({ seed }), hand = createHand();
+    rules.restart(seed, true);
+    hand.mouse(0, 0, 0);
+    let from = { x: 0, z: 0 }, to = { x: 0, z: 0 }, id = 0, seen = 0, time = 0, far = 0;
+    for (; time < 25 && rules.truth.length < 14 && rules.truth.phase === "running"; time += PICTURE) {
+      const { fruit, head } = rules.truth;
+      if (fruit && fruit.id !== id) {
+        if (id) slowest = Math.max(slowest, time - seen - far / head.speed);
+        from = to;
+        to = { x: fruit.x, z: fruit.z };
+        id = fruit.id;
+        seen = time;
+        far = Math.hypot(fruit.x - head.x, fruit.z - head.z);
+      }
+      // Sees it after 0.3 s, moves the hand in 0.25 s.
+      const part = Math.max(0, Math.min(1, (time - seen - 0.3) / 0.25));
+      hand.mouse((from.x + (to.x - from.x) * part) * POINTS, (from.z + (to.z - from.z) * part) * POINTS, 1000 * (time + PICTURE));
+      rules.step(PICTURE, hand.wish(1000 * (time + PICTURE), rules.truth, toTable));
+    }
+    expect(time - seen, `seed ${seed} waits for a fruit`).toBeLessThan(6);
+  }
+  expect(slowest).toBeLessThan(2.5);
+});
+
+test("a pointer set close beside or behind the head is come round to, once", () => {
+  for (const [x, z] of [[-2, 0.9], [-2.3, -0.6], [-4, 0.5], [-5, -2]] as const) {
+    const { rules, go, at } = table();
+    at(x, z);
+    let nearest = 9, turned = 0, last = rules.truth.head.heading;
+    go(2.6, ({ truth: { head } }) => {
+      nearest = Math.min(nearest, turned > 1 ? Math.hypot(head.x - x, head.z - z) : 9);
+      turned += Math.abs(wrap(head.heading - last));
+      last = head.heading;
+    });
+    expect(nearest).toBeLessThan(0.7);
+    expect(turned).toBeLessThan(8);
+  }
+});
+
+test("pushed: a quick push back turns it round, a hand that gives a little does not", () => {
+  const { rules, go } = table("b");
+  let x = 500, left = 7;
+  go(0.6, (_, hand, now) => left-- > 0 && hand.mouse((x -= 11), 500, now));
+  expect(Math.abs(rules.truth.head.heading)).toBeGreaterThan(2.8);
+  // 40 points in 0.25 s.
+  left = 15;
+  go(0.5, (_, hand, now) => left-- > 0 && hand.mouse((x += 40 / 15), 500, now));
+  expect(Math.abs(rules.truth.head.heading)).toBeGreaterThan(2.8);
 });

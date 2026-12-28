@@ -137,18 +137,24 @@ const wide = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 };
 {
   const { page, errors, context } = await open(wide, "?seed=5&hand=b");
   await page.mouse.move(700, 450);
-  await page.mouse.move(700, 250, { steps: 12 });
-  await phase(page, "running", 1000);
-  await page.waitForTimeout(100);
-  assert.ok(Math.abs((await truth(page)).head.heading + Math.PI / 2) < 0.4, "a push up goes up");
+  await page.mouse.move(700, 350, { steps: 8 });
+  await page.waitForTimeout(150);
+  assert.equal((await truth(page)).phase, "waiting", "a push starts nothing before the click");
+  assert.equal(await page.textContent("#next"), "Click to play");
   await page.mouse.down();
   await page.mouse.up();
-  await page.mouse.move(400, 250, { steps: 12 });
-  await page.waitForTimeout(250);
-  assert.ok(Math.abs((await truth(page)).head.heading) > 2.6, `a push to the left goes left, got ${(await truth(page)).head.heading}`);
+  await phase(page, "running", 1000);
+  let x = 700, y = 350;
+  for (const [dx, dy, want] of [[0, -1, -90], [-1, 0, 180], [0, 1, 90], [1, 0, 0]]) {
+    for (let i = 0; i < 8; i++) await page.mouse.move((x += dx * 5), (y += dy * 5)), await page.waitForTimeout(12);
+    await page.waitForTimeout(350);
+    const { head } = await truth(page), off = Math.abs(((((head.heading * 180) / Math.PI - want) % 360) + 540) % 360 - 180);
+    assert.ok(off < 20, `a push of 40 points goes to ${want}, got ${(head.heading * 180) / Math.PI} at ${head.x}, ${head.z}`);
+  }
+  const isLocked = await page.evaluate(() => !!document.pointerLockElement);
   assert.deepEqual(errors, []);
   await context.close();
-  console.log(kind, "pushed: ok");
+  console.log(kind, "pushed: ok, locked:", isLocked);
 }
 {
   const { page, errors, context } = await open(wide);
