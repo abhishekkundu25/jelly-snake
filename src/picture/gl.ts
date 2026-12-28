@@ -2,7 +2,7 @@
 // from a page that was in the background.
 
 /** Vectors, lists of them and matrices are plain lists of numbers. */
-export type Value = number | boolean | readonly number[] | Texture;
+export type Value = number | boolean | readonly number[] | Float32Array | Texture;
 export type Uniforms = Record<string, { value: Value }>;
 
 /** How the numbers of a texture are kept on the chip, and what they are filled with. */
@@ -52,6 +52,8 @@ export interface PassOptions {
   readonly side?: "front" | "back" | "both";
   /** Adds what it draws to what is there. */
   readonly adds?: boolean;
+  /** Lies over what is there, as far as its last number says. */
+  readonly over?: boolean;
   /** Whether what is nearer hides what is farther. */
   readonly depth?: boolean;
 }
@@ -228,10 +230,10 @@ export function createGpu(canvas: HTMLCanvasElement) {
   function draw(pass: Pass, what: Mesh | number, kind: number, corners: number): void {
     if (!pass.places) finish(pass);
     if (!pass.places) return;
-    const { side = "front", adds, depth } = pass.options;
+    const { side = "front", adds, over, depth } = pass.options;
     gl.useProgram(pass.program);
     tell(pass);
-    if (adds) gl.enable(gl.BLEND);
+    if (adds || over) gl.enable(gl.BLEND), gl.blendFunc(gl.ONE, over ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE);
     else gl.disable(gl.BLEND);
     if (depth) gl.enable(gl.DEPTH_TEST), gl.depthMask(true);
     else gl.disable(gl.DEPTH_TEST);
@@ -253,7 +255,6 @@ export function createGpu(canvas: HTMLCanvasElement) {
     if (![gl.getExtension("EXT_color_buffer_float"), gl.getExtension("EXT_color_buffer_half_float")].some(Boolean) && !gl.isContextLost()) throw new Error("This device cannot draw the jelly");
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.depthFunc(gl.LEQUAL);
-    gl.blendFunc(gl.ONE, gl.ONE);
     current = null, nothing = gl.createVertexArray();
     shaders.clear();
     textures.forEach(makeTexture);
@@ -314,6 +315,13 @@ export function createGpu(canvas: HTMLCanvasElement) {
     draw: (pass: Pass, what: Mesh | number): void => draw(pass, what, gl.TRIANGLES, 0),
     /** For each tile a strip with so many corners, or so many points. */
     tiles: (pass: Pass, tiles: Mesh, corners: number, arePoints: boolean): void => draw(pass, tiles, arePoints ? gl.POINTS : gl.TRIANGLE_STRIP, corners),
+    /** Copies the page into one of the same size, before the browser shows it. */
+    copy(target: Target): void {
+      const { unit, width, height } = target.texture;
+      gpu.into(null, { keep: true });
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+    },
     /** Waits until all that was drawn so far is done. */
     finish(): void {
       gpu.into(null, { keep: true });

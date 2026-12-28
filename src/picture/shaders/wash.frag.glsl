@@ -1,16 +1,16 @@
 // The old picture, and a rim of juice at which the new one washes it away. All places are in points of the page.
-precision highp float;
-/** Its first row is at the top. */
 uniform sampler2D uOld;
 uniform vec2 uPage;
 /** Middle and radius of each place where the new picture comes through, and the juice there. */
-uniform vec3 uSprings[MOST];
-uniform vec3 uDyes[MOST];
+uniform vec3 uSprings[SPRINGS];
+uniform vec3 uDyes[SPRINGS];
 uniform int uCount;
 /** How wide the rim is, how far it swings, and seconds. */
 uniform vec3 uRim;
 /** To the lamp of the new picture: right, down, and up from the page. */
 uniform vec3 uLamp;
+/** Instead of all that: how much of the old picture is left everywhere. */
+uniform float uFade;
 in vec2 vUv;
 out vec4 outColor;
 
@@ -31,11 +31,12 @@ float shore(vec2 p, out vec3 dye) {
 }
 
 void main() {
-  vec2 place = vec2(vUv.x, 1.0 - vUv.y), p = place * uPage;
+  if (uFade >= 0.0) { outColor = vec4(texture(uOld, vUv).rgb, 1.0) * uFade; return; }
+  vec2 p = vec2(vUv.x, 1.0 - vUv.y) * uPage;
   vec3 dye, other;
   float rim = uRim.x, d = shore(p, dye) / rim;
   if (d < -0.02) { outColor = vec4(0.0); return; }
-  vec3 old = texture(uOld, place).rgb;
+  vec3 old = texture(uOld, vUv).rgb;
   // Its shadow falls away from the lamp.
   float shade = shore(p + 0.67 * normalize(uLamp.xy) * rim, other) / rim;
   old *= 1.0 - 0.34 * smoothstep(1.7, 0.7, shade);
@@ -46,7 +47,7 @@ void main() {
   float at = clamp(d, 0.0, 1.0), high = sqrt(max(0.0, 1.0 - pow(abs(at - 0.42) / 0.6, 2.4)));
   float steep = (at - 0.42) * 2.6;
   vec3 n = normalize(vec3(out2 * steep, 0.62));
-  vec2 bent = place - out2 * steep * 0.55 * rim / uPage;
+  vec2 bent = vUv - vec2(out2.x, -out2.y) * steep * 0.55 * rim / uPage;
   vec3 seen = texture(uOld, bent).rgb;
   vec3 clear = pow(dye, vec3(0.7 + 1.9 * high));
   // Light that comes through gathers at the side away from the lamp.

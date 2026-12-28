@@ -44,7 +44,7 @@ for (const [name, settings] of [["1440 x 900 double", { viewport: { width: 1440,
   });
   const rows = {};
   await page.evaluate(() => (window.key("Space"), window.end()));
-  rows["a world opens"] = await page.evaluate(() => window.watch(null, () => !document.getElementById("old").hidden || window.jellysnake.world.family !== "orchard"));
+  rows["a world opens"] = await page.evaluate(() => window.watch(null, () => window.jellysnake.wash.isOn || window.jellysnake.world.family !== "orchard"));
   await page.waitForTimeout(1500);
   for (const [what, pick] of [["same world", 1], ["same world, again", 1], ["another world", 0], ["another world, again", 1]]) {
     if (pick !== undefined && what !== "same world") await page.evaluate(() => window.end()), await page.waitForTimeout(1200);

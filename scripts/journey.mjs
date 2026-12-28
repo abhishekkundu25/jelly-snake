@@ -41,7 +41,7 @@ const open = async (screen, query = "", kept = {}, { broken = false, sound = "",
 };
 const look = (page) => page.evaluate(() => {
   const text = (id) => document.getElementById(id).textContent, { truth, world } = window.jellysnake;
-  return { phase: truth.phase, score: truth.score, world: world.family, seed: world.seed, line: text("line"), next: text("next"), name: text("name"), number: document.querySelector("#score b").textContent, open: document.querySelectorAll("#row .open").length, isRow: !document.getElementById("row").hidden, isWashing: !document.getElementById("old").hidden };
+  return { phase: truth.phase, score: truth.score, world: world.family, seed: world.seed, line: text("line"), next: text("next"), name: text("name"), number: document.querySelector("#score b").textContent, open: document.querySelectorAll("#row .open").length, isRow: !document.getElementById("row").hidden, isWashing: window.jellysnake.wash.isOn };
 });
 const phase = (page, wanted, timeout = 30000) => page.waitForFunction((wanted) => window.jellysnake.truth.phase === wanted, wanted, { timeout, polling: "raf" });
 const kept = (page) => page.evaluate(() => Object.fromEntries(["best", "fruits", "opened"].map((key) => [key, localStorage.getItem(`jelly-snake.${key}`)])));
@@ -168,7 +168,7 @@ for (const screen of ["wide", "phone", "lying"]) {
   // In the middle of the washing a click is as quick as ever.
   const one = await open("wide", "?fruits=39"), { page } = one;
   await round(page, 1);
-  await page.waitForFunction(() => !document.getElementById("old").hidden, undefined, { timeout: 3000, polling: "raf" });
+  await page.waitForFunction(() => window.jellysnake.wash.isOn, undefined, { timeout: 3000, polling: "raf" });
   await page.waitForTimeout(150);
   await page.mouse.click(300, 300);
   await phase(page, "running", 200);

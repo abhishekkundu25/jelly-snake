@@ -5,9 +5,7 @@ body {
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
   color: var(--ink); transition: color .2s; font-family: ui-rounded, "SF Pro Rounded", "Avenir Next", "Segoe UI Variable Display", system-ui, sans-serif;
 }
-#scene, #old { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
-/* What is left of the old picture while it is washed away. */
-#old { pointer-events: none }
+#scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block }
 [hidden] { display: none !important }
 /* The jelly swims here, clear of the notch and the home bar. */
 #field { position: absolute; inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }

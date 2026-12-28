@@ -45,6 +45,7 @@ import copyFragment from "./shaders/copy.frag.glsl?raw";
 import bloomFragment from "./shaders/bloom.frag.glsl?raw";
 import bloomUpFragment from "./shaders/bloomup.frag.glsl?raw";
 import developFragment from "./shaders/develop.frag.glsl?raw";
+import washFragment from "./shaders/wash.frag.glsl?raw";
 
 export { COLOURS, FRUITS, HEAD } from "./colours";
 
@@ -78,6 +79,21 @@ const SOON = 500;
 /** Juice on the ground begins to flatten so many seconds after a big fruit, and lies as a film from then on. */
 const SETTLES = { from: 0.6, to: 2.1 };
 const CROWDED = 0.3;
+/** So many places at most from which a picture is washed away, and how softly they run into each other, as a part of the rim. */
+export const SPRINGS = 24, SOFT = 1.3;
+/** How far the old picture is washed away. All places are in points of the page. */
+export interface Washed {
+  /** Middle and radius of each place where the new one comes through, and the juice there. */
+  readonly springs: Float32Array;
+  readonly dyes: Float32Array;
+  readonly count: number;
+  /** How wide the rim of juice is, how far it swings, and seconds. */
+  readonly rim: readonly [number, number, number];
+  /** To the lamp of the new picture: right, down, and up from the page. */
+  readonly lamp: readonly [number, number, number];
+  /** Instead of all that: how much of the old picture is left everywhere, or -1. */
+  readonly fade: number;
+}
 /** What the maps of light show beyond the picture. */
 const AROUND = 1.6;
 
@@ -93,6 +109,10 @@ export interface FullPicture extends Picture {
   enter(look: Look): void;
   /** Goes to a step of detail, 0 the best, or lets the speed decide. */
   setDetail(step: number | null): void;
+  /** Keeps what was drawn just now, to be washed away from over the pictures that come. */
+  keep(): void;
+  /** Draws what is left of it over each picture, until it is told null. */
+  wash(washed: Washed | null): void;
   /** Waits until all that was drawn so far is done. For measuring. */
   finish(): void;
 }
@@ -155,7 +175,10 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   const halfPass = overAll(halfFragment, source), widePass = overAll(bloomUpFragment, source, true), bloomPass = overAll(bloomFragment, source), copyPass = overAll(copyFragment, source);
   const aspect = [1, 1], develop = overAll(`${toneChunk}\n${developFragment}`, { uSource: { value: picture.texture }, uBloom: { value: bloom[0]!.texture }, uFlood: shared.uFlood, uAspect: { value: aspect } });
   const roomNow = { uFace: source.uGain, uToLamp: shared.uToLamp, uWall: { value: [0, 0, 0] as Readonly<Triple> }, uWindow: { value: [0, 0, 0] as Readonly<Triple> }, uRound: { value: 0 } } satisfies Uniforms, bakePass = overAll(`${cubeFace}\n${roomFragment}`, roomNow);
-  const quick = [...nears, ...depths, ...backs, ...mirrors, ground, eyePass, leafPass, photonPass, busyPass, landPass, keyPass, spillPass, halfPass, widePass, bloomPass, copyPass, develop, bakePass];
+  const kept = gpu.target(1, 1, { format: BYTES }), washing = { uOld: { value: kept.texture }, uPage: { value: [1, 1] }, uSprings: { value: [] as number[] | Float32Array }, uDyes: { value: [] as number[] | Float32Array }, uCount: { value: 0 }, uRim: { value: [1, 0, 0] as readonly number[] }, uLamp: { value: [0, 0, 1] as readonly number[] }, uFade: { value: -1 } } satisfies Uniforms;
+  const washPass = shader({ vertex: screenVertex, fragment: washFragment, uniforms: washing, defines: { SPRINGS, SOFT }, over: true });
+  let isWashing = false;
+  const quick = [washPass, ...nears, ...depths, ...backs, ...mirrors, ground, eyePass, leafPass, photonPass, busyPass, landPass, keyPass, spillPass, halfPass, widePass, bloomPass, copyPass, develop, bakePass];
   /** The jelly itself, and one that compiles quickly, which is only made when it is needed. */
   const full = stuff(jellyVertex, shades);
   let plain: readonly Pass[] = [];
@@ -456,6 +479,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     source.uFirst.value = false;
     spread(bloom, bloomPass, 0.8, 0);
     drawOver(null, develop);
+    if (isWashing) gpu.draw(washPass, 3);
   }
 
   /** Makes light go wide: down to the smallest, and back up to the one that is wanted, adding each to the next. */
@@ -477,6 +501,16 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     setDetail(step) {
       fixed = step;
       resize(...size);
+    },
+    keep(): void {
+      gpu.resize(kept, canvas.width, canvas.height);
+      gpu.copy(kept);
+    },
+    wash(washed): void {
+      isWashing = !!washed;
+      if (!washed) return gpu.resize(kept, 1, 1);
+      washing.uPage.value = [size[0], size[1]], washing.uSprings.value = washed.springs, washing.uDyes.value = washed.dyes, washing.uCount.value = washed.count;
+      washing.uRim.value = washed.rim, washing.uLamp.value = washed.lamp, washing.uFade.value = washed.fade;
     },
     finish: gpu.finish,
   };

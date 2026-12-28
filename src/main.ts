@@ -61,7 +61,7 @@ let areLettersOld = false;
 /** `a`: the snake swims to the pointer. `b`: it swims the way the mouse is pushed. */
 const kind = query.get("hand") === "b" ? "b" : "a";
 document.documentElement.dataset.hand = kind;
-const hand = createHand(kind), signs = createSigns(field), sound = createSound(), wash = createWash(canvas);
+const hand = createHand(kind), signs = createSigns(field), sound = createSound();
 const row = createRow(document.getElementById("row")!, WAY.map(({ family }) => worldOf(family, 0)), journey, {
   pick(family, at) {
     chosen = family;
@@ -73,7 +73,7 @@ const row = createRow(document.getElementById("row")!, WAY.map(({ family }) => w
 /** `best` is for whoever has no memory in the browser: a turned screen begins with new rules. */
 let aspect = 0, best = 0, rules = newRules();
 await nextPicture();
-const body = createBody(), picture = createPicture(canvas);
+const body = createBody(), picture = createPicture(canvas), wash = createWash(canvas, picture);
 await nextPicture();
 const dyes = ({ look }: World) => look.colours.map(({ dye: [red, green, blue] }) => [red / 255, green / 255, blue / 255] as const);
 const juice = createJuice(dyes(world));
@@ -103,7 +103,7 @@ function enter(into: World, isClean: boolean): void {
 function washOver(into: World, isClean: boolean): void {
   wash.end();
   picture.draw(0, rules.truth, rules.lumps, body, juice, nothing);
-  wash.keep();
+  picture.keep();
   signs.enter(null);
   areLettersOld = true;
   enter(into, isClean);
@@ -216,8 +216,8 @@ function frame(now: number): void {
   body.step(dt, truth, lumps, events);
   juice.step(dt, truth, lumps, body, forJuice(events));
   sound.hear(dt, truth, lumps, body, events);
-  picture.draw(dt, truth, lumps, body, juice, forPicture(events));
   wash.step(dt);
+  picture.draw(dt, truth, lumps, body, juice, forPicture(events));
   if (areLettersOld) {
     const { x, y } = signs.middle();
     if (!wash.covers(x, y)) areLettersOld = false, signs.enter(world);
@@ -327,10 +327,11 @@ await warmUp({ body, juice, picture }, () => rules.truth);
 // So that nothing of it is new when it counts. The letters come with the first picture.
 washOver(world, true);
 wash.start([springAt(0, 0, 0)], dyes(world), world.look.lamp.from, false);
+picture.draw(0, rules.truth, rules.lumps, body, juice, nothing);
 wash.end();
 // What was done to the loading snake is not meant for this one.
 hand.take();
 requestAnimationFrame(frame);
 window.loading?.done();
 
-Object.defineProperty(window, "jellysnake", { value: { get world() { return world; }, get truth() { return rules.truth; }, get lumps() { return rules.lumps; }, body, juice, picture, times } });
+Object.defineProperty(window, "jellysnake", { value: { get world() { return world; }, get truth() { return rules.truth; }, get lumps() { return rules.lumps; }, body, juice, picture, wash, times } });
