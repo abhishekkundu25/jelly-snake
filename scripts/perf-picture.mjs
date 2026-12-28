@@ -1,6 +1,6 @@
 // Compares two builds (scripts/perf-build.mjs) on the same frozen moments, pixel by pixel, then their cost in turns.
 // node scripts/perf-picture.mjs <old> <new> [webkit] [cost] [look] [same] [only=long,feast] [size=phone] [detail=0] [rounds=7] [walk=200]
-// `cost` measures the graphics chip, 16 pictures in a row, and `same` leaves out the pixels.
+// `cost` measures the graphics chip, one picture after the other, and `same` leaves out the pixels.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium, webkit } from "./silent.mjs";
 import { middle, option, serve } from "./perf-serve.mjs";
@@ -64,9 +64,11 @@ try {
       if (rest.includes("cost")) {
         const times = await page.evaluate(async (rounds) => {
           const times = sides.map(() => ({ graphics: [], script: [] }));
-          for (let round = -1; round < rounds; round++) for (const i of round % 2 ? [0, 1] : [1, 0]) {
-            const { graphics, script } = await sides[i].cost(16);
-            if (round >= 0) times[i].graphics.push(graphics), times[i].script.push(script);
+          // The chip gets quicker while it has much to do, so it is kept busy first.
+          for (let i = 0; i < 12; i++) await sides[i % 2].cost(24);
+          for (let round = 0; round < rounds; round++) for (const i of round % 2 ? [0, 1] : [1, 0]) {
+            const { graphics, script } = await sides[i].cost(24);
+            times[i].graphics.push(graphics), times[i].script.push(script);
           }
           return times;
         }, rounds);

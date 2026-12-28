@@ -1,14 +1,16 @@
-import * as THREE from "three";
 import type { Dish, Free, Fruit, GameEvent, Juice, Lump, Picture, SnakeBody, Truth } from "../contract";
 import { HOLD, seenAt, swelling } from "../body/gulp";
 import { Eye } from "./camera";
 import { COLOURS, HEAD } from "./colours";
 import { Face } from "./face";
 import { Fruits, type Dressed } from "./fruit";
+import { BYTES, createGpu, FLOATS, type Mesh, type Pass, type PassOptions, type Target, type Texture, type Uniforms } from "./gl";
 import { Light, TO_LAMP, WALL, WINDOW } from "./moods";
 import { pace } from "./pace";
-import { ADD, clear, drawsFloats, floatTarget, PointPass, ScreenPass, shader, type Uniforms } from "./passes";
-import { eyesGeometry, JuiceSkin, PieceSkins, SnakeSkin } from "./stuff";
+import { eyesMesh, JuiceSkin, PieceSkins, SnakeSkin } from "./stuff";
+import { normalize, type Triple } from "./vector";
+import common from "./shaders/common.glsl?raw";
+import screenVertex from "./shaders/fullscreen.vert.glsl?raw";
 import toneChunk from "./shaders/tone.glsl?raw";
 import lightChunk from "./shaders/light.glsl?raw";
 import cubeFace from "./shaders/cubeface.glsl?raw";
@@ -34,6 +36,7 @@ import eyeVertex from "./shaders/eye.vert.glsl?raw";
 import eyeFragment from "./shaders/eye.frag.glsl?raw";
 import leafVertex from "./shaders/leaf.vert.glsl?raw";
 import leafFragment from "./shaders/leaf.frag.glsl?raw";
+import copyFragment from "./shaders/copy.frag.glsl?raw";
 import bloomFragment from "./shaders/bloom.frag.glsl?raw";
 import bloomUpFragment from "./shaders/bloomup.frag.glsl?raw";
 import developFragment from "./shaders/develop.frag.glsl?raw";
@@ -63,8 +66,8 @@ const MOST_RATIO = 2, MOST_PIXELS = 4.2e6;
 const LUMPS = 8;
 /** Places in the list of the spine, of the skin's colours, and of air (each half a width long, with a few bubbles). */
 const SPINE = 1024, SKIN = 256, AIR = 256, AIR_ROOM = 3;
-/** The name of the programs of the full jelly, and so many milliseconds it is waited for before the simple one is compiled as well. */
-const FULL = "full jelly", SOON = 500;
+/** So many milliseconds the full jelly is waited for before the simple one is compiled as well. */
+const SOON = 500;
 /** Juice on the ground begins to flatten so many seconds after a big fruit, and lies as a film from then on. */
 const SETTLES = { from: 0.6, to: 2.1 };
 /** What the maps of light show beyond the picture. */
@@ -83,73 +86,60 @@ export interface FullPicture extends Picture {
 
 /** Jelly on porcelain that fills the screen, under one lamp. */
 export function createPicture(canvas: HTMLCanvasElement): FullPicture {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, powerPreference: "high-performance" });
-  if (!drawsFloats(renderer)) throw new Error("This device cannot draw the jelly");
-  renderer.autoClear = false;
-  const nobody = new THREE.Camera(), eye = new Eye(), face = new Face(), fruits = new Fruits(), light = new Light(), speed = pace();
+  const gpu = createGpu(canvas), eye = new Eye(), face = new Face(), fruits = new Fruits(), light = new Light(), speed = pace();
 
-  const nearest = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as const;
-  const list = (width: number, height: number): THREE.DataTexture => new THREE.DataTexture(new Float32Array(4 * width * height), width, height, THREE.RGBAFormat, THREE.FloatType);
+  const list = (width: number, height: number): { data: Float32Array; texture: Texture } => ((data) => ({ data, texture: gpu.texture(width, height, { format: FLOATS, data }) }))(new Float32Array(4 * width * height));
   const spine = list(SPINE, 2), air = list(AIR, AIR_ROOM);
-  const skinColours = new THREE.DataTexture(new Uint8Array(4 * SKIN), SKIN, 1), skinWish = new Float32Array(3 * SKIN), skinNow = new Float32Array(3 * SKIN);
-  skinColours.minFilter = skinColours.magFilter = THREE.LinearFilter;
-  let dye = skinColours, wave = list(2, 1);
-  const noise = noiseTexture();
+  const skinBytes = new Uint8Array(4 * SKIN), skinNow = new Float32Array(3 * SKIN), skinColours = gpu.texture(SKIN, 1, { format: BYTES, data: skinBytes, filter: "linear" });
+  let dye = skinColours, wave = spine.texture;
 
-  const room = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
-  const near = floatTarget(1, 1, { depthBuffer: true }), depth = floatTarget(1, 1), photons = floatTarget(1, 1);
-  const key = floatTarget(1, 1, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const room = gpu.target(256, 256, { filter: "mips", cube: true });
+  const near = gpu.target(1, 1, { depth: true }), depth = gpu.target(1, 1), photons = gpu.target(1, 1), key = gpu.target(1, 1, { filter: "mips" });
   /** Light of the jelly, wider and wider. */
-  const glow = [0, 1, 2, 3].map(() => floatTarget(1, 1));
-  const back = floatTarget(1, 1, { depthBuffer: true, ...nearest }), mirror = floatTarget(1, 1, { depthBuffer: true }), mirrorSoft = floatTarget(1, 1);
-  let picture = floatTarget(1, 1, { depthBuffer: true, type: THREE.UnsignedByteType, samples: 4 });
-  const bloom = [0, 1, 2, 3].map(() => floatTarget(1, 1));
+  const glow = [0, 1, 2, 3].map(() => gpu.target(1, 1));
+  const back = gpu.target(1, 1, { depth: true, filter: "nearest" }), mirror = gpu.target(1, 1, { depth: true }), mirrorSoft = gpu.target(1, 1);
+  const picture = gpu.target(1, 1, { depth: true, format: BYTES, samples: 4 }), bloom = [0, 1, 2, 3].map(() => gpu.target(1, 1));
 
-  const mapHalf = new THREE.Vector2(1, 1), field = new THREE.Vector2(1, 1), screen = new THREE.Vector2(1, 1), flood = new THREE.Vector3(), gush = new THREE.Vector2(-9, 0);
-  const lumpAt = Array.from({ length: LUMPS }, () => new THREE.Vector4()), lumpDye = Array.from({ length: LUMPS }, () => new THREE.Vector3());
+  const mapHalf = [1, 1], field = [1, 1], screen = [1, 1], flood: Triple = [0, 0, 0], gush = [-9, 0], lumpAt: number[] = Array(4 * LUMPS).fill(0), lumpDye: number[] = Array(3 * LUMPS).fill(0);
   const shared = {
-    uEye: { value: eye.place }, uViewProjection: { value: eye.viewProjection }, uClock: { value: 0 }, uHeat: { value: 0 }, uFine: { value: true },
-    uRoom: { value: room.texture }, uToLamp: { value: new THREE.Vector3(...TO_LAMP).normalize() }, uLampColor: { value: light.now.lamp }, uRoomColor: { value: light.now.room }, uFloor: { value: light.now.floor }, uCaught: { value: light.now.caught },
-    uKeyMap: { value: key.texture }, uGlowMap: { value: glow[1]!.texture }, uMapHalf: { value: mapHalf }, uMapMiddle: { value: eye.middle }, uField: { value: field }, uMapSize: { value: new THREE.Vector2() }, uGrid: { value: new THREE.Vector2() },
-    uNear: { value: near.texture }, uDepth: { value: depth.texture }, uPhotons: { value: photons.texture }, uNoise: { value: noise },
+    uEye: { value: eye.place }, uViewProjection: { value: eye.viewProjection }, uClock: { value: 0 }, uHeat: { value: 0 }, uFine: { value: true as boolean },
+    uRoom: { value: room.texture }, uToLamp: { value: normalize([...TO_LAMP]) }, uLampColor: { value: light.now.lamp }, uRoomColor: { value: light.now.room }, uFloor: { value: light.now.floor }, uCaught: { value: light.now.caught },
+    uKeyMap: { value: key.texture }, uGlowMap: { value: glow[1]!.texture }, uMapHalf: { value: mapHalf }, uMapMiddle: { value: eye.middle }, uField: { value: field }, uMapSize: { value: [1, 1] }, uGrid: { value: [1, 1] },
+    uNear: { value: near.texture }, uDepth: { value: depth.texture }, uPhotons: { value: photons.texture }, uNoise: { value: gpu.texture(32, 32, { format: BYTES, data: noise(32), filter: "linear", layers: 32 }) },
     uBack: { value: back.texture }, uScreen: { value: screen }, uMirror: { value: mirrorSoft.texture },
-    uSpine: { value: spine }, uSpineCount: { value: 1 }, uSkin: { value: skinColours }, uSkinWidths: { value: SKIN }, uDye: { value: dye }, uReach: { value: SKIN },
-    uWave: { value: wave }, uRows: { value: 2 }, uAir: { value: air }, uLumps: { value: lumpAt }, uLumpDye: { value: lumpDye }, uLumpCount: { value: 0 }, uGush: { value: gush }, uLength: { value: 1 },
-    uEyes: { value: face.eyes }, uLook: { value: face.look }, uUp: { value: face.up }, uAhead: { value: face.ahead }, uLid: { value: face.lid }, uLidDye: { value: new THREE.Vector3(...COLOURS[HEAD]!.dye).divideScalar(255) },
+    uSpine: { value: spine.texture }, uSpineCount: { value: 1 }, uSkin: { value: skinColours }, uSkinWidths: { value: SKIN }, uDye: { value: dye }, uReach: { value: SKIN },
+    uWave: { value: wave }, uRows: { value: 2 }, uAir: { value: air.texture }, uLumps: { value: lumpAt }, uLumpDye: { value: lumpDye }, uLumpCount: { value: 0 }, uGush: { value: gush }, uLength: { value: 1 },
+    uEyes: { value: face.eyes }, uLook: { value: face.look }, uUp: { value: face.up }, uAhead: { value: face.ahead }, uLid: { value: face.lid }, uLidDye: { value: COLOURS[HEAD]!.dye.map((byte) => byte / 255) },
     uTurn: { value: fruits.turn }, uMiddle: { value: fruits.middle }, uFlood: { value: flood }, uLoose: { value: 0 }, uWet: { value: 0 },
   } satisfies Uniforms;
 
+  const shader = ({ vertex, fragment, uniforms = shared, ...options }: Partial<PassOptions> & Pick<PassOptions, "vertex" | "fragment">): Pass => gpu.pass({ vertex: `${common}\n${vertex}`, fragment: `${common}\n${fragment}`, uniforms, ...options });
+  const overAll = (fragment: string, uniforms: Uniforms, adds = false): Pass => shader({ vertex: screenVertex, fragment, uniforms, adds });
   const lit = `${toneChunk}\n${lightChunk}`;
   const snake = new SnakeSkin(), pieces = new PieceSkins(), drops = new JuiceSkin();
-  /** All jelly, drawn with one stuff after the other. */
-  const jelly = [snake, pieces, drops].map(({ geometry }) => new THREE.Mesh(geometry)), jellyScene = new THREE.Scene();
-  for (const mesh of jelly) mesh.frustumCulled = false, jellyScene.add(mesh);
+  /** All jelly, drawn with one stuff after the other, and whether there is any of it. */
+  const jelly = [snake, pieces, drops].map(({ mesh }) => ({ mesh, isThere: false }));
   const KINDS: readonly Record<string, number>[] = [{ SNAKE: 1, LUMPS }, { PIECE: 1 }, {}];
-  const stuff = (vertex: string, fragment: string, options: Partial<Parameters<typeof shader>[0]> = {}): THREE.Material[] => KINDS.map((defines) => shader({ vertex: `${lyingChunk}\n${vertex}`, fragment, uniforms: shared, defines, ...options }));
-  const shades = `${lit}\n${eyesChunk}\n${jellyFragment}`, full = stuff(jellyVertex, shades), backs = stuff(jellyVertex, backFragment, { side: THREE.BackSide });
+  const stuff = (vertex: string, fragment: string, options: Partial<PassOptions> = {}, more = {}): Pass[] => KINDS.map((defines) => shader({ vertex: `${lyingChunk}\n${vertex}`, fragment, defines: { ...defines, ...more }, depth: true, ...options }));
+  const shades = `${lit}\n${eyesChunk}\n${jellyFragment}`;
   // Going along the light down to the ground turns front faces into back ones.
-  const nears = stuff(lampVertex, nearFragment, { side: THREE.BackSide }), depths = stuff(lampVertex, depthFragment, { side: THREE.DoubleSide, ...ADD });
-  for (const material of full) material.name = FULL;
-  /** The jelly that compiles quickly. */
-  const plain = KINDS.map((defines) => shader({ vertex: `${lyingChunk}\n${jellyVertex}`, fragment: shades, uniforms: shared, defines: { ...defines, PLAIN: 1 } }));
-  const mirrors = stuff(mirrorVertex, mirrorFragment, { side: THREE.BackSide });
+  const nears = stuff(lampVertex, nearFragment, { side: "back" }), depths = stuff(lampVertex, depthFragment, { side: "both", adds: true, depth: false });
+  const backs = stuff(jellyVertex, backFragment, { side: "back" }), mirrors = stuff(mirrorVertex, mirrorFragment, { side: "back" });
+  const ground = shader({ vertex: groundVertex, fragment: `${lit}\n${groundFragment}`, side: "both", depth: true });
+  const eyes = eyesMesh(), eyePass = shader({ vertex: eyeVertex, fragment: `${lit}\n${eyesChunk}\n${eyeFragment}`, depth: true });
+  const leafPass = shader({ vertex: leafVertex, fragment: `${lit}\n${leafFragment}`, side: "both", depth: true });
 
-  const still = new THREE.Scene(), alive = new THREE.Scene();
-  const plane = new THREE.BufferGeometry();
-  plane.setDrawRange(0, 3);
-  const ground = new THREE.Mesh(plane, shader({ vertex: groundVertex, fragment: `${lit}\n${groundFragment}`, uniforms: shared, side: THREE.DoubleSide }));
-  const eyes = new THREE.Mesh(eyesGeometry(), shader({ vertex: eyeVertex, fragment: `${lit}\n${eyesChunk}\n${eyeFragment}`, uniforms: shared }));
-  const stalk = new THREE.Mesh(new THREE.BufferGeometry(), shader({ vertex: leafVertex, fragment: `${lit}\n${leafFragment}`, uniforms: shared, side: THREE.DoubleSide }));
-  for (const mesh of [ground, eyes, stalk]) mesh.frustumCulled = false;
-  still.add(ground);
-  alive.add(eyes, stalk);
-
-  const photonPass = new PointPass(shader({ vertex: photonVertex, fragment: photonFragment, uniforms: shared, ...ADD }));
-  const keyPass = new ScreenPass(keyFragment, shared), spillPass = new ScreenPass(spillFragment, shared);
-  const halfPass = new ScreenPass(halfFragment, { uSource: { value: null } }), widePass = new ScreenPass(bloomUpFragment, { uSource: { value: null }, uGain: { value: 0.75 } }, ADD);
-  const bloomPass = new ScreenPass(bloomFragment, { uSource: { value: null }, uFirst: { value: false } });
-  const halfWithAlpha = new ScreenPass("in vec2 vUv; out vec4 outColor; uniform sampler2D uSource; void main() { outColor = texture(uSource, vUv); }", { uSource: { value: null } });
-  const develop = new ScreenPass(`${toneChunk}\n${developFragment}`, { uSource: { value: picture.texture }, uBloom: { value: bloom[0]!.texture }, uFlood: shared.uFlood, uAspect: { value: new THREE.Vector2(1, 1) } });
+  const photonPass = shader({ vertex: photonVertex, fragment: photonFragment, adds: true });
+  const keyPass = overAll(keyFragment, shared), spillPass = overAll(spillFragment, shared);
+  /** What the passes read that make light go wide. */
+  const source = { uSource: { value: picture.texture }, uGain: { value: 0.75 }, uFirst: { value: false as boolean } };
+  const halfPass = overAll(halfFragment, source), widePass = overAll(bloomUpFragment, source, true), bloomPass = overAll(bloomFragment, source), copyPass = overAll(copyFragment, source);
+  const aspect = [1, 1], develop = overAll(`${toneChunk}\n${developFragment}`, { uSource: { value: picture.texture }, uBloom: { value: bloom[0]!.texture }, uFlood: shared.uFlood, uAspect: { value: aspect } });
+  const bakePass = overAll(`${cubeFace}\n${roomFragment}`, { uFace: source.uGain, uToLamp: shared.uToLamp, uWall: { value: WALL }, uWindow: { value: WINDOW } });
+  const quick = [...nears, ...depths, ...backs, ...mirrors, ground, eyePass, leafPass, photonPass, keyPass, spillPass, halfPass, widePass, bloomPass, copyPass, develop, bakePass];
+  /** The jelly itself, and one that compiles quickly, which is only made when it is needed. */
+  const full = stuff(jellyVertex, shades);
+  let plain: readonly Pass[] = [];
 
   let size: [number, number, number, Free] = [1, 1, 1, { left: 0, top: 0, width: 1, height: 1 }], known: Dish | null = null, detail = DETAILS[0]!, fixed: number | null = null, isBaked = false;
   /** Seconds since a bite for each lump that is on its way, by how far it is. */
@@ -162,21 +152,16 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     detail = DETAILS[Math.min(DETAILS.length - 1, Math.round(Math.log(share) / Math.log(0.75)))]!;
     shared.uFine.value = detail.fine;
     const wide = Math.max(2, Math.round(width * full)), high = Math.max(2, Math.round(height * full));
-    if (canvas.width !== wide || canvas.height !== high) renderer.setSize(wide, high, false);
+    if (canvas.width !== wide || canvas.height !== high) canvas.width = wide, canvas.height = high;
     canvas.style.width = `${width}px`, canvas.style.height = `${height}px`;
-    const w = Math.max(2, Math.round(wide * share)), h = Math.max(2, Math.round(high * share));
-    if (picture.samples !== detail.samples) {
-      picture.dispose();
-      picture = floatTarget(w, h, { depthBuffer: true, type: THREE.UnsignedByteType, samples: detail.samples });
-      develop.uniforms.uSource!.value = picture.texture;
-    }
-    picture.setSize(w, h);
-    screen.set(w, h);
-    back.setSize(w >> 1, h >> 1);
-    mirror.setSize(w >> 2, h >> 2);
-    mirrorSoft.setSize(w >> 3, h >> 3);
-    bloom.forEach((target, i) => target.setSize(Math.max(1, w >> (i + 2)), Math.max(1, h >> (i + 2))));
-    develop.uniforms.uAspect!.value.set(width, height).divideScalar(Math.min(width, height)).clampScalar(1, 1.5);
+    const w = Math.max(2, Math.round(wide * share)), h = Math.max(2, Math.round(high * share)), short = Math.min(width, height);
+    gpu.resize(picture, w, h, detail.samples);
+    screen[0] = w, screen[1] = h;
+    gpu.resize(back, w >> 1, h >> 1);
+    gpu.resize(mirror, w >> 2, h >> 2);
+    gpu.resize(mirrorSoft, w >> 3, h >> 3);
+    bloom.forEach((target, i) => gpu.resize(target, Math.max(1, w >> (i + 2)), Math.max(1, h >> (i + 2))));
+    aspect[0] = Math.min(1.5, width / short), aspect[1] = Math.min(1.5, height / short);
     if (known) frame(known);
   }
 
@@ -184,32 +169,38 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   function frame(to: Dish): void {
     known = to;
     eye.fit(to, size[0], size[1], size[3]);
-    field.set(to.halfWidth, to.halfDepth);
-    mapHalf.copy(eye.half).addScalar(AROUND);
-    const across = Math.round(2 * mapHalf.x * detail.map), along = Math.round(2 * mapHalf.y * detail.map);
-    for (const target of [near, depth, photons, key]) target.setSize(across, along);
-    glow.forEach((target, i) => target.setSize(across >> (i + 2), along >> (i + 2)));
-    shared.uMapSize.value.set(across, along);
-    shared.uGrid.value.set(Math.round(2 * mapHalf.x * detail.photons), Math.round(2 * mapHalf.y * detail.photons));
+    field[0] = to.halfWidth, field[1] = to.halfDepth;
+    mapHalf[0] = eye.half[0] + AROUND, mapHalf[1] = eye.half[1] + AROUND;
+    const across = Math.round(2 * mapHalf[0] * detail.map), along = Math.round(2 * mapHalf[1] * detail.map);
+    for (const target of [near, depth, photons, key]) gpu.resize(target, across, along);
+    glow.forEach((target, i) => gpu.resize(target, across >> (i + 2), along >> (i + 2)));
+    shared.uMapSize.value = [across, along];
+    shared.uGrid.value = [Math.round(2 * mapHalf[0] * detail.photons), Math.round(2 * mapHalf[1] * detail.photons)];
   }
 
-  function drawJelly(target: THREE.WebGLRenderTarget, materials: readonly THREE.Material[]): void {
-    jelly.forEach((mesh, i) => (mesh.material = materials[i]!));
-    renderer.setRenderTarget(target);
-    renderer.render(jellyScene, nobody);
+  function drawJelly(passes: readonly Pass[]): void {
+    jelly.forEach(({ mesh, isThere }, i) => isThere && gpu.draw(passes[i]!, mesh));
+  }
+
+  function drawOver(target: Target | null, pass: Pass, from?: Target): void {
+    if (from) source.uSource.value = from.texture;
+    gpu.into(target);
+    gpu.draw(pass, 3);
   }
 
   function bake(): void {
-    const pass = new ScreenPass(`${cubeFace}\n${roomFragment}`, { uFace: { value: 0 }, uToLamp: shared.uToLamp, uWall: { value: new THREE.Vector3(...WALL) }, uWindow: { value: new THREE.Vector3(...WINDOW) } });
-    for (let side = 0; side < 6; side++) pass.uniforms.uFace!.value = side, pass.draw(renderer, room, side);
-    isBaked = isReady;
+    for (let side = 0; side < 6; side++) source.uGain.value = side, gpu.into(room, { face: side }), gpu.draw(bakePass, 3);
+    gpu.shrink(room.texture);
+    isBaked = true;
   }
 
   /** The pieces as they are drawn: the fruit in its own shape. */
   const shown: Dressed[] = [];
+  /** Stalk and leaf of the fruit. */
+  let green: Mesh | null = null;
   function showPieces(fruit: Fruit | null, all: SnakeBody["pieces"]): void {
     shown.length = 0;
-    stalk.visible = false;
+    green = null;
     for (const piece of all) {
       // Below 0 are the pieces of what was a snake.
       if (piece.id < 0) { shown.push(piece); continue; }
@@ -218,10 +209,9 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
       const isRare = id === rare;
       shown.push(fruits.dress(piece, isRare));
       if (id !== fruit?.id && all.length > 1) continue;
-      stalk.geometry = fruits.green(colour, isRare);
-      stalk.visible = true;
+      green = fruits.green(colour, isRare);
     }
-    jelly[1]!.visible = pieces.update(shown, dyeOf);
+    jelly[1]!.isThere = pieces.update(shown, dyeOf);
   }
   /** The rainbow fruit, until the next one comes: it is still seen while it is swallowed. */
   let rare = 0;
@@ -239,42 +229,39 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   }
 
   function showSpine({ spine: from, spineCount }: SnakeBody): void {
-    const to = spine.image.data as unknown as Float32Array, count = Math.min(spineCount, SPINE), row = 4 * SPINE;
+    const { data: to } = spine, count = Math.min(spineCount, SPINE), row = 4 * SPINE;
     to.set(from.subarray(0, 4 * count));
     for (let i = 0; i < count; i++) {
       const a = 4 * Math.max(0, i - 1), b = 4 * Math.min(count - 1, i + 1);
       for (let k = 0; k < 3; k++) to[row + 4 * i + k] = from[b + k]! - from[a + k]!;
     }
     shared.uSpineCount.value = Math.max(count, 2);
-    spine.needsUpdate = true;
+    gpu.refill(spine.texture);
   }
 
   /** The skin goes over to the colour of what has been eaten, not in one go. */
   function showSkin(dt: number, colours: readonly number[]): void {
-    const soon = isDressed ? 1 - Math.exp(-dt * 4) : 1, bytes = skinColours.image.data as unknown as Uint8Array;
+    const soon = isDressed ? 1 - Math.exp(-dt * 4) : 1;
     for (let i = 0; i < SKIN; i++) {
       const own = COLOURS[colours[Math.min(i, colours.length - 1)] ?? HEAD]!.dye;
       for (let k = 0; k < 3; k++) {
-        skinWish[3 * i + k] = own[k]!;
         skinNow[3 * i + k]! += (own[k]! - skinNow[3 * i + k]!) * soon;
-        bytes[4 * i + k] = skinNow[3 * i + k]!;
+        skinBytes[4 * i + k] = skinNow[3 * i + k]!;
       }
-      bytes[4 * i + 3] = 0;
     }
-    skinColours.needsUpdate = isDressed = true;
+    gpu.refill(skinColours);
+    isDressed = true;
   }
 
   function showInner(inner: Juice["inner"] | undefined): void {
     if (!inner) return;
-    if (dye.image.data !== (inner.dye as unknown)) {
-      dye = new THREE.DataTexture(inner.dye as Uint8Array<ArrayBuffer>, inner.alongs, inner.lanes);
+    if (dye === skinColours) {
       // Specks are smaller than what one can enjoy, so it is read a little out of focus.
-      dye.generateMipmaps = true, dye.minFilter = THREE.LinearMipmapLinearFilter, dye.magFilter = THREE.LinearFilter;
-      wave = new THREE.DataTexture(inner.wave as Float32Array<ArrayBuffer>, inner.rows, 1, THREE.RGBAFormat, THREE.FloatType);
+      dye = gpu.texture(inner.alongs, inner.lanes, { format: BYTES, data: inner.dye, filter: "mips" });
+      wave = gpu.texture(inner.rows, 1, { format: FLOATS, data: inner.wave });
       shared.uDye.value = dye, shared.uWave.value = wave, shared.uRows.value = inner.rows, shared.uReach.value = inner.reach;
-    }
-    dye.needsUpdate = wave.needsUpdate = true;
-    const to = air.image.data as unknown as Float32Array;
+    } else gpu.refill(dye), gpu.refill(wave);
+    const { data: to } = air;
     to.fill(0);
     for (let i = 0; i < inner.bubbleCount; i++) {
       const bin = Math.floor(2 * inner.bubbles[4 * i]!);
@@ -286,7 +273,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
         break;
       }
     }
-    air.needsUpdate = true;
+    gpu.refill(air.texture);
   }
 
   function showLumps(lumps: readonly Lump[], length: number, dt: number): void {
@@ -296,15 +283,15 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     for (let i = 0; i < count; i++) {
       const lump = lumps[i]!, { radius, colour } = lump, bite = bites[i];
       if (bite) bite.shine *= Math.exp(-dt * 2.2);
-      lumpAt[i]!.set(seenAt(lump), radius * swelling(lump, length), 0.5 * (bite?.shine ?? 0), bite?.rare ? 1 : 0);
-      lumpDye[i]!.fromArray(COLOURS[colour]!.dye).divideScalar(255);
+      lumpAt[4 * i] = seenAt(lump), lumpAt[4 * i + 1] = radius * swelling(lump, length), lumpAt[4 * i + 2] = 0.5 * (bite?.shine ?? 0), lumpAt[4 * i + 3] = bite?.rare ? 1 : 0;
+      for (let k = 0; k < 3; k++) lumpDye[3 * i + k] = COLOURS[colour]!.dye[k]! / 255;
     }
     shared.uLumpCount.value = count;
   }
 
   /** Sends a wave of light through the whole snake. */
   function startWave(strength: number): void {
-    isWaving = true, gush.set(-1, strength);
+    isWaving = true, gush[0] = -1, gush[1] = strength;
   }
 
   function hear(events: readonly GameEvent[]): void {
@@ -315,39 +302,28 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
         bites.push({ at: 0, shine: big || rare ? 1.6 : 1, rare });
         face.rejoice(big);
         if (big) sinceGush = -HOLD;
-        if (big || rare) flood.copy(hueOf(colour)).multiplyScalar(0.16);
-      } else if (event.kind === "best") startWave(2.4), flood.set(0.17, 0.11, 0.02);
+        if (big || rare) COLOURS[colour]!.absorb.forEach((takes, k) => (flood[k] = 0.16 * Math.exp(-0.8 * takes)));
+      } else if (event.kind === "best") startWave(2.4), flood[0] = 0.17, flood[1] = 0.11, flood[2] = 0.02;
       else if (event.kind === "place") light.turn(event.step);
       else if (event.kind === "bitten") shake = 0.7;
     }
   }
 
-  /** When the shaders were sent off to be compiled, and whether the simple jelly has been sent too. */
-  let sentAt = -1, isPlainSent = false, isPlain = false, isReady = false;
-  /** Sends off all that a picture needs without waiting for any of it, which would hold up the page. */
-  function send(withPlain: boolean): void {
-    const { render } = renderer;
-    renderer.render = (scene, camera) => void renderer.compile(scene, camera);
-    isPlain = withPlain;
-    paint();
-    isPlain = false;
-    renderer.render = render;
-    renderer.getContext().flush();
-  }
-
+  /** Since when a picture is waited for, and whether it has to do with the simple jelly. */
+  let askedAt = -1, isPlain = false, isReady = false;
   /** Whether there is anything to draw with by now. Goes over to the full jelly when nobody plays. */
   function prepare(isCalm: boolean): boolean {
-    if (sentAt < 0) sentAt = performance.now(), send(false);
+    if (askedAt < 0) askedAt = performance.now(), gpu.flush();
     if (isReady && !(isPlain && isCalm)) return true;
-    const programs = renderer.info.programs as unknown as { readonly name: string; isReady(): boolean }[];
-    if (programs.every((one) => one.isReady())) isPlain = false, isReady = true;
-    else if (!isPlainSent && performance.now() - sentAt > SOON) isPlainSent = true, send(true);
-    else if (isPlainSent && !isReady && programs.every((one) => one.name === FULL || one.isReady())) isPlain = isReady = true;
+    const isRest = isReady || quick.every(gpu.isCompiled);
+    if (isRest && full.every(gpu.isCompiled)) isPlain = false, isReady = true;
+    else if (!plain.length && performance.now() - askedAt > SOON) plain = stuff(jellyVertex, shades, {}, { PLAIN: 1 }), gpu.flush();
+    else if (isRest && plain.length && !isReady && plain.every(gpu.isCompiled)) isPlain = isReady = true;
     return isReady;
   }
 
   // A phone takes the picture away from a page that was in the background. What was drawn only once has to be drawn again.
-  canvas.addEventListener("webglcontextrestored", () => (isBaked = isReady = isPlainSent = isPlain = false, sentAt = -1));
+  canvas.addEventListener("webglcontextrestored", () => (isBaked = isReady = isPlain = false, askedAt = -1));
 
   function draw(dt: number, truth: Truth, lumps: readonly Lump[], body: SnakeBody, juice: Juice | null, events: readonly GameEvent[]): void {
     if (known?.halfWidth !== truth.dish.halfWidth || known.halfDepth !== truth.dish.halfDepth) frame(truth.dish);
@@ -357,26 +333,26 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     shared.uClock.value = clock % 1000;
     light.step(dt);
     shake *= Math.exp(-dt * 6);
-    flood.multiplyScalar(Math.exp(-dt * 3.6));
+    for (let k = 0; k < 3; k++) flood[k]! *= Math.exp(-dt * 3.6);
     if (isWaving) {
-      gush.x += 34 * dt;
-      if (gush.x > truth.length + 6) isWaving = false, gush.y = 0;
-    } else gush.y = 0;
+      gush[0]! += 34 * dt;
+      if (gush[0]! > truth.length + 6) isWaving = false, gush[1] = 0;
+    } else gush[1] = 0;
     shared.uHeat.value += (truth.heat - shared.uHeat.value) * (1 - Math.exp(-dt * 5));
     const isOver = truth.phase === "bitten" || truth.phase === "over";
     shared.uLoose.value = isOver ? Math.min(1, shared.uLoose.value + dt / 0.8) : 0;
     if (sinceGush < 0 && sinceGush + dt >= 0) shake = 1, startWave(0.8);
     sinceGush += dt;
-    shared.uWet.value = Math.max(shared.uLoose.value, 1 - THREE.MathUtils.smoothstep(sinceGush, SETTLES.from, SETTLES.to));
+    const settled = Math.max(0, Math.min(1, (sinceGush - SETTLES.from) / (SETTLES.to - SETTLES.from)));
+    shared.uWet.value = Math.max(shared.uLoose.value, 1 - settled * settled * (3 - 2 * settled));
     shared.uLength.value = truth.length;
     eye.look(0.09 * shake * Math.sin(clock * 47), 0.07 * shake * Math.sin(clock * 39));
 
     const isWhole = body.skin.indices > 0 && truth.phase !== "over";
-    jelly[0]!.visible = isWhole;
-    eyes.visible = isWhole;
+    jelly[0]!.isThere = isWhole;
     if (isWhole) snake.update(body.skin);
     showPieces(truth.fruit, body.pieces);
-    jelly[2]!.visible = drops.update(juice?.skin);
+    jelly[2]!.isThere = drops.update(juice?.skin);
     showSpine(body);
     showSkin(dt, truth.colours);
     showInner(juice?.inner);
@@ -388,66 +364,56 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
 
   function paint(): void {
     if (!isBaked) bake();
-    clear(renderer, near), drawJelly(near, nears);
-    clear(renderer, depth), drawJelly(depth, depths);
-    clear(renderer, photons), photonPass.draw(renderer, shared.uGrid.value.x * shared.uGrid.value.y);
-    keyPass.draw(renderer, key);
-    spillPass.draw(renderer, glow[0]!);
+    gpu.into(near), drawJelly(nears);
+    gpu.into(depth), drawJelly(depths);
+    gpu.into(photons), gpu.points(photonPass, shared.uGrid.value[0]! * shared.uGrid.value[1]!);
+    drawOver(key, keyPass), gpu.shrink(key.texture);
+    drawOver(glow[0]!, spillPass);
     spread(glow, halfPass, 1.0);
 
-    clear(renderer, back), drawJelly(back, backs);
-    clear(renderer, mirror), drawJelly(mirror, mirrors);
-    halfWithAlpha.uniforms.uSource!.value = mirror.texture, halfWithAlpha.draw(renderer, mirrorSoft);
+    gpu.into(back), drawJelly(backs);
+    gpu.into(mirror), drawJelly(mirrors);
+    drawOver(mirrorSoft, copyPass, mirror);
 
-    clear(renderer, picture);
-    renderer.render(still, nobody);
-    drawJelly(picture, isPlain ? plain : full);
-    renderer.render(alive, nobody);
+    gpu.into(picture);
+    gpu.draw(ground, 3);
+    drawJelly(isPlain ? plain : full);
+    if (jelly[0]!.isThere) gpu.draw(eyePass, eyes);
+    if (green) gpu.draw(leafPass, green);
 
-    bloomPass.uniforms.uFirst!.value = true;
-    bloomPass.uniforms.uSource!.value = picture.texture;
-    bloomPass.draw(renderer, bloom[0]!);
-    bloomPass.uniforms.uFirst!.value = false;
+    source.uFirst.value = true;
+    drawOver(bloom[0]!, bloomPass, picture);
+    source.uFirst.value = false;
     spread(bloom, bloomPass, 0.8);
-    develop.draw(renderer, null);
+    drawOver(null, develop);
   }
 
   /** Makes light go wide: down to the smallest, and all the way back up, adding each to the next. */
-  function spread(chain: readonly THREE.WebGLRenderTarget[], down: ScreenPass, gain: number): void {
-    for (let i = 1; i < chain.length; i++) down.uniforms.uSource!.value = chain[i - 1]!.texture, down.draw(renderer, chain[i]!);
-    widePass.uniforms.uGain!.value = gain;
-    for (let i = chain.length - 1; i > 0; i--) widePass.uniforms.uSource!.value = chain[i]!.texture, widePass.draw(renderer, chain[i - 1]!);
-  }
-
-  const hue = new THREE.Vector3();
-  function hueOf(colour: number): THREE.Vector3 {
-    const [r, g, b] = COLOURS[colour]!.absorb;
-    return hue.set(Math.exp(-0.8 * r), Math.exp(-0.8 * g), Math.exp(-0.8 * b));
+  function spread(chain: readonly Target[], down: Pass, gain: number): void {
+    for (let i = 1; i < chain.length; i++) drawOver(chain[i]!, down, chain[i - 1]);
+    source.uGain.value = gain;
+    for (let i = chain.length - 1; i > 0; i--) source.uSource.value = chain[i]!.texture, gpu.into(chain[i - 1]!, { keep: true }), gpu.draw(widePass, 3);
   }
 
   return {
     resize, draw,
     get isReady() { return isReady; },
     get compiled() {
-      const programs = (renderer.info.programs ?? []) as unknown as { isReady(): boolean }[];
-      return programs.length ? programs.filter((one) => one.isReady()).length / programs.length : 0;
+      const all = [...quick, ...full];
+      return all.filter(gpu.isCompiled).length / all.length;
     },
     toTable: (x, y) => eye.toTable((2 * x) / size[0] - 1, 1 - (2 * y) / size[1]),
     setDetail(step) {
       fixed = step;
       resize(...size);
     },
-    finish() {
-      renderer.setRenderTarget(null);
-      const gl = renderer.getContext();
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-    },
+    finish: gpu.finish,
   };
 }
 
 /** Smooth noise that goes on without a seam, a different one in each channel. */
-function noiseTexture(): THREE.Data3DTexture {
-  const N = 32, data = new Uint8Array(4 * N ** 3);
+function noise(N: number): Uint8Array {
+  const data = new Uint8Array(4 * N ** 3);
   let seed = 7;
   const random = (): number => (seed = (seed * 48271) % 2147483647) / 2147483647;
   for (let channel = 0; channel < 4; channel++) {
@@ -463,7 +429,5 @@ function noiseTexture(): THREE.Data3DTexture {
     }
     for (let i = 0; i < N ** 3; i++) data[4 * i + channel] = 255 * Math.max(0, Math.min(1, 0.5 + 1.5 * (field[i]! - 0.5)));
   }
-  const texture = new THREE.Data3DTexture(data, N, N, N);
-  Object.assign(texture, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, wrapR: THREE.RepeatWrapping, needsUpdate: true });
-  return texture;
+  return data;
 }

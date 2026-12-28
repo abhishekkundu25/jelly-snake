@@ -1,6 +1,6 @@
-import * as THREE from "three";
+import type { Triple } from "./vector";
 
-type Rgb = readonly [number, number, number];
+type Rgb = Readonly<Triple>;
 
 /** Where the lamp is, low behind the upper left corner of the field, so that it throws long colours. */
 export const TO_LAMP: Rgb = [-0.62, 0.62, -0.60];
@@ -30,28 +30,27 @@ const NAMES = ["lamp", "room", "floor", "caught"] as const;
 /** Goes over from one mood to the next in so many seconds, and back to the first with a new round. */
 const TURNING = 4, RETURNING = 0.6;
 
+type Lights = Record<(typeof NAMES)[number], Triple>;
+const lightsOf = (mood: Mood): Lights => ({ lamp: [...mood.lamp], room: [...mood.room], floor: [...mood.floor], caught: [...mood.caught] });
+
 export class Light {
-  readonly now = Object.fromEntries(NAMES.map((name) => [name, new THREE.Vector3()])) as Record<(typeof NAMES)[number], THREE.Vector3>;
-  private readonly from = Object.fromEntries(NAMES.map((name) => [name, new THREE.Vector3()])) as Light["now"];
+  readonly now = lightsOf(MOODS[0]!);
+  private from = lightsOf(MOODS[0]!);
   private to = 0;
   private done = 1;
   private time = TURNING;
-
-  constructor() {
-    for (const name of NAMES) this.now[name].fromArray(MOODS[0]![name]);
-  }
 
   /** Changes to a mood from whatever the light is now. */
   turn(to: number): void {
     if (to === this.to) return;
     this.to = to, this.done = 0, this.time = to ? TURNING : RETURNING;
-    for (const name of NAMES) this.from[name].copy(this.now[name]);
+    this.from = lightsOf(this.now);
   }
 
   step(dt: number): void {
     if (this.done === 1) return;
     this.done = Math.min(1, this.done + dt / this.time);
     const f = this.done * this.done * (3 - 2 * this.done);
-    for (const name of NAMES) this.now[name].fromArray(MOODS[this.to]![name]).sub(this.from[name]).multiplyScalar(f).add(this.from[name]);
+    for (const name of NAMES) for (let k = 0; k < 3; k++) this.now[name][k] = (MOODS[this.to]![name][k]! - this.from[name][k]!) * f + this.from[name][k]!;
   }
 }

@@ -1,6 +1,6 @@
-import * as THREE from "three";
 import type { SnakeBody, Truth } from "../contract";
 import { VIEWER } from "./camera";
+import { dot, lean, normalize, type Triple } from "./vector";
 
 const RADIUS = 0.27;
 /** How far they are sunk into the head, and how near they stand to each other, as parts of where the body has them. */
@@ -15,20 +15,22 @@ const JOY = 0.55, PRIDE = 2.4;
 
 /** What the two eyes do: they look where the snake wants to go, blink seldom, grow for a fruit, and get wide when it is tight. */
 export class Face {
-  readonly eyes = [new THREE.Vector4(), new THREE.Vector4()];
-  readonly look = [new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, 1)];
-  readonly up = new THREE.Vector3(0, 1, 0);
-  readonly ahead = new THREE.Vector3(1, 0, 0);
+  /** The middle and the radius of each, and where each looks. */
+  readonly eyes = [0, 0, 0, 0, 0, 0, 0, 0];
+  readonly look = [0, 0, 1, 0, 0, 1];
+  readonly up: Triple = [0, 1, 0];
+  readonly ahead: Triple = [1, 0, 0];
   /** How far shut, how large the pupil, how pressed. */
-  readonly lid = new THREE.Vector3(0, 0.6, 0);
+  readonly lid: Triple = [0, 0.6, 0];
   private wait = 2;
   private blinking = 0;
   private wide = 0;
   private joy = 0;
   private pride = 0;
   private care = 0;
-  private readonly wish = new THREE.Vector3();
-  private readonly at = new THREE.Vector3();
+  private readonly wish: Triple = [0, 0, 0];
+  private readonly at: Triple = [0, 0, 0];
+  private readonly gaze: Triple = [0, 0, 1];
 
   rejoice(big: boolean): void {
     this.joy = 1;
@@ -36,9 +38,9 @@ export class Face {
   }
 
   step(dt: number, { face }: SnakeBody, { fruit, press, phase }: Truth): void {
-    const { up, ahead, wish, at } = this;
-    up.fromArray(face.up).normalize();
-    ahead.fromArray(face.ahead).normalize();
+    const { up, ahead, wish, at, gaze, eyes, look } = this;
+    for (let k = 0; k < 3; k++) up[k] = face.up[k]!, ahead[k] = face.ahead[k]!;
+    normalize(up), normalize(ahead);
     const isOver = phase === "bitten" || phase === "over", soon = 1 - Math.exp(-dt * 14), scared = isOver ? 1 : Math.min(1, press.depth * 1.6);
     this.wide += (scared - this.wide) * (1 - Math.exp(-dt * (scared > this.wide ? 22 : 7)));
     this.joy = Math.max(0, this.joy - dt / JOY);
@@ -54,18 +56,22 @@ export class Face {
     const proud = Math.min(1, 4 * this.pride) * (1 - Math.max(this.wide, this.care, Math.min(1, open)));
     [face.left, face.right].forEach((place, i) => {
       const other = i ? face.left : face.right;
-      for (let k = 0; k < 3; k++) at.setComponent(k, place[k]! * (0.5 + near / 2) + other[k]! * (0.5 - near / 2));
-      at.addScaledVector(up, -SUNK * RADIUS).addScaledVector(ahead, -BACK - 0.10 * open);
-      this.eyes[i]!.set(at.x, at.y, at.z, RADIUS * (1 + 0.22 * this.wide + 0.10 * this.care + 0.08 * open));
-      wish.copy(VIEWER).addScaledVector(ahead, 0.35);
-      if (fruit && !isOver && proud < 0.5) {
-        const dx = fruit.x - at.x, dz = fruit.z - at.z, away = Math.hypot(dx, dz) || 1, strong = 0.65 / (1 + 0.05 * away);
-        wish.x += (strong * dx) / away, wish.z += (strong * dz) / away;
+      for (let k = 0; k < 3; k++) {
+        at[k] = place[k]! * (0.5 + near / 2) + other[k]! * (0.5 - near / 2) - SUNK * RADIUS * up[k]! + (-BACK - 0.10 * open) * ahead[k]!;
+        eyes[4 * i + k] = at[k]!, wish[k] = VIEWER[k]! + 0.35 * ahead[k]!, gaze[k] = look[3 * i + k]!;
       }
-      wish.normalize();
-      const middle = this.look[i]!.lerp(wish, soon).normalize(), off = middle.angleTo(VIEWER);
-      if (off > TURN) middle.lerp(VIEWER, 1 - TURN / off).normalize();
+      eyes[4 * i + 3] = RADIUS * (1 + 0.22 * this.wide + 0.10 * this.care + 0.08 * open);
+      if (fruit && !isOver && proud < 0.5) {
+        const dx = fruit.x - at[0], dz = fruit.z - at[2], away = Math.hypot(dx, dz) || 1, strong = 0.65 / (1 + 0.05 * away);
+        wish[0] += (strong * dx) / away, wish[2] += (strong * dz) / away;
+      }
+      normalize(lean(gaze, normalize(wish), soon));
+      const off = Math.acos(Math.max(-1, Math.min(1, dot(gaze, VIEWER))));
+      if (off > TURN) normalize(lean(gaze, VIEWER, 1 - TURN / off));
+      for (let k = 0; k < 3; k++) look[3 * i + k] = gaze[k]!;
     });
-    this.lid.set(Math.max(shut, 0.24 * this.joy, 0.34 * proud, 0), 0.56 - 0.24 * this.wide - 0.09 * this.care + 0.10 * this.joy + 0.12 * open, this.wide);
+    this.lid[0] = Math.max(shut, 0.24 * this.joy, 0.34 * proud, 0);
+    this.lid[1] = 0.56 - 0.24 * this.wide - 0.09 * this.care + 0.10 * this.joy + 0.12 * open;
+    this.lid[2] = this.wide;
   }
 }

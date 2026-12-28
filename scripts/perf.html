@@ -106,19 +106,29 @@
       gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       return { width: canvas.width, height: canvas.height, pixels, error: gl.getError() };
     },
-    /** Milliseconds of the graphics chip and of the script for one picture of the moment that is shown, so many in a row. */
+    /**
+     * Milliseconds of the graphics chip and of the script for one picture of the moment that is shown. Each one is waited
+     * for, or the chip works on two at once and counts them twice.
+     */
     async cost(frames) {
-      const gl = canvas.getContext("webgl2"), timer = gl.getExtension("EXT_disjoint_timer_query_webgl2"), query = gl.createQuery();
-      gl.beginQuery(timer.TIME_ELAPSED_EXT, query);
-      const start = clock();
-      for (let i = 0; i < frames; i++) picture.draw(1e-6, truth(), rules.lumps, body, juice, []);
-      const script = (clock() - start) / frames;
-      gl.endQuery(timer.TIME_ELAPSED_EXT);
-      gl.flush();
-      while (!gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) await new Promise((next) => setTimeout(next, 2));
-      const graphics = gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6 / frames;
-      gl.deleteQuery(query);
-      return { graphics, script };
+      const gl = canvas.getContext("webgl2"), timer = gl.getExtension("EXT_disjoint_timer_query_webgl2"), queries = [];
+      let script = 0;
+      for (let i = 0; i < frames; i++) {
+        const query = gl.createQuery(), start = clock();
+        gl.beginQuery(timer.TIME_ELAPSED_EXT, query);
+        picture.draw(1e-6, truth(), rules.lumps, body, juice, []);
+        script += clock() - start;
+        gl.endQuery(timer.TIME_ELAPSED_EXT);
+        picture.finish();
+        queries.push(query);
+      }
+      let graphics = 0;
+      for (const query of queries) {
+        while (!gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) await new Promise((next) => setTimeout(next, 1));
+        graphics += gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6;
+        gl.deleteQuery(query);
+      }
+      return { graphics: graphics / frames, script: script / frames };
     },
   });
 </script>

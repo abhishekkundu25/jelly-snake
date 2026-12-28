@@ -1,65 +1,35 @@
-import * as THREE from "three";
 import type { Juice, SnakeBody } from "../contract";
-
-const dynamic = (array: Float32Array | Uint8Array, size: number, normalized = false): THREE.BufferAttribute => new THREE.BufferAttribute(array, size, normalized).setUsage(THREE.DynamicDrawUsage);
-
-/** Hands over the first `count` numbers of an array, which may be another one than before. Returns whether it is. */
-function send(geometry: THREE.BufferGeometry, name: string, array: Float32Array | Uint8Array, size: number, count: number): boolean {
-  let attribute = geometry.getAttribute(name) as THREE.BufferAttribute | undefined;
-  const isNew = attribute?.array !== array;
-  if (isNew) geometry.setAttribute(name, (attribute = dynamic(array, size, array instanceof Uint8Array)));
-  attribute!.clearUpdateRanges();
-  if (!isNew) attribute!.addUpdateRange(0, count);
-  attribute!.needsUpdate = true;
-  return isNew;
-}
-
-function sendIndex(geometry: THREE.BufferGeometry, index: Uint32Array, count: number): void {
-  if (geometry.index?.array !== index) geometry.setIndex(new THREE.BufferAttribute(index, 1).setUsage(THREE.DynamicDrawUsage));
-  else {
-    geometry.index.clearUpdateRanges();
-    geometry.index.addUpdateRange(0, count);
-    geometry.index.needsUpdate = true;
-  }
-}
+import { Mesh } from "./gl";
 
 /** The skin of the snake, straight from the body. */
 export class SnakeSkin {
-  readonly geometry = new THREE.BufferGeometry();
+  readonly mesh = new Mesh();
   private version = -1;
+  private index: Uint32Array | null = null;
 
   update({ position, normal, rest, index, vertices, indices, version }: SnakeBody["skin"]): void {
-    const { geometry } = this;
-    send(geometry, "position", position, 3, 3 * vertices);
-    send(geometry, "normal", normal, 3, 3 * vertices);
-    if (version !== this.version || geometry.index?.array !== index) {
-      send(geometry, "rest", rest, 3, 3 * vertices);
-      sendIndex(geometry, index, indices);
-      this.version = version;
-    }
-    geometry.setDrawRange(0, indices);
+    this.mesh.send("position", position, 3, 3 * vertices).send("normal", normal, 3, 3 * vertices);
+    if (version === this.version && index === this.index) return;
+    this.mesh.send("rest", rest, 3, 3 * vertices).send("index", index, 1, indices);
+    this.version = version, this.index = index;
   }
 }
 
 /** The liquid that has got out. */
 export class JuiceSkin {
-  readonly geometry = new THREE.BufferGeometry();
+  readonly mesh = new Mesh();
 
   update(skin: Juice["skin"] | undefined): boolean {
     if (!skin || skin.indices === 0) return false;
-    const { geometry } = this;
-    send(geometry, "position", skin.position, 3, 3 * skin.vertices);
-    send(geometry, "normal", skin.normal, 3, 3 * skin.vertices);
-    send(geometry, "colour", skin.colour, 4, 4 * skin.vertices);
-    sendIndex(geometry, skin.index, skin.indices);
-    geometry.setDrawRange(0, skin.indices);
+    const { position, normal, colour, index, vertices, indices } = skin;
+    this.mesh.send("position", position, 3, 3 * vertices).send("normal", normal, 3, 3 * vertices).send("colour", colour, 4, 4 * vertices).send("index", index, 1, indices);
     return true;
   }
 }
 
 /** All small jellies as one, so that each picture draws them in one go however many there are. */
 export class PieceSkins {
-  readonly geometry = new THREE.BufferGeometry();
+  readonly mesh = new Mesh();
   private position = new Float32Array(3 * 4096);
   private normal = new Float32Array(3 * 4096);
   private colour = new Uint8Array(4 * 4096);
@@ -87,24 +57,26 @@ export class PieceSkins {
       if (isNew) for (let i = 0; i < index.length; i++) this.index[next + i] = index[i]! + at;
       at += count, next += index.length;
     }
-    const { geometry } = this;
-    send(geometry, "position", this.position, 3, 3 * vertices);
-    send(geometry, "normal", this.normal, 3, 3 * vertices);
-    send(geometry, "colour", this.colour, 4, 4 * vertices);
-    if (isNew) sendIndex(geometry, this.index, indices);
+    this.mesh.send("position", this.position, 3, 3 * vertices).send("normal", this.normal, 3, 3 * vertices).send("colour", this.colour, 4, 4 * vertices);
+    if (isNew) this.mesh.send("index", this.index, 1, indices);
     this.made = key;
-    geometry.setDrawRange(0, indices);
     return true;
   }
 }
 
 /** Two balls in one, each knowing which it is. */
-export function eyesGeometry(): THREE.BufferGeometry {
-  const ball = new THREE.SphereGeometry(1, 28, 18), one = ball.getAttribute("position").array as Float32Array, count = one.length / 3, index = ball.index!.array;
-  const geometry = new THREE.BufferGeometry(), both = new Float32Array(6 * count);
-  both.set(one), both.set(one, 3 * count);
-  geometry.setAttribute("position", new THREE.BufferAttribute(both, 3));
-  geometry.setAttribute("which", new THREE.BufferAttribute(Float32Array.from({ length: 2 * count }, (_, i) => (i < count ? 0 : 1)), 1));
-  geometry.setIndex([...index, ...Array.from(index, (i) => i + count)]);
-  return geometry;
+export function eyesMesh(): Mesh {
+  const ROUND = 28, ROWS = 18, position: number[] = [], which: number[] = [], index: number[] = [];
+  for (const eye of [0, 1]) {
+    const first = position.length / 3;
+    for (let row = 0; row <= ROWS; row++) for (let i = 0; i <= ROUND; i++) {
+      const y = Math.cos((Math.PI * row) / ROWS), out = Math.sqrt(1 - y * y), angle = (2 * Math.PI * i) / ROUND;
+      position.push(-out * Math.cos(angle), y, out * Math.sin(angle)), which.push(eye);
+      if (row === ROWS || i === ROUND) continue;
+      const a = first + row * (ROUND + 1) + i, below = a + ROUND + 1;
+      if (row > 0) index.push(a + 1, a, below + 1);
+      if (row + 1 < ROWS) index.push(a, below, below + 1);
+    }
+  }
+  return new Mesh().send("position", Float32Array.from(position), 3).send("which", Float32Array.from(which), 1).send("index", Uint32Array.from(index), 1);
 }

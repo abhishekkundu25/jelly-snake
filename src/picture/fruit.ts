@@ -1,12 +1,13 @@
-import * as THREE from "three";
 import type { SnakeBody } from "../contract";
 import { COLOURS, FRUITS } from "./colours";
+import { Mesh } from "./gl";
+import { cross, dot, from, normalize, type Triple } from "./vector";
 
 type Point = readonly [number, number, number];
 type Piece = SnakeBody["pieces"][number];
 
 /** A fruit as large as a ball of radius 1 that stands on the ground: its jelly, and what grows on it. */
-interface Model { /** The dye of each point, where it is not the same all over. */ readonly dye: Uint8Array | null; readonly position: Float32Array; readonly normal: Float32Array; readonly index: Uint32Array; readonly green: THREE.BufferGeometry }
+interface Model { /** The dye of each point, where it is not the same all over. */ readonly dye: Uint8Array | null; readonly position: Float32Array; readonly normal: Float32Array; readonly index: Uint32Array; readonly green: Mesh }
 
 class Shape {
   readonly position: number[] = [];
@@ -45,14 +46,26 @@ class Shape {
 
   /** A stalk through some points, a little thicker at its end. */
   stalk(points: readonly Point[], thick = 0.055): this {
-    const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), tube = new THREE.TubeGeometry(curve, 14, thick, 8), first = this.position.length / 3;
-    const from = tube.getAttribute("position").array, normals = tube.getAttribute("normal").array;
-    for (let i = 0; i < from.length; i += 3) {
-      const more = 0.9 * thick * Math.max(0, i / from.length - 0.8) * 5;
-      for (let k = 0; k < 3; k++) this.position.push(from[i + k]! + more * normals[i + k]!), this.normal.push(normals[i + k]!);
-      this.green.push(0);
+    const LONG = 14, ROUND = 8, way = through(points), first = this.position.length / 3, last = 3 * (LONG + 1) * (ROUND + 1);
+    let across: Triple = [0, 0, 0], before = way.ahead(0);
+    // Turned as little as can be on the way, from the axis it points along the least.
+    const least = before.map(Math.abs).reduce((at, v, k, all) => (v <= all[at]! ? k : at), 0);
+    across = cross(before, normalize(cross(before, [0, 1, 2].map((k) => (k === least ? 1 : 0)) as Triple)));
+    for (let i = 0, at = 0; i <= LONG; i++) {
+      const middle = way.at(i / LONG), ahead = way.ahead(i / LONG), axis = cross(before, ahead), size = Math.sqrt(dot(axis, axis));
+      if (size > Number.EPSILON) across = turned(across, normalize(axis), Math.acos(Math.max(-1, Math.min(1, dot(before, ahead)))));
+      before = ahead;
+      const other = cross(ahead, across);
+      for (let k = 0; k <= ROUND; k++, at += 3) {
+        const angle = (2 * Math.PI * k) / ROUND, out = normalize([0, 1, 2].map((d) => Math.sin(angle) * other[d]! - Math.cos(angle) * across[d]!) as Triple), wide = thick + 0.9 * thick * Math.max(0, at / last - 0.8) * 5;
+        this.position.push(middle[0] + wide * out[0], middle[1] + wide * out[1], middle[2] + wide * out[2]);
+        this.normal.push(...out);
+        this.green.push(0);
+        if (i === LONG || k === ROUND) continue;
+        const a = first + i * (ROUND + 1) + k, b = a + ROUND + 1;
+        this.index.push(a, b, a + 1, b, b + 1, a + 1);
+      }
     }
-    for (const k of tube.index!.array) this.index.push(first + k);
     return this;
   }
 
@@ -74,6 +87,49 @@ class Shape {
   }
 }
 
+/** Turns it around an axis. */
+function turned(v: Triple, axis: Triple, angle: number): Triple {
+  const cos = Math.cos(angle), sin = Math.sin(angle), along = dot(v, axis) * (1 - cos), side = cross(axis, v);
+  return [0, 1, 2].map((k) => v[k]! * cos + side[k]! * sin + axis[k]! * along) as Triple;
+}
+
+/** A round line through some points (centripetal Catmull-Rom), and the direction of it, both by how much of its length lies before. */
+function through(points: readonly Point[]): { at(part: number): Triple; ahead(part: number): Triple } {
+  const PARTS = 200, end = points.length - 1, beyond = (a: Point, b: Point): Point => [2 * a[0] - b[0], 2 * a[1] - b[1], 2 * a[2] - b[2]];
+  const place = (t: number): Triple => {
+    const i = Math.min(end - 1, Math.floor(end * t)), u = end * t - i, b = points[i]!, c = points[i + 1]!, a = points[i - 1] ?? beyond(b, c), d = points[i + 2] ?? beyond(c, b);
+    const [e, f, g] = [from(a, b), from(b, c), from(c, d)].map((step) => dot(step, step) ** 0.25) as Triple;
+    return [0, 1, 2].map((k) => {
+      const one = ((b[k]! - a[k]!) / e - (c[k]! - a[k]!) / (e + f) + (c[k]! - b[k]!) / f) * f, two = ((c[k]! - b[k]!) / f - (d[k]! - b[k]!) / (f + g) + (d[k]! - c[k]!) / g) * f;
+      return b[k]! + one * u + (3 * (c[k]! - b[k]!) - 2 * one - two) * u * u + (2 * (b[k]! - c[k]!) + one + two) * u ** 3;
+    }) as Triple;
+  };
+  const lengths = [0];
+  for (let i = 1, last = place(0); i <= PARTS; i++) {
+    const next = place(i / PARTS), step = from(last, next);
+    lengths.push(lengths[i - 1]! + Math.sqrt(dot(step, step))), (last = next);
+  }
+  const when = (part: number): number => {
+    const goal = part * lengths[PARTS]!, i = Math.max(0, Math.min(PARTS - 1, lengths.findLastIndex((length) => length <= goal)));
+    return (i + (goal - lengths[i]!) / (lengths[i + 1]! - lengths[i]!)) / PARTS;
+  };
+  return {
+    at: (part) => place(when(part)),
+    ahead: (part) => ((t) => normalize(from(place(Math.max(0, t - 1e-4)), place(Math.min(1, t + 1e-4)))))(when(part)),
+  };
+}
+
+/** The way a skin looks at each of its points: that of the triangles there, by their size. */
+function normalsOf(position: Float32Array, index: Uint32Array): Float32Array {
+  const normal = new Float32Array(position.length), point = (i: number): Triple => [position[3 * i]!, position[3 * i + 1]!, position[3 * i + 2]!];
+  for (let i = 0; i < index.length; i += 3) {
+    const corners = index.subarray(i, i + 3), [a, b, c] = [point(corners[0]!), point(corners[1]!), point(corners[2]!)], face = cross(from(b, c), from(b, a));
+    for (const corner of corners) for (let k = 0; k < 3; k++) normal[3 * corner + k]! += face[k]!;
+  }
+  for (let i = 0; i < normal.length; i += 3) normal.set(normalize([normal[i]!, normal[i + 1]!, normal[i + 2]!]), i);
+  return normal;
+}
+
 /** Presses the top of a ball in, as where a stalk grows. */
 const dimple = (deep: number, wide: number) => (x: number, y: number, z: number): Point => {
   const out = 1 - deep * Math.exp(-((Math.acos(Math.min(1, Math.max(-1, y))) / wide) ** 2));
@@ -92,15 +148,9 @@ function model(jelly: Shape, plant: Shape, dyeAt?: (x: number, y: number, z: num
   if (dye) for (let i = 0; i < dye.length; i += 3) dye.set(dyeAt!(jelly.position[i]!, jelly.position[i + 1]!, jelly.position[i + 2]!), i);
   // They stand on the ground, however large.
   for (const { position } of [jelly, plant]) for (let i = 0; i < position.length; i++) position[i] = LARGER * position[i]! + (i % 3 === 1 ? LARGER - 1 : 0);
-  const { position, index } = jelly, normal = new Float32Array(position.length), geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
-  geometry.setIndex(index);
-  geometry.computeVertexNormals();
-  normal.set(geometry.getAttribute("normal").array);
-  const green = new THREE.BufferGeometry();
-  for (const [name, list, size] of [["position", plant.position, 3], ["normal", plant.normal, 3], ["green", plant.green, 1]] as const) green.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
-  green.setIndex(plant.index);
-  return { dye, position: Float32Array.from(position), normal, index: Uint32Array.from(index), green };
+  const position = Float32Array.from(jelly.position), index = Uint32Array.from(jelly.index);
+  const green = new Mesh().send("position", Float32Array.from(plant.position), 3).send("normal", Float32Array.from(plant.normal), 3).send("green", Float32Array.from(plant.green), 1).send("index", Uint32Array.from(plant.index), 1);
+  return { dye, position, normal: normalsOf(position, index), index, green };
 }
 
 const cherry = (): Model => model(
@@ -150,27 +200,29 @@ export type Dressed = Piece & { readonly dye?: Uint8Array | null };
 export class Fruits {
   private readonly models: readonly Model[] = [cherry(), orange(), lemon(), lime(), blueberry(), grape(), apple()];
   private readonly made = this.models.map(({ position, normal, index }) => ({ position: new Float32Array(position.length), normal: new Float32Array(normal.length), index }));
-  readonly middle = new THREE.Vector4();
-  readonly turn = new THREE.Matrix3();
+  readonly middle = [0, 0, 0, 1];
+  readonly turn: number[] = Array(9).fill(0);
   /** Where each point of the ball is at rest, and how much there is of that in each direction. */
   private rest = new Float32Array(0);
   private readonly weight = [1, 1, 1];
 
-  green(colour: number, rare: boolean): THREE.BufferGeometry {
+  green(colour: number, rare: boolean): Mesh {
     return this.models[rare ? FRUITS : colour]!.green;
   }
 
   dress({ id, colour, position }: Piece, rare: boolean): Dressed {
     const count = position.length / 3, kind = rare ? FRUITS : colour, own = this.models[kind]!, to = this.made[kind]!;
     if (this.rest.length !== position.length) this.learn(position);
-    const { rest, weight, turn: { elements: m } } = this, c = [0, 0, 0];
+    const { rest, weight, turn: m } = this, c = [0, 0, 0];
     for (let i = 0; i < 3 * count; i++) c[i % 3]! += position[i]! / count;
     m.fill(0);
     for (let i = 0; i < 3 * count; i += 3) for (let axis = 0; axis < 3; axis++) for (let k = 0; k < 3; k++) m[3 * axis + k]! += ((position[i + k]! - c[k]!) * rest[i + axis]!) / weight[axis]!;
     // Which pole comes first is up to the body. The other way round everything would be inside out.
-    if (this.turn.determinant() < 0) for (let i = 0; i < 3 * count; i += 3) rest[i]! *= -1;
-    if (this.turn.determinant() < 0) for (let k = 0; k < 3; k++) m[k]! *= -1;
-    this.middle.set(c[0]!, c[1]!, c[2]!, 1);
+    if (dot(cross([m[0]!, m[1]!, m[2]!], [m[3]!, m[4]!, m[5]!]), [m[6]!, m[7]!, m[8]!]) < 0) {
+      for (let i = 0; i < 3 * count; i += 3) rest[i]! *= -1;
+      for (let k = 0; k < 3; k++) m[k]! *= -1;
+    }
+    for (let k = 0; k < 3; k++) this.middle[k] = c[k]!;
     for (let i = 0; i < own.position.length; i += 3) {
       const x = own.position[i]!, y = own.position[i + 1]!, z = own.position[i + 2]!, nx = own.normal[i]!, ny = own.normal[i + 1]!, nz = own.normal[i + 2]!;
       let long = 0;
