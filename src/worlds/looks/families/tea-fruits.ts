@@ -109,7 +109,7 @@ export const FRUITS: Kinds = {
   },
   /** Three soft balls on a stick, glazed. */
   dango: ({ own, other, random }) => {
-    const turn = -0.62 - 0.25 * random(), cx = Math.cos(turn), cz = Math.sin(turn), jelly = new Shape(), dyes: Paint[] = [{ dye: own, milk: 0.22 }, { dye: [255, 222, 168], milk: 0.62 }, { dye: other?.dye ?? own, milk: 0.32 }];
+    const turn = -0.62 - 0.25 * random(), cx = Math.cos(turn), cz = Math.sin(turn), jelly = new Shape(), dyes: Paint[] = [{ dye: own, milk: 0.10 }, { dye: [252, 200, 128], milk: 0.50 }, { dye: other?.dye ?? own, milk: 0.32 }];
     dyes.forEach((paint, i) => jelly.ball([0.92 * (i - 1) * cx, -0.38, 0.92 * (i - 1) * cz], (x, y, z) => ((flat) => [(cx * x * flat - cz * z) * 0.58, 0.57 * y, (cz * x * flat + cx * z) * 0.58])(0.90), { rows: 20, round: 34, paint: () => paint }));
     return { jelly, plant: new Shape().stalk([[1.30 * cx, -0.38, 1.30 * cz], [1.60 * cx, -0.38, 1.60 * cz], [2.0 * cx, -0.38, 2.0 * cz]], [0.62, 0.40, 0.18], 0.06).stalk([[-1.36 * cx, -0.38, -1.36 * cz], [-1.45 * cx, -0.38, -1.45 * cz], [-1.55 * cx, -0.38, -1.55 * cz]], [0.62, 0.40, 0.18], 0.05) };
   },
