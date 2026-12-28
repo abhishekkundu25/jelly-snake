@@ -19,7 +19,7 @@ void main() {
   if (d.y > 0.05) {
     vec2 p = d.xz / d.y;
     // Brighter at its upper end, as a window with sky in it.
-    color += uWindow * pane(p, vec2(-0.34, -0.66), vec2(0.47, 0.30), 0.16, 0.11) * (0.75 + 0.5 * smoothstep(0.0, -0.8, p.y));
+    color += uWindow * pane(p, vec2(-0.34, -0.66), vec2(0.52, 0.36), 0.20, 0.17) * (0.75 + 0.5 * smoothstep(0.0, -0.8, p.y));
     color += 0.22 * uWindow * pane(p, vec2(0.85, 0.30), vec2(0.16, 0.40), 0.14, 0.12);
   }
   // A few small wet points come from the lamp itself.

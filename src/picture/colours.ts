@@ -21,11 +21,11 @@ const colour = (name: string, css: string, ...absorb: [number, number, number]):
 export const COLOURS: readonly Colour[] = [
   colour("cherry", "#ff1f3d", 0.26, 4.6, 2.8),
   colour("orange", "#ff8a12", 0.04, 1.20, 5.4),
-  colour("lemon", "#ffd62a", 0.03, 0.30, 4.0),
-  colour("lime", "#7be32a", 1.30, 0.14, 3.9),
-  colour("blueberry", "#3f6bff", 2.7, 1.85, 0.20),
-  colour("grape", "#b04dff", 0.95, 3.4, 0.36),
-  colour("mint", "#35e6c4", 2.9, 0.16, 0.55),
+  colour("lemon", "#ffd62a", 0.05, 0.36, 4.0),
+  colour("lime", "#7be32a", 0.88, 0.24, 3.4),
+  colour("blueberry", "#3f6bff", 2.2, 2.05, 0.42),
+  colour("grape", "#b04dff", 1.05, 3.3, 0.55),
+  colour("mint", "#35e6c4", 2.4, 0.26, 0.72),
 ];
 
 /** How many of them are fruits. */

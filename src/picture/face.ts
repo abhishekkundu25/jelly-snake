@@ -6,8 +6,10 @@ const RADIUS = 0.27;
 const SUNK = 0.50, BACK = 0.10, NEAR = 0.74;
 /** Seconds between two blinks, at least and at most, and how long one takes. */
 const BLINK = { least: 2.4, most: 6.5, long: 0.16 };
-/** How far an eye can turn away from straight on. */
-const TURN = 0.75;
+/** How far an eye turns away from whoever plays, so that both are always seen. */
+const TURN = 0.62;
+/** From where one looks at them. */
+const VIEWER = new THREE.Vector3(0, 0.95, 0.33);
 
 /** What the two eyes do: they look where the snake wants to go, blink seldom, and get wide when it is pressed. */
 export class Face {
@@ -44,17 +46,15 @@ export class Face {
       for (let k = 0; k < 3; k++) at.setComponent(k, place[k]! * (0.5 + NEAR / 2) + other[k]! * (0.5 - NEAR / 2));
       at.addScaledVector(up, -SUNK * RADIUS).addScaledVector(ahead, -BACK);
       this.eyes[i]!.set(at.x, at.y, at.z, RADIUS * (1 + 0.22 * this.wide));
-      wish.copy(ahead).multiplyScalar(0.55).addScaledVector(up, 1.1);
+      wish.copy(VIEWER).addScaledVector(ahead, 0.35);
       if (fruit && !isOver) {
-        const dx = fruit.x - at.x, dz = fruit.z - at.z, away = Math.hypot(dx, dz) || 1, near = 0.75 / (1 + 0.05 * away);
+        const dx = fruit.x - at.x, dz = fruit.z - at.z, away = Math.hypot(dx, dz) || 1, near = 0.65 / (1 + 0.05 * away);
         wish.x += (near * dx) / away, wish.z += (near * dz) / away;
       }
-      // They are seen from above, so they look up a little at whoever plays.
-      wish.z += 0.55;
       wish.normalize();
-      const middle = this.look[i]!.lerp(wish, soon).normalize(), off = middle.angleTo(up);
-      if (off > TURN + 0.6) middle.lerp(up, 1 - (TURN + 0.6) / off).normalize();
+      const middle = this.look[i]!.lerp(wish, soon).normalize(), off = middle.angleTo(VIEWER);
+      if (off > TURN) middle.lerp(VIEWER, 1 - TURN / off).normalize();
     });
-    this.lid.set(Math.max(shut, 0.42 * this.joy, 0), 0.56 - 0.24 * this.wide + 0.10 * this.joy, this.wide);
+    this.lid.set(Math.max(shut, 0.24 * this.joy, 0), 0.56 - 0.24 * this.wide + 0.10 * this.joy, this.wide);
   }
 }

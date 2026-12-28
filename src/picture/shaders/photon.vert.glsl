@@ -17,7 +17,7 @@ void main() {
   vec4 depth = textureLod(uDepth, uv, 0.0);
   float path = clamp(depth.w, 0.0, 3.0);
   if (path < 0.02) return;
-  vec3 n = normalize(near.xyz), inside = refract(-uToLamp, n, 1.0 / 1.42);
+  vec3 n = normalize(near.xyz), inside = refract(-uToLamp, n, 1.0 / 1.46);
   float facing = dot(n, uToLamp);
   if (facing < 0.03) return;
   vec3 entry = vec3((uv - 0.5) * 2.0 * uMapHalf, 0.0).xzy;
@@ -28,7 +28,7 @@ void main() {
   float flight = max(leave.y, 0.0) / max(-out2.y, 0.2);
   vec2 landing = leave.xz + out2.xz * flight;
   vec2 texel = 2.0 * uMapHalf / uMapSize;
-  float texels = clamp((0.05 + 0.07 * flight) / texel.x, 1.7 * uMapSize.x / float(uGrid.x), 16.0);
+  float texels = clamp((0.03 + 0.06 * flight) / texel.x, 1.3 * uMapSize.x / float(uGrid.x), 16.0);
   gl_Position = vec4(landing / uMapHalf, 0.0, 1.0);
   gl_PointSize = 2.0 * texels;
   vec2 cells = uMapSize / vec2(uGrid);

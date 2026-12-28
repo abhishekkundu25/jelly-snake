@@ -20,9 +20,9 @@ const float IOR = 1.40, BEND = 1.22;
 // How cloudy it is: what a width of it catches from the lamp.
 const float CLOUD = 0.42;
 // How deep the colours are: this many times what the dye says.
-const float DEEP = 1.6;
+const float DEEP = 1.8;
 // And what it takes from all colours alike, which makes it stand off a bright floor.
-const float MURK = 0.55;
+const float MURK = 0.8;
 
 float fresnel(float cosI, float eta) {
   float g = eta * eta - 1.0 + cosI * cosI;
@@ -68,7 +68,12 @@ vec4 between(sampler2D list, float x, int row) {
 vec3 rainbow(float x) { return 0.12 + 0.88 * smoothstep(0.0, 1.0, 0.5 + 0.75 * cos(6.2832 * (x - vec3(0.0, 0.333, 0.667)))); }
 
 // The juice at a place: its dye, and how fresh it is.
-vec4 juiceAt(vec3 p, float room) { return textureLod(uDye, vec2(p.x / uReach, 0.5 + clamp(p.y / room, -1.0, 1.0) * 0.46), 0.0); }
+vec4 juiceAt(vec3 p, float room) {
+  vec4 dye = textureLod(uDye, vec2(p.x / uReach, 0.5 + clamp(p.y / room, -1.0, 1.0) * 0.46), 1.2);
+  // Where two colours meet each has taken away what the other lets through. Lighter instead of brown.
+  dye.rgb *= max(0.94 / max(dye.r, max(dye.g, dye.b)), 1.0);
+  return dye;
+}
 
 // How far it is from a place in the channel to its wall.
 float toWall(vec2 p, vec2 dir) {
@@ -98,12 +103,12 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
     vec3 leaving = refract(inward, -farNormal, BEND);
     beyond = leaving == vec3(0.0) ? floorAt(far.xz, 2.0) : outside(far, leaving);
   }
-  vec3 skin = 0.30 * absorbOf(textureLod(uSkin, vec2(s / uSkinWidths, 0.5), 0.0).rgb);
+  vec3 skin = 0.50 * absorbOf(textureLod(uSkin, vec2(s / uSkinWidths, 0.5), 0.0).rgb);
   vec3 lampNow = uLampColor * poolAt(vWorld.xz), under = floorAt(vWorld.xz, 3.0);
 
   // The channel in which the juice runs. It ends round at both ends.
   float cap = clamp((s + 0.44) / 0.62, 0.0, 1.0), end = clamp((uLength - s - 0.06) / 0.8, 0.0, 1.0);
-  vec2 room = vec2(0.84 * wide, 0.82 * high) * sqrt(1.0 - (1.0 - cap) * (1.0 - cap)) * sqrt(1.0 - (1.0 - end) * (1.0 - end)) + 1e-3;
+  vec2 room = vec2(0.80 * wide, 0.79 * high) * sqrt(1.0 - (1.0 - cap) * (1.0 - cap)) * sqrt(1.0 - (1.0 - end) * (1.0 - end)) + 1e-3;
   vec2 p = q.yz / room, way = d.yz / room;
   float a = max(dot(way, way), 1e-4), b = dot(p, way), nearest = sqrt(max(dot(p, p) - b * b / a, 0.0));
   float soft = max(fwidth(nearest), 0.004), cover = 1.0 - smoothstep(1.0 - soft, 1.0 + soft, nearest);
@@ -200,7 +205,7 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
 
   // At the edge light goes astray: darker, but in the colour, which keeps one coil apart from the next.
   float turn = 1.0 - max(-dot(view, normal), 0.0), edge = smoothstep(0.55, 1.0, turn);
-  return light * exp(-(0.45 * mean * step(0.001, thick) + 0.8 * skin + 0.55) * edge);
+  return light * exp(-(0.30 * mean * step(0.001, thick) + 1.2 * skin + 0.30) * edge);
 }
 #else
 in vec4 vDye;
@@ -242,9 +247,18 @@ void main() {
   vec3 normal = normalize(vNormal);
   if (dot(normal, view) > -0.05) normal = normalize(normal - (dot(normal, view) + 0.05) * view);
   vec3 light = jelly(view, normal, pixel);
-  vec3 off = reflect(view, normal);
-  float share = fresnel(max(-dot(view, normal), 0.0), IOR);
+  vec3 skinNormal = normal;
+  float wet = 1.0;
+#ifdef SNAKE
+  // Nothing that was poured is quite even: the window in it swells, breaks and fades along the way.
+  vec3 uneven = texture(uNoise, vRest * vec3(0.10, 0.16, 0.16)).rgb - 0.5;
+  skinNormal = normalize(normal + vec3(0.55, 0.10, 0.55) * uneven);
+  if (dot(skinNormal, view) > -0.05) skinNormal = normal;
+  wet = 0.12 + 1.1 * smoothstep(0.32, 0.66, texture(uNoise, vec3(vRest.x * 0.055, 0.4 + 0.12 * vRest.y, 0.6)).a);
+#endif
+  vec3 off = reflect(view, skinNormal);
+  float share = fresnel(max(-dot(view, skinNormal), 0.0), IOR);
   // A jelly beside it is mirrored as well, or its skin would shine where two of them touch.
-  vec3 mirrored = off.y < 0.0 ? floorAt(vWorld.xz + off.xz * 0.5, 2.0) : roomAt(off, 1.0);
-  outColor = developed(max(light * (1.0 - share) + min(mirrored, vec3(9.0)) * share, 0.0));
+  vec3 mirrored = off.y < 0.0 ? floorAt(vWorld.xz + off.xz * 0.5, 2.0) : wet * roomAt(off, 2.2);
+  outColor = developed(max(light * (1.0 - share) + min(mirrored, vec3(9.0)) * share + uLampColor * 0.9 * smoothstep(0.9965, 0.9990, dot(reflect(view, normal), uToLamp)), 0.0));
 }

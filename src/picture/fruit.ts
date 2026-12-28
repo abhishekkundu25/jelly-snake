@@ -69,7 +69,12 @@ const round = (x: number, y: number, z: number): Point => [x, y, z];
 /** Longer along x, with a nipple at each end. */
 const citrus = (long: number, thin: number, tip: number) => (x: number, y: number, z: number): Point => [long * x + tip * Math.sign(x) * Math.abs(x) ** 14, thin * y, thin * z];
 
+/** A little larger than what the rules count, so that nobody misses a fruit that they seem to touch. */
+const LARGER = 1.22;
+
 function model(jelly: Shape, plant: Shape): Model {
+  // They stand on the table, however large.
+  for (const { position } of [jelly, plant]) for (let i = 0; i < position.length; i++) position[i] = LARGER * position[i]! + (i % 3 === 1 ? LARGER - 1 : 0);
   const { position, index } = jelly, normal = new Float32Array(position.length), geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
   geometry.setIndex(index);

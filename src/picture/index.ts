@@ -5,7 +5,7 @@ import { COLOURS, HEAD } from "./colours";
 import { dishGeometry, RIM_WIDTH } from "./dish";
 import { Face } from "./face";
 import { Fruits } from "./fruit";
-import { LOOKS, vector } from "./moods";
+import { Light, TO_LAMP, WALL, WINDOW } from "./moods";
 import { pace } from "./pace";
 import { ADD, clear, drawsFloats, floatTarget, PointPass, ScreenPass, shader, type Uniforms } from "./passes";
 import { eyesGeometry, JuiceSkin, PieceSkins, SnakeSkin } from "./stuff";
@@ -51,8 +51,8 @@ interface Detail {
 }
 /** From best looking to fastest. With each step `pace` takes away a quarter of the pixels in each direction too. */
 const DETAILS: readonly Detail[] = [
-  { map: 46, photons: 20, samples: 4, fine: true },
-  { map: 38, photons: 16, samples: 4, fine: true },
+  { map: 46, photons: 25, samples: 4, fine: true },
+  { map: 38, photons: 19, samples: 4, fine: true },
   { map: 30, photons: 12, samples: 4, fine: false },
   { map: 24, photons: 9, samples: 0, fine: false },
   { map: 18, photons: 6, samples: 0, fine: false },
@@ -73,12 +73,11 @@ export interface FullPicture extends Picture {
 }
 
 /** Jelly on a dark table under one lamp. */
-export function createPicture(canvas: HTMLCanvasElement, name = "c"): FullPicture {
-  const look = LOOKS[name]!;
+export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, powerPreference: "high-performance" });
   if (!drawsFloats(renderer)) throw new Error("This device cannot draw the jelly");
   renderer.autoClear = false;
-  const nobody = new THREE.Camera(), eye = new Eye(), face = new Face(), fruits = new Fruits(), speed = pace();
+  const nobody = new THREE.Camera(), eye = new Eye(), face = new Face(), fruits = new Fruits(), light = new Light(), speed = pace();
 
   const nearest = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as const;
   const list = (width: number, height: number): THREE.DataTexture => new THREE.DataTexture(new Float32Array(4 * width * height), width, height, THREE.RGBAFormat, THREE.FloatType);
@@ -101,7 +100,7 @@ export function createPicture(canvas: HTMLCanvasElement, name = "c"): FullPictur
   const lumpAt = Array.from({ length: LUMPS }, () => new THREE.Vector4()), lumpDye = Array.from({ length: LUMPS }, () => new THREE.Vector3());
   const shared = {
     uEye: { value: eye.place }, uViewProjection: { value: eye.viewProjection }, uClock: { value: 0 }, uHeat: { value: 0 }, uFine: { value: true },
-    uRoom: { value: room.texture }, uToLamp: { value: vector(look.toLamp).normalize() }, uLampColor: { value: vector(look.lamp) }, uRoomColor: { value: vector(look.room) }, uFloor: { value: vector(look.floor) }, uCatch: { value: vector(look.catch) }, uBelow: { value: vector(look.below) }, uTable: { value: vector(look.table) }, uGloss: { value: look.gloss },
+    uRoom: { value: room.texture }, uToLamp: { value: new THREE.Vector3(...TO_LAMP).normalize() }, uLampColor: { value: light.now.lamp }, uRoomColor: { value: light.now.room }, uFloor: { value: light.now.floor }, uCaught: { value: light.now.caught }, uTable: { value: light.now.table },
     uKeyMap: { value: key.texture }, uGlowMap: { value: glow[1]!.texture }, uMapHalf: { value: mapHalf }, uMapSize: { value: new THREE.Vector2() }, uGrid: { value: new THREE.Vector2() },
     uNear: { value: near.texture }, uDepth: { value: depth.texture }, uPhotons: { value: photons.texture }, uNoise: { value: noise },
     uBack: { value: back.texture }, uScreen: { value: screen }, uMirror: { value: mirrorSoft.texture }, uMirrorSize: { value: screen },
@@ -185,7 +184,7 @@ export function createPicture(canvas: HTMLCanvasElement, name = "c"): FullPictur
   }
 
   function bake(): void {
-    const pass = new ScreenPass(`${cubeFace}\n${roomFragment}`, { uFace: { value: 0 }, uToLamp: shared.uToLamp, uWall: { value: vector(look.wall) }, uWindow: { value: vector(look.window) } });
+    const pass = new ScreenPass(`${cubeFace}\n${roomFragment}`, { uFace: { value: 0 }, uToLamp: shared.uToLamp, uWall: { value: new THREE.Vector3(...WALL) }, uWindow: { value: new THREE.Vector3(...WINDOW) } });
     for (let side = 0; side < 6; side++) pass.uniforms.uFace!.value = side, pass.draw(renderer, room, side);
     isBaked = true;
   }
@@ -250,7 +249,8 @@ export function createPicture(canvas: HTMLCanvasElement, name = "c"): FullPictur
     if (!inner) return;
     if (dye.image.data !== (inner.dye as unknown)) {
       dye = new THREE.DataTexture(inner.dye as Uint8Array<ArrayBuffer>, inner.alongs, inner.lanes);
-      dye.minFilter = dye.magFilter = THREE.LinearFilter;
+      // Specks are smaller than what one can enjoy, so it is read a little out of focus.
+      dye.generateMipmaps = true, dye.minFilter = THREE.LinearMipmapLinearFilter, dye.magFilter = THREE.LinearFilter;
       wave = new THREE.DataTexture(inner.wave as Float32Array<ArrayBuffer>, inner.rows, 1, THREE.RGBAFormat, THREE.FloatType);
       shared.uDye.value = dye, shared.uWave.value = wave, shared.uRows.value = inner.rows, shared.uReach.value = inner.reach;
     }
@@ -285,7 +285,7 @@ export function createPicture(canvas: HTMLCanvasElement, name = "c"): FullPictur
 
   function hear(events: readonly GameEvent[]): void {
     for (const event of events) {
-      if (event.kind === "start") bites.length = 0, isWaving = isDressed = false;
+      if (event.kind === "start") bites.length = 0, isWaving = isDressed = false, light.turn(0, true);
       else if (event.kind === "gulp") {
         const { big, rare, colour } = event.fruit;
         bites.push({ at: 0, shine: big || rare ? 1.6 : 1, rare });
@@ -293,6 +293,7 @@ export function createPicture(canvas: HTMLCanvasElement, name = "c"): FullPictur
         if (big) shake = 1;
         if (big || rare) flood.copy(hueOf(colour)).multiplyScalar(0.30);
       } else if (event.kind === "best") isWaving = true, gush.x = -1;
+      else if (event.kind === "place") light.turn(event.step);
       else if (event.kind === "bitten") shake = 0.7;
     }
   }
@@ -308,6 +309,7 @@ export function createPicture(canvas: HTMLCanvasElement, name = "c"): FullPictur
     hear(events);
     clock += dt;
     shared.uClock.value = clock % 1000;
+    light.step(dt);
     shake *= Math.exp(-dt * 6);
     flood.multiplyScalar(Math.exp(-dt * 2.6));
     if (isWaving) {
