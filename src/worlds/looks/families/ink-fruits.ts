@@ -19,7 +19,13 @@ function outlined(jelly: Shape, plant: Shape, most: number): void {
     plant.position.push(...[x, y, z].map((v, k) => v + wide * normal[i + k]! - (k === 1 ? 0.45 * Math.max(0, normal[i + 1]!) : 0)));
     plant.normal.push(1, 0, 0), plant.green.push(...INK, 0), plant.place.push(0, 0, 0);
   }
-  for (const point of index) plant.index.push(first + point);
+  // Skins follow each other, and seeds and kernels are too small for a line.
+  for (let at = 0; at < index.length;) {
+    let end = at, last = -1, low = Infinity, high = -Infinity;
+    for (; end < index.length && (end === at || Math.min(index[end]!, index[end + 1]!, index[end + 2]!) <= last); end += 3) for (let k = end; k < end + 3; k++) last = Math.max(last, index[k]!), low = Math.min(low, position[3 * index[k]!]!), high = Math.max(high, position[3 * index[k]!]!);
+    if (high - low > 0.4) for (let k = at; k < end; k++) plant.index.push(first + index[k]!);
+    at = end;
+  }
 }
 
 /** A stroke of the brush over the ground, thin where it begins and ends. */

@@ -45,7 +45,7 @@ const isRipe = (kind: string, [, L, , hue]: Tone): boolean => {
   const [from, to, least = 0] = RIPE[kind] ?? [0, 360];
   return (((hue - from) % 360) + 360) % 360 <= to - from && L >= least;
 };
-const REST = ["peach", "honey", "muscat", "lychee", "persimmon", "plumhalf", "yuzu", "cherry", "strawberry", "blossom", "dango"];
+const REST = ["peach", "honey", "muscat", "lychee", "persimmon", "plumhalf", "yuzu", "cherry", "strawberry", "blossom", "dango", "drop"];
 
 const YOUNG: Rgb = [0.10, 0.36, 0.05], TWIG: Rgb = [0.24, 0.12, 0.06];
 const dyed = (L: number, C: number, hue: number, chance: Dice) => ({ other: juice("", L, C, hue + chance.sway(6)) });
@@ -58,6 +58,7 @@ const SECOND: Readonly<Record<string, (chance: Dice, tone: Tone) => Partial<Frui
   plumhalf: (chance) => dyed(0.83, 0.16, 76, chance),
   dango: (chance) => dyed(0.82, 0.14, 132, chance),
   daifuku: (chance) => ({ other: juice("", ...(chance.pick<Rgb>([[0.97, 0.02, 80], [0.90, 0.07, 5], [0.92, 0.08, 135]]))) }),
+  drop: () => ({ milk: 0.15 }),
   honey: (chance, [, L, C, hue]) => dyed(Math.min(0.93, L + 0.07), C, hue + 14, chance),
   muscat: (chance, [, L, C, hue]) => dyed(Math.min(0.94, L + 0.08), 0.75 * C, hue - 8, chance),
 };
@@ -65,7 +66,7 @@ const SECOND: Readonly<Record<string, (chance: Dice, tone: Tone) => Partial<Frui
 function fruitsOf(chance: Dice, tray: Tray, tones: readonly Tone[], isFirst: boolean): FruitRecipe[] {
   const taken = new Set<string>();
   return [...tray.slice(0, 6), [tray[1]![0], ...chance.mixed(["peach", "honey", "blossom", "muscat"])] as Tray[number]].map(([, ...from], i) => {
-    const order = i === 6 || isFirst || chance.next() < 0.6 ? from : chance.mixed(from), left = [...order, ...REST].filter((one) => !taken.has(one)), kind = left.find((one) => i === 6 || isRipe(one, tones[i]!)) ?? left.at(-1)!;
+    const order = i === 6 || isFirst || chance.next() < 0.6 ? from : chance.mixed(from), left = [...order, ...REST].filter((one) => !taken.has(one)), kind = left.find((one) => i === 6 || isRipe(one, tones[i]!)) ?? left[0]!;
     taken.add(kind);
     return { kind, seed: chance.whole(), leaf: kind === "mikan" || kind === "blossom" ? undefined : YOUNG, stalk: TWIG, ...SECOND[kind]?.(chance, tones[Math.min(i, 5)]!) };
   });
