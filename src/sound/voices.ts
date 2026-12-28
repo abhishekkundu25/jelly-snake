@@ -140,11 +140,12 @@ export function voices(ctx: BaseAudioContext) {
       wet.buffer = pull;
       wet.playbackRate.value = 1 / size;
       wet.connect(out);
-      wet.start(pop - .029 * size);
+      if (big) wet.start(pop, .029);
+      else wet.start(at);
       spring(out, pop + .004, f, .424 * Math.min(1, 530 / f));
       if (big) {
-        // Silence other tails too. The wet pull runs under the hold so its pop lands on the crown.
-        output().gain.setValueAtTime(1, at - .004).linearRampToValueAtTime(0, at)
+        // Silence the tails already ringing and let the pop land on the crown.
+        output().gain.setValueAtTime(1, Math.max(0, at - .004)).linearRampToValueAtTime(0, at)
           .setValueAtTime(0, pop).linearRampToValueAtTime(1, pop + .004);
         tone(out, pop, 86, .505, .009, .16, 354 / size, .033);
         tone(out, pop, 172, .214, .014, .135, 336, .033);

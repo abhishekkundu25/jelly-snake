@@ -6,6 +6,7 @@ const key = "jelly-snake.muted";
 export function createSound() {
   let muted = false, unlocked = false, awake = false;
   let ctx: AudioContext | undefined, music: ReturnType<typeof score> | undefined;
+  let phase: Truth["phase"] = "waiting";
   let timer = 0, lastEnd = 0, near = false;
   try { muted = localStorage.getItem(key) === "1"; } catch {}
 
@@ -67,8 +68,11 @@ export function createSound() {
       else unlock();
     },
     hear(dt: number, truth: Truth, lumps: readonly Lump[], body: SnakeBody, events: readonly GameEvent[]) {
+      // The click to play again may be the first gesture that unlocks sound.
+      const previous = phase;
+      phase = truth.phase;
       if (muted || !unlocked || !ctx || !music || document.hidden || dt === 0) return;
-      const end = music.hear(ctx.currentTime + .004, dt, truth, lumps, body, events);
+      const end = music.hear(ctx.currentTime + .004, dt, truth, lumps, body, events, previous);
       if (end > lastEnd) wake(end);
       // Give a sleeping device the last half second of the approach to start up.
       const { fruit, head } = truth;

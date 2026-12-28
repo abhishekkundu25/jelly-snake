@@ -70,8 +70,9 @@ async function render({ rate, take }) {
   const times = [];
   for (let i = 0; i < frames.length + 120; i++) {
     const { truth, lumps, body, events } = frames[i] ?? frames.at(-1);
+    const previous = frames[i - 1]?.truth.phase ?? "waiting";
     const start = performance.now();
-    music.hear(i / 60 + .004, 1 / 60, truth, lumps, body, i < frames.length ? events : []);
+    music.hear(i / 60 + .004, 1 / 60, truth, lumps, body, i < frames.length ? events : [], previous);
     times.push(performance.now() - start);
   }
   const slowest = times.indexOf(Math.max(...times));
@@ -128,7 +129,7 @@ function checkScale(pcm) {
     assert.ok(Math.abs(peak / hz - 1) < .025, [hz, peak]);
     return peak;
   });
-  const pull = rms(pcm, .004, .025), pop = rms(pcm, .034, .065), big = rms(pcm, 9.034, .18);
+  const pull = rms(pcm, .004, .025), pop = rms(pcm, .034, .065), big = rms(pcm, 9.084, .18);
   assert.ok(pull > -42 && pop - pull > 4 && big > rms(pcm, 8.034, .18));
   console.log({ pitches, pull, pop, big });
 }
@@ -178,7 +179,7 @@ function checkMoments(pcm) {
   assert.ok(rms(pcm, 7.55, .045) < close - 20, "wait for the coil to spring free");
   const crossings = start => {
     let n = 0;
-    for (let i = start * rate; i < (start + .04) * rate; i++) if (pcm[i * 2] < 0 && pcm[i * 2 + 2] >= 0) n++;
+    for (let i = Math.round(start * rate); i < (start + .04) * rate; i++) if (pcm[i * 2] < 0 && pcm[i * 2 + 2] >= 0) n++;
     return n;
   };
   assert.ok(crossings(10.6) > crossings(10.51) + 3, "restart rises");
@@ -198,11 +199,20 @@ async function checkDevice(page) {
     const sound = window.sound = window.snake.createSound();
     if (!sound.muted || window.device) throw Error("Muted load opened a device");
     window.bite = () => sound.hear(1 / 60, { heat: 0, length: 4, dish: { halfWidth: 12 }, head: { x: 0 } }, [], {}, [{ kind: "gulp", fruit: {} }]);
-    window.addEventListener("touchend", () => { sound.muted = false; sound.unlock(); window.bite(); });
+    sound.hear(1 / 60, { phase: "over" }, [], {}, []);
+    window.addEventListener("touchend", () => {
+      sound.muted = false;
+      sound.unlock();
+      const create = window.device.createOscillator.bind(window.device);
+      window.device.createOscillator = () => { window.restarted = true; return create(); };
+      sound.hear(1 / 60, { phase: "running", heat: 0, length: 4, dish: { halfWidth: 12 }, head: { x: 0 },
+        press: { depth: 0, against: "none" } }, [], { touches: [] }, [{ kind: "start" }]);
+    });
   });
   const state = s => page.waitForFunction(s => window.device?.state === s, s, { timeout: 4000 });
   await page.touchscreen.tap(70, 70);
   await state("running");
+  assert.ok(await page.evaluate(() => window.restarted), "the first gesture can be a restart");
   await state("suspended");
   await page.evaluate(() => window.bite());
   await state("running");

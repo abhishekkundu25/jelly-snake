@@ -4,6 +4,7 @@ import { HOLD, seenAt } from "../body/gulp";
 import { voices } from "./voices";
 
 const major = [0, 2, 4, 7, 9], minor = [0, 3, 5, 7, 10];
+const shimmer = [5, 7, 8, 6];
 const places = [
   { root: 293.665, scale: major },
   { root: 246.942, scale: minor },
@@ -21,7 +22,7 @@ function pitch(place: number, degree: number) {
 export function score(ctx: BaseAudioContext) {
   const band = voices(ctx);
   let place = -1, time = 0, nextRub = 0, nextBubble = 0, deepest = 0;
-  let coil = false, pressedX = 0, again = false;
+  let coil = false, pressedX = 0;
   let wave: { start: number; next: number; best: boolean; place: number } | undefined;
   let release: ((at: number) => void) | undefined;
   let ending: { elapsed: number; duration: number; next: number; positions: Float32Array } | undefined;
@@ -42,7 +43,7 @@ export function score(ctx: BaseAudioContext) {
     }));
   }
 
-  function hear(at: number, dt: number, truth: Truth, lumps: readonly Lump[], body: SnakeBody, events: readonly GameEvent[]) {
+  function hear(at: number, dt: number, truth: Truth, lumps: readonly Lump[], body: SnakeBody, events: readonly GameEvent[], previous: Truth["phase"]) {
     time += dt;
     const width = truth.dish.halfWidth;
     if (place < 0) place = Math.min(4, Math.floor(truth.length / 25));
@@ -57,8 +58,7 @@ export function score(ctx: BaseAudioContext) {
         case "start":
           clear(at);
           place = Math.min(4, Math.floor(truth.length / 25));
-          if (again) band.again(at, head);
-          again = false;
+          if (previous === "bitten" || previous === "over") band.again(at, head);
           break;
         case "gulp": {
           const degree = Math.round(truth.heat * 8);
@@ -110,30 +110,35 @@ export function score(ctx: BaseAudioContext) {
       }
     }
 
-    if (truth.phase === "bitten" || truth.phase === "over") again = true;
     if (truth.phase === "running") {
       const { press } = truth;
-      if (press.against !== "none" && (press.depth > deepest || coil !== (press.against === "self"))) {
-        coil = press.against === "self";
-        pressedX = .72 * press.x / width;
-        deepest = press.depth;
+      if (press.against !== "none") {
+        const self = press.against === "self";
+        if (coil !== self) deepest = 0;
+        coil = self;
+        if (press.depth > deepest) {
+          pressedX = .72 * press.x / width;
+          deepest = press.depth;
+        }
       }
       // A coil can spring free without crossing the rules' threshold for a press event.
       if (press.depth <= .12) {
         if (coil && deepest > .12) band.recoil(at, pressedX, deepest);
         deepest = 0;
+        coil = false;
       }
 
       if (wave) {
         const distance = (time - wave.start) * FEEL.best.speed - 1;
         const landed = distance >= truth.length;
-        if (landed || (distance >= wave.next && distance < truth.length - 1.8)) {
-          const progress = Math.min(1, distance / truth.length);
-          const degree = wave.best ? 1 + Math.round(progress * 6) : [5, 7, 8, 6][Math.floor(wave.next / 3.5) % 4];
-          const gain = wave.best ? .099 : .063;
-          band.glint(at, along(distance), pitch(wave.place, landed ? (wave.best ? 8 : 5) : degree), landed ? gain * 1.24 : gain);
-          wave.next += 3.5;
-          if (landed) wave = undefined;
+        const spacing = wave.best ? Math.max(3.5, truth.length / 7) : 3.5;
+        if (landed) {
+          band.glint(at, along(truth.length), pitch(wave.place, wave.best ? 8 : 5), wave.best ? .123 : .078);
+          wave = undefined;
+        } else if (distance >= spacing * wave.next && distance < truth.length - 1.8) {
+          const degree = wave.best ? 1 + Math.floor(7 * distance / truth.length) : shimmer[wave.next % shimmer.length];
+          band.glint(at, along(distance), pitch(wave.place, degree), wave.best ? .099 : .063);
+          wave.next++;
         }
       }
       if (time >= nextRub && !release) {
