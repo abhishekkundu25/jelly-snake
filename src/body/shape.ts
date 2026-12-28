@@ -1,0 +1,126 @@
+import { AROUND, RING, SPOT, type Kernel } from "./kernel.ts";
+
+/** Edge of a cell at rest. The snake is two cells wide and high. */
+export const CELL = 0.5;
+/** Angles from the nose to the full round body. */
+const CAP = 6;
+/** Rings on one cell of the body. */
+const DENSE = 2;
+/** Rings of a small jelly from pole to pole. */
+const SMALL = 11;
+export const SMALL_POINTS = SMALL * AROUND;
+
+const HEAD_TABLES = 0, TAIL_TABLES = CAP + 1, BALL_TABLES = TAIL_TABLES + CAP + 1, CHUNK_TABLES = BALL_TABLES + SMALL;
+/** Rings that never change stand at the end of the list. */
+export const BALL_RINGS = 1100, CHUNK_RINGS = BALL_RINGS + SMALL;
+export const SMALL_RINGS = SMALL;
+
+/** Quadratic through -1, 0 and 1. */
+const through = (c: number) => [0.5 * c * (c - 1), 1 - c * c, 0.5 * c * (c + 1)];
+const slope = (c: number) => [c - 0.5, -2 * c, c + 0.5];
+
+/** How much a point of a cross-section, -1 to 1 across and up, takes from each of the nine nodes. */
+export function blend(across: number, up: number, out: Float32Array | number[] = []): Float32Array | number[] {
+  const z = through(across), y = through(up);
+  for (let k = 0; k < 9; k++) out[k] = z[k % 3]! * y[Math.floor(k / 3)]!;
+  return out;
+}
+
+/** Smooth weights of four slices in a row, `part` of the way from the second to the third, and how they change. */
+export function smooth(t: number, weight: number[], change: number[]): void {
+  weight[0] = 0.5 * t * (t * (2 - t) - 1);
+  weight[1] = 0.5 * (t * t * (3 * t - 5) + 2);
+  weight[2] = 0.5 * t * (t * (4 - 3 * t) + 1);
+  weight[3] = 0.5 * t * t * (t - 1);
+  change[0] = 0.5 * (t * (4 - 3 * t) - 1);
+  change[1] = 0.5 * t * (9 * t - 10);
+  change[2] = 0.5 * (t * (8 - 9 * t) + 1);
+  change[3] = 0.5 * t * (3 * t - 2);
+}
+
+/** Slices and weights for the place `u` slices behind the nose of a snake with `last` as its last slice. */
+export function place(u: number, last: number, slices: Uint32Array | number[], weight: number[], change: number[]): void {
+  const j = Math.min(last - 1, Math.floor(u));
+  smooth(u - j, weight, change);
+  for (let k = 0; k < 4; k++) slices[k] = Math.min(last, Math.max(0, j - 1 + k));
+  // Beyond an end the snake goes straight on.
+  for (const [list] of [[weight], [change]] as const) {
+    if (j === 0) list[1]! += 2 * list[0]!, list[2]! -= list[0]!, list[0] = 0;
+    if (j === last - 1) list[2]! += 2 * list[3]!, list[1]! -= list[3]!, list[3] = 0;
+  }
+}
+
+function writeTable(kernel: Kernel, table: number, radius: number, along: number, outward: number): void {
+  const size = Math.hypot(along, outward);
+  for (let p = 0; p < AROUND; p++) {
+    const angle = (2 * Math.PI * p) / AROUND, z = Math.cos(angle), y = Math.sin(angle), at = SPOT * (table * AROUND + p);
+    const [bz, by, sz, sy] = [through(radius * z), through(radius * y), slope(radius * z), slope(radius * y)];
+    for (let k = 0; k < 9; k++) {
+      const i = k % 3, j = Math.floor(k / 3);
+      // One cell is half of the way from -1 to 1, and rings count in cells too.
+      kernel.tables.set([bz[i]! * by[j]!, sz[i]! * by[j]!, bz[i]! * sy[j]!], at + 3 * k);
+    }
+    kernel.tables.set([along / size, (outward * z) / size, (outward * y) / size], at + 27);
+  }
+}
+
+function writeRing(kernel: Kernel, ring: number, slices: readonly number[], weight: readonly number[], change: readonly number[], table: number): void {
+  kernel.ringPlace.set(slices, RING * ring);
+  kernel.rings.set(weight, RING * ring + 4);
+  kernel.rings.set(change, RING * ring + 8);
+  kernel.ringPlace[RING * ring + 12] = table;
+}
+
+export function writeShapes(kernel: Kernel): void {
+  for (let i = 0; i <= CAP; i++) {
+    const angle = (i / CAP) * (Math.PI / 2);
+    writeTable(kernel, HEAD_TABLES + i, Math.sin(angle), -Math.cos(angle), Math.sin(angle));
+    writeTable(kernel, TAIL_TABLES + i, Math.sin(angle), Math.cos(angle), Math.sin(angle));
+  }
+  // A ball for the fruit, and a rounded piece of the snake: the same with flatter ends.
+  for (const [tables, rings, round] of [[BALL_TABLES, BALL_RINGS, 1], [CHUNK_TABLES, CHUNK_RINGS, 0.62]] as const) {
+    for (let i = 0; i < SMALL; i++) {
+      const angle = (i / (SMALL - 1)) * Math.PI, sin = Math.max(0, Math.sin(angle)), cos = Math.cos(angle);
+      const radius = sin ** round, along = -Math.sign(cos) * Math.abs(cos) ** round, power = 2 / round - 1;
+      writeTable(kernel, tables + i, radius, Math.sign(along) * Math.abs(along) ** power, radius ** power);
+      writeRing(kernel, rings + i, [0, 1, 2, 2], [...through(along), 0], [...slope(along), 0], tables + i);
+    }
+  }
+}
+
+/** Triangles between rings that follow each other. */
+export function weave(out: Uint32Array | number[], rings: number): number {
+  let n = 0;
+  for (let r = 0; r + 1 < rings; r++)
+    for (let p = 0; p < AROUND; p++) {
+      const a = r * AROUND + p, b = r * AROUND + ((p + 1) % AROUND), c = a + AROUND, d = b + AROUND;
+      // At the poles one of the two has no size.
+      if (r > 0) out[n++] = a, out[n++] = b, out[n++] = c;
+      if (r + 2 < rings) out[n++] = b, out[n++] = d, out[n++] = c;
+    }
+  return n;
+}
+
+const weight = [0, 0, 0, 0], change = [0, 0, 0, 0], slices = [0, 0, 0, 0];
+
+/** Rings of a snake with so many cells along it, and the places of their points at rest. Returns how many rings. */
+export function layRings(kernel: Kernel, cells: number, rest: Float32Array): number {
+  let ring = 0;
+  const add = (u: number, table: number, radius: number) => {
+    place(u, cells, slices, weight, change);
+    writeRing(kernel, ring, slices, weight, change, table);
+    for (let p = 0; p < AROUND; p++) {
+      const angle = (2 * Math.PI * p) / AROUND, at = 3 * (ring * AROUND + p);
+      rest[at] = u * CELL - 0.5;
+      rest[at + 1] = 0.5 * radius * Math.cos(angle);
+      rest[at + 2] = 0.5 * radius * Math.sin(angle);
+    }
+    ring++;
+  };
+  for (let i = 0; i < CAP; i++) add(1 - Math.cos((i / CAP) * (Math.PI / 2)), HEAD_TABLES + i, Math.sin((i / CAP) * (Math.PI / 2)));
+  for (let i = 0; i <= (cells - 2) * DENSE; i++) add(1 + i / DENSE, HEAD_TABLES + CAP, 1);
+  for (let i = CAP - 1; i >= 0; i--) add(cells - 1 + Math.cos((i / CAP) * (Math.PI / 2)), TAIL_TABLES + i, Math.sin((i / CAP) * (Math.PI / 2)));
+  return ring;
+}
+
+export const mostRings = (cells: number) => 2 * CAP + (cells - 2) * DENSE + 1;
