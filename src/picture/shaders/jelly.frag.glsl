@@ -464,19 +464,29 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
     // Only its dye takes light here, no murk: clear glass.
     vec3 stain = takes - MURK;
     vec3 ground_ = floorAt(far.xz, 0.5), glass = (uSheen > 0.0 ? moonlit(ground_, far.xz) : ground_) * exp(-stain * 0.30 * there) + lampNow * there * glowing(exp(-stain * (0.30 + 0.50 * there))) * (0.12 + 0.22 * broad + 0.50 * net + 0.55 * rim * (0.9 + 0.5 * dot(normal, -uToLamp)));
+    if (uLit > 0.0) {
+      // Syrup, not paint: red that covers all would be blood. It is dark where it is thick, and where light gathers it glows, but
+      // never pales, or cherry would be salmon there: what is thin only lets more green through, towards amber.
+      float deep = 1.0 - exp(-4.0 * max(vHeight - 0.012, 0.0)), gleam = clamp(net + 0.7 * rim * (0.6 + 0.4 * dot(normal, -uToLamp)), 0.0, 1.0);
+      vec3 thin = stain * vec3(1.0, 0.86 - 0.36 * gleam, 1.0 + 0.25 * gleam);
+      vec3 syrup = (uSheen > 0.0 ? moonlit(ground_, far.xz) : ground_) * exp(-stain * 0.30 * there) + lampNow * there * glowing(exp(-thin * (0.62 + 0.70 * deep * (1.0 - gleam)))) * (0.20 + 0.18 * broad + 1.0 * gleam);
+      glass = mix(glass, syrup, uLit);
+    }
     light = mix(light, glass, low);
   }
   // On lit ice it is as clear as syrup on a window: deep in its colour where it is thick, pale where it is thin, and what lies
   // below is seen through it, bent, with light that gathers in it.
-  if (uLit > 0.0 && low > 0.0) {
+  if (uLit > 0.0 && GLOW == 0.0 && low > 0.0) {
     vec3 a = textureLod(uNoise, vec3(0.12 * vWorld.xz, 0.15 + 0.014 * uClock), 0.0).rgb;
     float thick = 1.0 - exp(-4.0 * max(vHeight - 0.012, 0.0)), net = pow(max(1.0 - 3.0 * abs(a.r - a.g), 0.0), 3.0);
     vec3 stain = takes - MURK, ground_ = floorAt(far.xz + 0.5 * normal.xz, 0.0);
     // The lamps below are whiter than the ice, or pale juice would be grey over it.
-    ground_ = 1.95 * mix(ground_, vec3(max(ground_.r, max(ground_.g, ground_.b))), 0.75);
+    // And on dark ice it shines by itself, or it would be coffee.
+    float lamps = max(ground_.r, max(ground_.g, ground_.b));
+    ground_ = 1.95 * mix(ground_, vec3(max(lamps, 0.60 * smoothstep(0.0, 0.25, thick))), mix(0.75, 0.97, smoothstep(0.25, 0.08, lamps)));
     // It is thick to its very edge, where it curves down: there runs a line of light, white towards the lamp.
     float curve = smoothstep(0.015, 0.05, vHeight) * smoothstep(0.13, 0.06, vHeight), towards = 0.5 - 0.5 * sidewards / max(length(normal.xz), 1e-3);
-    vec3 syrup = ground_ * exp(-stain * (0.24 + 2.0 * thick)) * (0.88 + 1.6 * net * thick) * (1.0 + 0.55 * curve * (1.0 - towards) - 0.22 * curve * towards);
+    vec3 syrup = ground_ * exp(-stain * (0.30 + 1.0 * thick)) * (0.88 + 1.6 * net * thick) * (1.0 + 0.55 * curve * (1.0 - towards) - 0.22 * curve * towards);
     syrup += 0.48 * lampNow * curve * pow(towards, 6.0);
     light = mix(light, syrup, low * uLit * smoothstep(0.0, 0.10, thick));
   }
@@ -559,7 +569,8 @@ void main() {
   float flat_ = smoothstep(0.5, 0.1, vHeight), shapes = smoothstep(0.555, 0.65, texture(uNoise, vec3(0.085 * vWorld.x + 0.03 * vWorld.z, 0.21 * vWorld.z, 0.55 + 0.01 * uClock)).a);
   wet = mix(1.0, 0.04 + 0.96 * max(shapes, smoothstep(0.75, 0.45, normal.y)), flat_) * (1.0 - 0.3 * settled);
   // A moon is brighter than a window, and its image would lie there like paper.
-  if (GLOW > 0.0) wet *= 1.0 - 0.55 * flat_;
+  if (GLOW > 0.0) wet *= 1.0 - (0.55 + 0.33 * uLit) * flat_;
+  else if (uLit > 0.0) wet *= 1.0 - 0.8 * smoothstep(0.9, 0.3, vHeight);
 #endif
   vec3 off = reflect(view, skinNormal);
   float share = fresnel(max(-dot(view, skinNormal), 0.0), IOR);

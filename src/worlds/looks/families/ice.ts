@@ -32,7 +32,7 @@ interface Menu { readonly bars: string; readonly flavours: readonly Flavour[] }
 /** Sorbets, cold and pale, and one or two strong berries among them. Looked for with `faults` over their bars, since `mended` would make them loud. */
 const MENUS: readonly Menu[] = [
   { bars: "blue hour, glacier, deep ice, violet night", flavours: [
-    flavour(["raspberry", 0.61, 0.19, 10], "raspberry fruitpop cube pop"), flavour(["lemon", 0.92, 0.12, 103], "half sorbet pop"), flavour(["mint", 0.91, 0.12, 156], "cone pop"), flavour(["rose", 0.90, 0.08, 348], "pop cone"),
+    flavour(["raspberry", 0.61, 0.19, 10], "raspberry fruitpop cube pop"), flavour(["lemon", 0.92, 0.12, 103], "half sorbet pop"), flavour(["mint", 0.91, 0.12, 156], "cone pop"), flavour(["violet", 0.86, 0.10, 316], "pop cone"),
     flavour(["blueberry", 0.54, 0.21, 283], "blueberries cube"), flavour(["peach", 0.81, 0.10, 63], "sorbet cone pop"),
   ] },
   { bars: "blue hour, glacier, fresh mint, deep ice, violet night", flavours: [
@@ -40,12 +40,12 @@ const MENUS: readonly Menu[] = [
     flavour(["blueberry", 0.54, 0.21, 281], "blueberries cube"), flavour(["lemon", 0.91, 0.14, 99], "half sorbet pop"),
   ] },
   { bars: "pink champagne, glacier, fresh mint, deep ice", flavours: [
-    flavour(["cherry", 0.49, 0.21, 14], "cherry cube"), flavour(["lemon", 0.95, 0.14, 102], "half sorbet pop"), flavour(["blackcurrant", 0.56, 0.21, 301], "grape cube"), flavour(["mint", 0.93, 0.11, 156], "cone pop"),
+    flavour(["cherry", 0.52, 0.22, 11], "cherry cube"), flavour(["lemon", 0.95, 0.14, 102], "half sorbet pop"), flavour(["blackcurrant", 0.56, 0.21, 301], "grape cube"), flavour(["mint", 0.93, 0.11, 156], "cone pop"),
     flavour(["lilac", 0.88, 0.08, 306], "cone pop"), flavour(["apricot", 0.92, 0.10, 46], "cone pop"),
   ] },
   { bars: "lilac frost, winter morning, blue hour, violet night", flavours: [
     flavour(["strawberry", 0.60, 0.20, 27], "strawberry fruitpop melon cherry"), flavour(["lemon", 0.95, 0.10, 97], "half sorbet pop"), flavour(["mint", 0.92, 0.13, 156], "cone pop"), flavour(["peach", 0.84, 0.13, 63], "sorbet cone pop"),
-    flavour(["blackcurrant", 0.55, 0.21, 301], "grape cube"), flavour(["rose", 0.90, 0.08, 340], "cone pop"),
+    flavour(["blackcurrant", 0.55, 0.21, 301], "grape cube"), flavour(["violet", 0.87, 0.10, 316], "cone pop"),
   ] },
 ];
 const SNOW: Tone = ["snow", 0.97, 0.05, 245];

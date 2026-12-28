@@ -29,25 +29,22 @@ interface Flavour { readonly tone: Tone; readonly kinds: readonly string[]; read
 const flavour = (tone: Tone, kinds: string, other?: Tone): Flavour => ({ tone, kinds: kinds.split(" "), ...(other && { other }) });
 const BLOOD: Tone = ["", 0.58, 0.23, 28];
 /**
- * One family of flavours: from honey over caramel and blood orange down to cherry and plum, told apart by how light they are. These numbers were
- * looked for with `faults` over all hearths, since `mended` would move them out of the family. The last is the head.
+ * One family of flavours: honey, caramel, blood orange and cherry, with dark berries and golden grapes beside them, told apart by how light they are.
+ * No pink, no cream and no white: beside red, that looks like meat. These numbers were looked for with `faults` over all hearths, since `mended`
+ * would move them out of the family. The last is the head.
  */
 const CHORDS: readonly (readonly Flavour[])[] = [
   [
-    flavour(["cherry", 0.56, 0.20, 33], "dipped cherry toffee chilli strawberry"), flavour(["blood orange", 0.71, 0.21, 48], "half mandarin", BLOOD), flavour(["honey", 0.96, 0.15, 84], "waffle"), flavour(["caramel", 0.87, 0.15, 75], "caramel flan"),
-    flavour(["plum", 0.69, 0.11, 345], "plum"), flavour(["white peach", 0.84, 0.10, 10], "peach", BLOOD), flavour(["black grape", 0.65, 0.13, 308], ""),
+    flavour(["cherry", 0.55, 0.21, 31], "dipped cherry toffee chilli strawberry"), flavour(["blood orange", 0.69, 0.18, 51], "half mandarin", BLOOD), flavour(["honey", 0.91, 0.17, 88], "waffle flan"), flavour(["caramel", 0.81, 0.15, 68], "caramel peach", BLOOD),
+    flavour(["blackberry", 0.60, 0.17, 302], "raspberry"), flavour(["plum", 0.74, 0.17, 319], "plum"), flavour(["muscat", 0.95, 0.15, 107], ""),
   ],
   [
-    flavour(["cherry", 0.55, 0.23, 29], "cherry toffee chilli dipped strawberry"), flavour(["caramel", 0.87, 0.13, 66], "caramel flan"), flavour(["plum", 0.65, 0.08, 3], "plum"), flavour(["honey", 0.96, 0.15, 84], "waffle"),
-    flavour(["blood orange", 0.74, 0.20, 42], "half mandarin", BLOOD), flavour(["black grape", 0.67, 0.14, 308], "grape"), flavour(["rose", 0.79, 0.10, 342], ""),
+    flavour(["chilli", 0.54, 0.22, 33], "cherry toffee chilli dipped strawberry"), flavour(["blood orange", 0.66, 0.21, 51], "half mandarin", BLOOD), flavour(["honey", 0.88, 0.15, 92], "waffle flan"), flavour(["apricot", 0.79, 0.15, 64], "peach caramel", BLOOD),
+    flavour(["black grape", 0.61, 0.17, 304], "grape plum raspberry"), flavour(["muscat", 0.95, 0.14, 108], "grape"), flavour(["plum", 0.78, 0.16, 318], ""),
   ],
   [
-    flavour(["chilli", 0.54, 0.22, 32], "cherry toffee chilli dipped strawberry"), flavour(["peach", 0.88, 0.12, 50], "peach", BLOOD), flavour(["plum", 0.69, 0.10, 345], "plum"), flavour(["honey", 0.95, 0.14, 84], "waffle flan caramel"),
-    flavour(["blood orange", 0.71, 0.20, 41], "half mandarin", BLOOD), flavour(["black grape", 0.63, 0.14, 308], "grape"), flavour(["rose", 0.91, 0.10, 345], ""),
-  ],
-  [
-    flavour(["cherry", 0.59, 0.23, 31], "cherry toffee chilli dipped strawberry"), flavour(["caramel", 0.86, 0.14, 76], "caramel flan"), flavour(["black grape", 0.67, 0.13, 313], "grape plum"), flavour(["blood orange", 0.78, 0.17, 44], "half mandarin", BLOOD),
-    flavour(["mulled berry", 0.59, 0.14, 7], "raspberry"), flavour(["honey", 0.96, 0.15, 84], "waffle"), flavour(["rose", 0.85, 0.11, 342], ""),
+    flavour(["cherry", 0.56, 0.20, 31], "cherry toffee chilli dipped strawberry"), flavour(["caramel", 0.80, 0.18, 64], "caramel peach", BLOOD), flavour(["honey", 0.88, 0.17, 84], "waffle flan"), flavour(["blackberry", 0.59, 0.18, 303], "raspberry grape"),
+    flavour(["plum", 0.76, 0.16, 319], "plum"), flavour(["muscat", 0.95, 0.14, 108], "grape"), flavour(["ember", 0.66, 0.19, 43], ""),
   ],
 ];
 const GREEN: Rgb = [0.12, 0.40, 0.07], TWIG: Rgb = [0.30, 0.17, 0.08];
@@ -58,14 +55,14 @@ export function lava(seed: number): Look {
   const moods = [first, ...chance.row(HEARTHS, 3, first, hues), LAST].map(({ ground: [L, C, hue], lamp, room, below }): Mood => ({ ...moodOf([L + chance.sway(0.012), C, hue + chance.sway(6)], lamp, room, 0.16), below }));
   const set = seed === 0 ? CHORDS[0]! : chance.pick(CHORDS), chord = seed === 0 ? set.slice(0, 6) : chance.mixed(set.slice(0, 6)), wanted = [...chord, set[6]!].map(({ tone: [name, L, C, hue] }): Tone => [name, L + chance.sway(0.008), C, hue + chance.sway(2)]);
   const taken = new Set<string>(), kindOf = ({ kinds }: Flavour): string => {
-    const free = kinds.filter((kind) => !taken.has(kind)), kind = free.length ? (seed === 0 ? free[0]! : chance.pick(free)) : ["raspberry", "plum"].find((one) => !taken.has(one)) ?? "caramel";
+    const free = kinds.filter((kind) => !taken.has(kind)), kind = free.length ? (seed === 0 ? free[0]! : chance.pick(free)) : ["flan", "waffle"].find((one) => !taken.has(one)) ?? "caramel";
     return taken.add(kind), kind;
   };
   // Those of which there are few kinds choose first.
   const kinds = new Map([...chord].sort((a, b) => a.kinds.length - b.kinds.length).map((one) => [one, kindOf(one)]));
   const recipe = (kind: string, other?: Tone): FruitRecipe => ({ kind, seed: chance.whole(), leaf: GREEN, stalk: TWIG, ...(other && { other: juice(...other) }) });
   const fruits = [...chord.map((one) => recipe(kinds.get(one)!, one.other)), recipe(["cherry", "strawberry"].find((one) => !taken.has(one)) ?? "plum")];
-  const stuff = { deep: 1.9, murk: 0.40, cloud: chance.between(0.30, 0.42), glow: chance.between(0.15, 0.20) };
+  const stuff = { deep: 1.9, murk: 0.40, cloud: chance.between(0.30, 0.42), glow: chance.between(0.15, 0.20), lit: 1 };
   const ground = { material: embers, sheen: 1, grain: chance.between(0.6, 1), gloss: chance.between(0.14, 0.26), at: seed === 0 ? [19, 7] as const : [chance.between(0, 30), chance.between(0, 30)] as const, more: [seed === 0 ? 7 : chance.between(5.5, 8), 1] as const, lights };
   const ink: Rgb = rare ? [0.45, 0.80, 1.5] : [1.6, 0.95, 0.35], sparks: Mark = { kind: "points", size: seed === 0 ? 0.24 : chance.between(0.18, 0.34), strength: chance.between(1.5, 2.1), speed: 1.5, ink }, threads: Mark = { kind: "clouds", size: chance.between(0.7, 1.1), strength: 0.18, form: 1, shine: 1, speed: 1.2, ink }, chocolate: Mark = { kind: "bands", size: chance.between(1.6, 2.6), strength: 0.85, turns: chance.pick([-1, 1, 2]), form: 0.22, speed: 0.15, ink: [0.20, 0.085, 0.045] };
   const side = seed === 0 || chance.next() < 0.6 ? -1 : 1;

@@ -4,6 +4,7 @@
 //   fruits    all kinds of fruits of each family, large
 //   table     each of WORLDS as one eats it: its fruits large, the snake among them, a feast and the end picture
 //   contrast  how far the fruits of 20 worlds of each family are from the ground, in every mood, as it is drawn
+//   ends      what is left on the ground at the end of a round
 //   still     one picture of each world in WORLDS, such as midnight:0,sweets:12
 // FAMILIES, FROM and COUNT say which.
 const { WHAT = "sheet", FAMILIES = "", FROM = "3000", COUNT = "20", WORLDS = "orchard:0,midnight:0,sweets:0", MOOD = "0" } = process.env;
@@ -76,6 +77,30 @@ export default async ({ page, width, shoot, sheet }) => {
     });
     await take("");
     await sheet(`table-${family}-${seed}`, shots, { columns: 2, wide: 960 });
+  }
+  if (WHAT === "ends") for (const family of families) {
+    const shots = [];
+    for (const seed of seeds) {
+      const label = await page.evaluate(([family, seed]) => {
+        const { look } = window, { rules } = look;
+        look.enter(family, seed), look.truth = null, look.hand = null;
+        rules.restart(seed, true), look.step(1 / 60, [{ kind: "start" }]);
+        // It wears what there is, swims for a while, and then goes straight on until it is bitten.
+        for (let i = 0; i < 90; i++) look.step(1 / 60);
+        const { x, z } = rules.truth.head, away = Math.hypot(x, z) || 1;
+        look.hand = () => ({ x: x / away, z: z / away });
+        for (let i = 0, since = 0; i < 1800 && since < 330; i++) {
+          look.step(1 / 60);
+          if (rules.truth.phase !== "running") since++;
+          if (i % 12 === 0 || since > 325) look.draw(since > 325 ? 0.3 : 1 / 60);
+        }
+        look.hand = null;
+        const { title, rare } = look.worlds.lookOf(family, seed);
+        return `${family} ${seed} ${title}${rare ? ", rare" : ""}`;
+      }, [family, seed]);
+      await settle(), shots.push({ label, data: await shoot() });
+    }
+    await sheet(`ends-${family}`, shots, { columns: 4, wide: 720 });
   }
   if (WHAT === "contrast") for (const family of families) {
     const all = [];
