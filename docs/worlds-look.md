@@ -31,11 +31,14 @@ Everything of a family is in files of its own, so that several people can add fa
    - `vec4 groundMap(vec2 xz)`: what does not move. It is drawn once into a map, and the jelly looks through to it, so wood, sand or paper is bent by the snake. rgb: how much more the floor (`Mood.floor`) throws back here, 0 to 2, 1 = as it is. Alpha: how much of `Mood.below`, the light that the ground has by itself, comes from here. It may be dear, but the map has only about 2000 points across.
    - `vec3 groundLight(vec3 light, vec2 xz, vec4 key, vec3 view)`: in every picture, for what moves or glints. `key.a` is 1 where jelly is in the way of the lamp. Keep it to two or three reads of `uNoise`.
 
+   What `groundLight` adds, the jelly does not see through itself. On a dark ground keep the mean as it was, or pools get a dark line around them.
+
    Both can use `uGround.x` (`grain`), `uGround.zw` (`more`), `uGroundInk[0..1]` (`inks`), `uGroundAt` (`at`), `uClock`, `uNoise` (smooth, without a seam, four different channels), `hash12`, and what is in `light.glsl`. If the ground lights by itself, tell its mean alpha as `ground.lights`, to `inksOf` as well, and give `ground` to `mended`, or the test of contrast does not know.
 3. **Marks**: at most two of `points`, `bands`, `balls`, `flakes`, `cells`, `clouds`, with numbers (see `Mark`). `node scripts/picture.mjs` with a few of them is the quickest way to find out.
 4. **Jelly and light**: `jelly` (`deep`, `murk`, `cloud`, `glow`, `shell`) and `lamp` (`from`, `window`, `wall`, `round`, `other`). With `glow` above 0 pools are drawn as wet stained glass. `Mood.below` is light from below.
 5. **What one eats**: the kinds in `src/picture/kinds.ts` are for everybody. Own ones go into `look.kinds`, in a file beside the family (`<id>-fruits.ts`), made of `Shape` (`src/picture/shape.ts`) and the helpers that `kinds.ts` exports. Points of a skin have `dye`, `sugar`, `glow`, `milk`, `matt` (for cut faces, which would only mirror the window). A `shy` fruit shows its own colour only when the head comes near.
 6. **Juices**: sets of seven (`Tone`: how light, how strong, which hue) through `mended`, which moves them apart. Keep the strength at 0.12 or more on dark ground, or they get grey.
+   A red that has to be told from a dark ground by whoever is colour blind gets lighter until it is pink, so make the ground darker rather than the cherry paler. A blue stays below the strength of a screen's. `ripe.ts` knows which hues, and how pale a red, a fruit can have, and `lookOf` throws again when the juices were moved out of that. New kinds belong in its list.
 7. At least six named variations and a rare one (`rare`, one in fifty). Seed 0 is what everybody sees first.
 
 Look at it, each with its own `--port`:
