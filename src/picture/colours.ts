@@ -22,9 +22,9 @@ export const COLOURS: readonly Colour[] = [
   colour("cherry", "#ff1f3d", 0.05, 4.4, 2.9),
   colour("orange", "#ff8a12", 0.01, 1.05, 5.4),
   colour("lemon", "#ffd62a", 0.01, 0.24, 3.6),
-  colour("lime", "#7be32a", 1.15, 0.03, 3.6),
-  colour("blueberry", "#3f6bff", 3.2, 1.35, 0.02),
-  colour("grape", "#b04dff", 0.75, 3.2, 0.04),
+  colour("lime", "#7be32a", 1.35, 0.05, 3.8),
+  colour("blueberry", "#3f6bff", 3.3, 1.75, 0.02),
+  colour("grape", "#b04dff", 0.70, 3.4, 0.06),
   colour("mint", "#35e6c4", 2.9, 0.05, 0.42),
 ];
 

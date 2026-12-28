@@ -13,7 +13,7 @@ void main() {
   vec3 lampNow = uLampColor * mix(poolAt(vWorld.xz), 1.0, 0.65);
   float at = acos(clamp(dot(n, look), -1.0, 1.0)), edge = max(fwidth(at), 0.01);
   float wrap = 0.5 + 0.5 * dot(n, uToLamp);
-  vec3 white = vec3(0.92, 0.88, 0.82) * (0.10 + 0.34 * lampNow * wrap + 0.16 * glowAt(vWorld.xz) + 0.05);
+  vec3 white = vec3(0.92, 0.88, 0.82) * (0.10 + 0.34 * lampNow * wrap + 0.03 * glowAt(vWorld.xz) + 0.05);
   // The pupil lies a little below the wet front, so it slides against the rim when the eye turns.
   float pupil = uLid.y, iris = pupil + 0.16;
   vec3 ring = exp(-1.1 * absorbOf(uLidDye)) * lampNow * (0.10 + 0.55 * smoothstep(pupil, iris, at) * (0.5 - 0.5 * dot(n, uToLamp)));
@@ -22,7 +22,7 @@ void main() {
   color *= 1.0 - 0.45 * smoothstep(iris + 0.10, iris, at) * step(iris, at);
   // Wet: the window, and a small light that is always there and makes it alive.
   float across = max(-dot(view, n), 0.0);
-  color += min(roomAt(reflect(view, n), 0.5), vec3(9.0)) * (0.05 + 0.6 * pow(1.0 - across, 5.0));
+  color += min(roomAt(reflect(view, n), 0.5), vec3(9.0)) * (0.022 + 0.6 * pow(1.0 - across, 5.0));
   vec3 spark = normalize(uUp * 0.9 - view * 0.9 + 0.35 * uToLamp);
   color += vec3(1.5) * smoothstep(0.965, 0.985, dot(n, spark));
   // The lid is jelly of the head that closes from above and behind.

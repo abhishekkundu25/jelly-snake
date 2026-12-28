@@ -11,7 +11,7 @@ void main() {
   gl_PointSize = 1.0;
   vEnergy = vec3(0.0);
   vec2 cell = vec2(gl_VertexID % uGrid.x, gl_VertexID / uGrid.x);
-  vec2 uv = (cell + vec2(hash12(cell), hash12(cell + 71.0))) / vec2(uGrid);
+  vec2 uv = (cell + 0.5 + 0.4 * (vec2(hash12(cell), hash12(cell + 71.0)) - 0.5)) / vec2(uGrid);
   vec4 near = textureLod(uNear, uv, 0.0);
   if (near.w <= 0.02) return;
   vec4 depth = textureLod(uDepth, uv, 0.0);
@@ -28,7 +28,7 @@ void main() {
   float flight = max(leave.y, 0.0) / max(-out2.y, 0.2);
   vec2 landing = leave.xz + out2.xz * flight;
   vec2 texel = 2.0 * uMapHalf / uMapSize;
-  float texels = clamp((0.020 + 0.05 * flight) / texel.x, 1.5, 12.0);
+  float texels = clamp((0.05 + 0.07 * flight) / texel.x, 1.7 * uMapSize.x / float(uGrid.x), 16.0);
   gl_Position = vec4(landing / uMapHalf, 0.0, 1.0);
   gl_PointSize = 2.0 * texels;
   vec2 cells = uMapSize / vec2(uGrid);

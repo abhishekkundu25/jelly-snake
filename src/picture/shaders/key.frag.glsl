@@ -13,5 +13,5 @@ void main() {
     sum += vec4(mix(vec3(1.0), 0.60 * exp(-0.50 * max(d.rgb, 0.0)), cover), cover);
   }
   sum /= 8.0;
-  outColor = vec4(sum.rgb + 1.7 * textureLod(uPhotons, vUv, 0.0).rgb, sum.a);
+  outColor = vec4(sum.rgb + 1.5 * textureLod(uPhotons, vUv, 0.0).rgb, sum.a);
 }

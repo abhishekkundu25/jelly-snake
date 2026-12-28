@@ -137,7 +137,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
 
   let size: [number, number, number] = [1, 1, 1], known: Dish | null = null, detail = DETAILS[0]!, fixed: number | null = null, isBaked = false;
   /** Seconds since a bite for each lump that is on its way, by how far it is. */
-  let shake = 0, clock = 0, isWaving = false;
+  let shake = 0, clock = 0, isWaving = false, isDressed = false;
   const bites: { at: number; shine: number; rare: boolean }[] = [];
 
   function resize(width: number, height: number, ratio: number): void {
@@ -233,7 +233,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
 
   /** The skin goes over to the colour of what has been eaten, not in one go. */
   function showSkin(dt: number, colours: readonly number[]): void {
-    const soon = clock === 0 ? 1 : 1 - Math.exp(-dt * 4), bytes = skinColours.image.data as unknown as Uint8Array;
+    const soon = isDressed ? 1 - Math.exp(-dt * 4) : 1, bytes = skinColours.image.data as unknown as Uint8Array;
     for (let i = 0; i < SKIN; i++) {
       const own = COLOURS[colours[Math.min(i, colours.length - 1)] ?? HEAD]!.dye;
       for (let k = 0; k < 3; k++) {
@@ -243,7 +243,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
       }
       bytes[4 * i + 3] = 0;
     }
-    skinColours.needsUpdate = true;
+    skinColours.needsUpdate = isDressed = true;
   }
 
   function showInner(inner: Juice["inner"] | undefined): void {
@@ -285,7 +285,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
 
   function hear(events: readonly GameEvent[]): void {
     for (const event of events) {
-      if (event.kind === "start") bites.length = 0, isWaving = false, light.turn(0);
+      if (event.kind === "start") bites.length = 0, isWaving = isDressed = false, light.turn(0);
       else if (event.kind === "gulp") {
         const { big, rare, colour } = event.fruit;
         bites.push({ at: 0, shine: big || rare ? 1.6 : 1, rare });

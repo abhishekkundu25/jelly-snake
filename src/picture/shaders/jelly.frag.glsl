@@ -100,8 +100,8 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   float facing = max(-dot(view, normal), 0.0), toLamp = dot(normal, uToLamp);
 
   // The channel in which the juice runs. It ends round at the head and gets thin with the tail.
-  float cap = clamp((s + 0.15) / 0.75, 0.0, 1.0), end = clamp((uLength - s) / 1.2, 0.0, 1.0);
-  vec2 room = vec2(0.80 * wide, 0.78 * high) * sqrt(1.0 - (1.0 - cap) * (1.0 - cap)) * smoothstep(0.0, 1.0, end) + 1e-3;
+  float cap = clamp((s + 0.42) / 0.62, 0.0, 1.0), end = clamp((uLength - s) / 0.9, 0.0, 1.0);
+  vec2 room = vec2(0.80 * wide, 0.78 * high) * sqrt(1.0 - (1.0 - cap) * (1.0 - cap)) * sqrt(1.0 - (1.0 - end) * (1.0 - end)) + 1e-3;
   vec2 p = q.yz / room, way = d.yz / room;
   float a = dot(way, way), b = dot(p, way), nearest = sqrt(max(dot(p, p) - b * b / max(a, 1e-4), 0.0));
   float soft = max(fwidth(nearest), 0.004), cover = 1.0 - smoothstep(1.0 - soft, 1.0 + soft, nearest);
@@ -125,7 +125,7 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   vec3 tint = exp(-0.42 * skin);
   float clear = reach - cover * thick;
   vec3 light = beyond * exp(-0.55 * skin * clear);
-  light += tint * (0.10 * lampNow * (0.35 + 0.65 * smoothstep(-0.6, 0.9, toLamp)) + 0.11 * spill) * (1.0 - exp(-2.6 * clear));
+  light += tint * (0.045 * lampNow * (0.35 + 0.65 * smoothstep(-0.6, 0.9, toLamp)) + 0.030 * spill) * (1.0 - exp(-2.6 * clear));
 
   if (cover > 0.0) {
     vec3 left = vec3(1.0), held = vec3(0.0);
@@ -135,28 +135,30 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
     float slice = thick / float(STEPS);
     for (int i = 0; i < STEPS; i++) {
       vec3 at = q0 + d * slice * (float(i) + 0.5);
-      vec4 dye = juiceAt(at, wide);
+      // It is not the same all the way down.
+      vec3 stir = texture(uNoise, vec3(0.13 * at.xy, 0.25 * at.z + 0.04 * uClock)).rgb - 0.5;
+      vec4 dye = juiceAt(at + vec3(0.7, 0.22, 0.0) * stir, wide);
       vec3 takes = absorbOf(dye.rgb);
       fresh += dye.a / float(STEPS);
       mean += takes / float(STEPS);
       float deep = toWall(at.yz / room, lamp.yz / room);
       left *= exp(-0.5 * takes * slice);
-      held += left * exp(-(takes + MURK) * (0.10 + 0.80 * deep)) * slice;
+      held += left * exp(-(takes + MURK) * (0.40 + 1.05 * deep)) * slice;
       left *= exp(-0.5 * takes * slice);
     }
     // It is a lens: the lamp gathers on the side away from it.
     float gathers = pow(max(-dot(wallOut, lamp), 0.0), 2.0) + 0.55 * pow(max(-dot(wallIn, lamp), 0.0), 2.0);
-    vec3 hot = exp(-0.30 * mean), body2 = exp(-0.75 * mean);
+    vec3 hot = exp(-0.36 * mean), body2 = exp(-0.95 * mean);
     float burns = 1.0 + 0.9 * uHeat + 0.6 * fresh + 0.5 * wave.z;
-    vec3 body = beyond * left + lampNow * (0.95 * held + 0.50 * gathers * (1.0 - exp(-4.0 * thick)) * mix(body2, hot, 0.45));
-    body += (0.16 * spill + 0.030 * uLampColor * burns * burns) * body2 * (1.0 - exp(-3.0 * thick));
+    vec3 body = beyond * left + lampNow * (0.80 * held + 0.42 * gathers * (1.0 - exp(-4.0 * thick)) * mix(body2, hot, 0.35));
+    body += (0.035 * spill + 0.030 * uLampColor * burns * burns) * body2 * (1.0 - exp(-3.0 * thick));
     body += hot * uGush.y * exp(-0.35 * (s - uGush.x) * (s - uGush.x));
 
 #ifndef PLAIN
     // Foam on the surface where it has been stirred.
     if (uFine && top) {
       float froth = texture(uNoise, vec3(q0.xy * 1.9, 0.2 * uClock)).g * 0.6 + texture(uNoise, vec3(q0.xy * 4.7, 0.6)).r * 0.4;
-      body = mix(body, (0.55 * hot + 0.12) * lampNow, 0.45 * smoothstep(0.50, 0.30, froth + 0.35 * (1.0 - wave.w)) * wave.w);
+      body = mix(body, (0.55 * hot + 0.12) * lampNow, 0.30 * smoothstep(0.62, 0.28, froth + 0.3 * (1.0 - wave.w)) * wave.w);
     }
 #endif
 
@@ -172,10 +174,10 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
       vec3 n = normalize((o + w * meet) / size), takes = absorbOf(uLumpDye[i]);
       vec3 hue = lump.w > 0.5 ? rainbow(0.35 * (n.x + n.y) + 0.15 * uClock) : exp(-0.50 * takes);
       float wrap = 0.5 + 0.5 * dot(n, lamp), under = pow(max(-dot(n, lamp), 0.0), 1.5);
-      vec3 flesh = lampNow * (0.16 + 0.80 * wrap * wrap) * hue + lampNow * 1.1 * under * sqrt(hue) + lump.z * hue;
+      vec3 flesh = lampNow * (0.05 + 0.42 * wrap * wrap) * hue + lampNow * 0.55 * under * sqrt(hue) + 0.5 * lump.z * hue;
       vec3 out3 = n.x * t + n.y * side + n.z * u;
-      flesh += 0.10 * min(roomAt(reflect(inward, out3), 1.0), vec3(8.0));
-      flesh *= 1.0 - 0.6 * smoothstep(0.75, 1.0, off);
+      flesh += 0.07 * min(roomAt(reflect(inward, out3), 1.0), vec3(8.0));
+      flesh *= 1.0 - 0.6 * smoothstep(0.55, 1.0, off);
       body = mix(body, flesh * exp(-0.30 * mean * max(meet - enter, 0.0)), 0.94 * seen);
     }
 
@@ -215,7 +217,7 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
   // Away from the lamp the skin glows in its colour, and where it turns away from the eye it gets dark, which keeps one coil
   // apart from the next.
   float turn = 1.0 - facing;
-  light += tint * lampNow * 0.30 * pow(max(-dot(normal, uToLamp), 0.0), 1.5) * smoothstep(0.3, 0.9, turn);
+  light += tint * lampNow * 0.16 * pow(max(-dot(normal, uToLamp), 0.0), 1.5) * smoothstep(0.3, 0.9, turn);
   light *= 1.0 - 0.72 * smoothstep(0.62, 0.98, turn) * (1.0 - 0.5 * smoothstep(0.1, 0.8, toLamp));
   return light;
 }
@@ -242,13 +244,13 @@ vec3 jelly(vec3 view, vec3 normal, float pixel) {
     vec3 at = vWorld + inward * slice * (float(i) + 0.5);
     float deep = max(textureLod(uNear, mapUv(at.xz - uToLamp.xz / uToLamp.y * at.y), 0.0).w - at.y, 0.0) / uToLamp.y;
     left *= exp(-0.5 * takes * slice);
-    held += left * exp(-(takes + MURK) * (0.10 + 0.80 * deep)) * slice;
+    held += left * exp(-(takes + MURK) * (0.40 + 1.05 * deep)) * slice;
     left *= exp(-0.5 * takes * slice);
   }
-  vec3 hot = exp(-0.30 * takes), deepHue = exp(-0.75 * takes);
+  vec3 hot = exp(-0.36 * takes), deepHue = exp(-0.95 * takes);
   float gathers = pow(max(-dot(farNormal, uToLamp), 0.0), 2.0) + 0.5 * pow(max(-dot(normal, uToLamp), 0.0), 2.0);
-  vec3 light = beyond * left + lampNow * (0.95 * held + 0.50 * gathers * (1.0 - exp(-4.0 * reach)) * mix(deepHue, hot, 0.45));
-  light += (0.16 * spill + 0.035 * uLampColor) * deepHue * (1.0 - exp(-3.0 * reach));
+  vec3 light = beyond * left + lampNow * (0.80 * held + 0.42 * gathers * (1.0 - exp(-4.0 * reach)) * mix(deepHue, hot, 0.35));
+  light += (0.035 * spill + 0.035 * uLampColor) * deepHue * (1.0 - exp(-3.0 * reach));
   float turn = 1.0 - max(-dot(view, normal), 0.0);
   light *= 1.0 - 0.55 * smoothstep(0.65, 0.98, turn);
   return light;

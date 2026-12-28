@@ -3,8 +3,8 @@ in vec3 position;
 in vec3 normal;
 #ifdef SNAKE
 in vec3 rest;
-uniform sampler2D uSkin;
-uniform float uSkinWidths;
+uniform sampler2D uDye;
+uniform float uReach;
 #else
 in vec4 colour;
 #endif
@@ -17,7 +17,7 @@ void main() {
   vNormal = normal;
   vHeight = position.y;
 #ifdef SNAKE
-  vAbsorb = absorbOf(textureLod(uSkin, vec2(rest.x / uSkinWidths, 0.5), 0.0).rgb);
+  vAbsorb = absorbOf(textureLod(uDye, vec2(rest.x / uReach, 0.5 + 0.8 * rest.y), 0.0).rgb);
 #else
   vAbsorb = absorbOf(colour.rgb);
 #endif

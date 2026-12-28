@@ -40,13 +40,13 @@ export class Face {
     [face.left, face.right].forEach((place, i) => {
       at.fromArray(place);
       this.eyes[i]!.set(at.x, at.y, at.z, RADIUS * (1 + 0.22 * this.wide));
-      wish.copy(ahead).multiplyScalar(0.9).addScaledVector(up, 0.75);
+      wish.copy(ahead).multiplyScalar(0.55).addScaledVector(up, 1.1);
       if (fruit && !isOver) {
-        const dx = fruit.x - at.x, dz = fruit.z - at.z, away = Math.hypot(dx, dz) || 1, near = 0.9 / (1 + 0.05 * away);
+        const dx = fruit.x - at.x, dz = fruit.z - at.z, away = Math.hypot(dx, dz) || 1, near = 0.75 / (1 + 0.05 * away);
         wish.x += (near * dx) / away, wish.z += (near * dz) / away;
       }
       // They are seen from above, so they look up a little at whoever plays.
-      wish.z += 0.35;
+      wish.z += 0.55;
       wish.normalize();
       const middle = this.look[i]!.lerp(wish, soon).normalize(), off = middle.angleTo(up);
       if (off > TURN + 0.6) middle.lerp(up, 1 - (TURN + 0.6) / off).normalize();
