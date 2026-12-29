@@ -88,10 +88,6 @@
     const fruit = treat && { ...treat, x: rules.truth.head.x, z: rules.truth.head.z };
     treat = null, go(frames, fruit ? [{ kind: what, fruit }] : []);
   }
-  Object.assign(scenes, {
-    "treat-lying": () => treated(0.9), "treat-melting": () => treated(3.6), "treat-fresh": () => treated(1.2, "gulp", 14), "treat-fresh+": () => treated(1.2, "gulp", 32), "treat-late": () => treated(5.6, "gulp", 14), "treat-missed": () => treated(5.98, "melted", 12),
-  });
-
   // Last, since after an end the chances inside the next snake fall otherwise in a version that rests once it is gone.
   Object.assign(scenes, {
     bitten() { begin(30), until(({ kind }) => kind === "bitten", true), go(12, [], true); },
@@ -100,6 +96,11 @@
     night() { begin(75), go(250, [{ kind: "place", step: 3 }]); },
     over() { begin(30), until(({ kind }) => kind === "bitten", true), go(420, [], true); },
     "night-over"() { scenes.night(), until(({ kind }) => kind === "bitten", true), go(100, [], true); },
+  });
+
+  // After all others, since only one of two versions may know treats, and the chances fall otherwise from there on.
+  Object.assign(scenes, {
+    "treat-lying": () => treated(0.9), "treat-melting": () => treated(3.6), "treat-fresh": () => treated(1.2, "gulp", 14), "treat-fresh+": () => treated(1.2, "gulp", 32), "treat-late": () => treated(5.6, "gulp", 14), "treat-missed": () => treated(5.98, "melted", 12),
   });
 
   // For looking at single pictures of an end: up to `from` pictures after the bite, and then so many more, each with its milliseconds.

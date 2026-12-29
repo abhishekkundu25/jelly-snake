@@ -140,8 +140,8 @@ export function createRules(options: RulesOptions): Rules {
   }
   function nearest(body: readonly number[], px: number, pz: number): number {
     let near = Infinity;
-    for (let i = 0; i < body.length; i += 2) near = Math.min(near, Math.hypot(body[i]! - px, body[i + 1]! - pz));
-    return near;
+    for (let i = 0; i < body.length; i += 2) near = Math.min(near, (body[i]! - px) ** 2 + (body[i + 1]! - pz) ** 2);
+    return Math.sqrt(near);
   }
 
   function findPlace(): void {
