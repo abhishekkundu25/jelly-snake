@@ -32,16 +32,19 @@ export class JuiceSkin {
   }
 }
 
+/** Points that fit in from the start: the richest fruit beside the richest treat, or the picture in which that drops would have to make room. */
+const ROOM = 24576;
+
 /** All small jellies as one, so that each picture draws them in one go however many there are. */
 export class PieceSkins {
   readonly mesh = new Mesh();
-  private position = new Float32Array(3 * 4096);
-  private normal = new Float32Array(3 * 4096);
-  private colour = new Uint8Array(4 * 4096);
-  private finish = new Uint8Array(4 * 4096);
+  private position = new Float32Array(3 * ROOM);
+  private normal = new Float32Array(3 * ROOM);
+  private colour = new Uint8Array(4 * ROOM);
+  private finish = new Uint8Array(4 * ROOM);
   /** Where each point is in the fruit, so that what lies on its skin moves with it. */
-  private place = new Float32Array(3 * 4096);
-  private index = new Uint32Array(6 * 4096);
+  private place = new Float32Array(3 * ROOM);
+  private index = new Uint32Array(6 * ROOM);
   /** What the index was made of, so that it is only sent when that changes, and how wet each of them was. */
   private made = "";
   private wet = 0;
