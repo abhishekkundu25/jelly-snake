@@ -42,8 +42,9 @@ export class PieceSkins {
   /** Where each point is in the fruit, so that what lies on its skin moves with it. */
   private place = new Float32Array(3 * 4096);
   private index = new Uint32Array(6 * 4096);
-  /** What the index was made of, so that it is only sent when that changes. */
+  /** What the index was made of, so that it is only sent when that changes, and how wet each of them was. */
   private made = "";
+  private wet = 0;
 
   /** What the pieces were is no longer true. */
   forget(): void {
@@ -52,8 +53,8 @@ export class PieceSkins {
 
   /** `paint` writes the dye of a vertex: where to, of which piece, and which of its points. */
   update(pieces: readonly Dressed[], paint: (into: Uint8Array, at: number, piece: Dressed, point: number) => void): boolean {
-    let vertices = 0, indices = 0, key = "";
-    for (const { id, colour, position, index, step = 0 } of pieces) vertices += position.length / 3, indices += index.length, key += `${id}:${colour}:${index.length}:${step} `;
+    let vertices = 0, indices = 0, key = "", wet = 0;
+    for (const { id, colour, position, index, step = 0 } of pieces) vertices += position.length / 3, indices += index.length, key += `${id}:${colour}:${index.length} `, wet += step;
     if (indices === 0) return false;
     if (3 * vertices > this.position.length) {
       const room = 2 * vertices;
@@ -62,7 +63,7 @@ export class PieceSkins {
     }
     if (indices > this.index.length) this.index = new Uint32Array(2 * indices);
     let at = 0, next = 0;
-    const isNew = key !== this.made;
+    const isNew = key !== this.made, isWetter = isNew || wet !== this.wet;
     for (const piece of pieces) {
       const { position, normal, index } = piece, count = position.length / 3;
       this.position.set(position, 3 * at);
@@ -70,14 +71,18 @@ export class PieceSkins {
       for (let i = 0; i < count; i++) paint(this.colour, 4 * (at + i), piece, i);
       if (isNew) {
         for (let i = 0; i < index.length; i++) this.index[next + i] = index[i]! + at;
-        if (piece.model) this.finish.set(piece.finish ?? piece.model.finish, 4 * at), this.place.set(piece.model.position, 3 * at);
+        if (piece.model) this.place.set(piece.model.position, 3 * at);
+      }
+      if (isWetter) {
+        if (piece.model) this.finish.set(piece.finish ?? piece.model.finish, 4 * at);
         else this.finish.fill(0, 4 * at, 4 * (at + count));
       }
       at += count, next += index.length;
     }
     this.mesh.send("position", this.position, 3, 3 * vertices).send("normal", this.normal, 3, 3 * vertices).send("colour", this.colour, 4, 4 * vertices);
-    if (isNew) this.mesh.send("index", this.index, 1, indices).send("finish", this.finish, 4, 4 * vertices).send("place", this.place, 3, 3 * vertices);
-    this.made = key;
+    if (isNew) this.mesh.send("index", this.index, 1, indices).send("place", this.place, 3, 3 * vertices);
+    if (isWetter) this.mesh.send("finish", this.finish, 4, 4 * vertices);
+    this.made = key, this.wet = wet;
     return true;
   }
 }

@@ -2,6 +2,7 @@
 // node scripts/moment.mjs <folder with a build> <out> [--event gulp] [--nth 1] [--from -0.3] [--to 0.9] [--around 7] [--query seed=7] [--size 1440x900] [--ratio 1] [--columns 6] [--every 2]
 // `--around` is how many widths beside the head are seen, 0 for all of the field. `--event at` counts from the start, `--nth` in seconds.
 // `--event feast` is a big fruit eaten, `--event treat` one that drops, and `--event treat5` one that is eaten when it still gives 5.
+// `--late 0.6` lets the player see a treat only once so much of it has melted, and with 1 never.
 // `--still 1` leaves the player out, and `--keys "3:ArrowUp 20:KeyA"` steers by keys at these pictures.
 import { execFileSync } from "node:child_process";
 import { createReadStream, existsSync, mkdirSync, rmSync, statSync } from "node:fs";
@@ -12,7 +13,7 @@ import { chromium } from "./silent.mjs";
 
 const [site, out, ...rest] = process.argv.slice(2), option = (name, fallback) => (rest.includes(`--${name}`) ? rest[rest.indexOf(`--${name}`) + 1] : fallback);
 const kind = option("event", "gulp"), nth = Number(option("nth", 1)), from = Number(option("from", -0.3)), to = Number(option("to", 0.9)), around = Number(option("around", 7));
-const query = option("query", "seed=7"), [width, height] = option("size", "1440x900").split("x").map(Number), ratio = Number(option("ratio", 1)), columns = Number(option("columns", 6)), wide = Number(option("wide", 330)), still = Number(option("still", 0)), every = Number(option("every", 2)), keys = option("keys", "").split(" ").filter(Boolean).map((one) => one.split(":"));
+const query = option("query", "seed=7"), [width, height] = option("size", "1440x900").split("x").map(Number), ratio = Number(option("ratio", 1)), columns = Number(option("columns", 6)), wide = Number(option("wide", 330)), still = Number(option("still", 0)), every = Number(option("every", 2)), late = Number(option("late", 0)), keys = option("keys", "").split(" ").filter(Boolean).map((one) => one.split(":"));
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".webmanifest": "application/json" };
 const server = createServer(({ url }, answer) => {
   const path = join(site, url.split("?")[0].replace(/\/$/, "/index.html"));
@@ -50,7 +51,7 @@ async function open() {
   await page.goto(`http://127.0.0.1:${port}/?${query}`);
   await page.waitForFunction(() => (window.advance(1000 / 60), window.jellysnake && !document.getElementById("wake")), null, { polling: 5 });
   await page.addScriptTag({ content: code });
-  await page.evaluate(({ skill, still }) => {
+  await page.evaluate(({ skill, still, late }) => {
     const { jellysnake: game, players } = window, aim = players.person(players.SKILLS[skill], 7), { body } = game, step = body.step.bind(body);
     let px = innerWidth / 2, py = innerHeight / 2, time = 0;
     window.told = [];
@@ -60,7 +61,7 @@ async function open() {
     };
     window.tick = (by) => {
       time += by / 1000;
-      const at = game.truth.phase === "running" && !still ? aim(game, time) : null;
+      const { truth } = game, seen = truth.treat && truth.treat.treat.left > 1 - late ? { truth: { ...truth, treat: null } } : game, at = truth.phase === "running" && !still ? aim(seen, time) : null;
       if (at) {
         const o = game.picture.toTable(0, 0), r = game.picture.toTable(1, 1);
         px = (at.x - o.x) / (r.x - o.x), py = (at.z - o.z) / (r.z - o.z);
@@ -76,7 +77,7 @@ async function open() {
     window.begin();
     for (let i = 0; i < 30; i++) window.advance(1000 / 60);
     window.send("keydown", { code: "Space" });
-  }, { skill: option("skill", "normal"), still });
+  }, { skill: option("skill", "normal"), still, late });
   return page;
 }
 const STEP = 1000 / 60;
