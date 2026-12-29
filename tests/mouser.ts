@@ -114,14 +114,14 @@ function isThreatened(truth: Truth, turning: number, most: number): boolean {
 
 /** What became of the treats: how many came, were gone for and eaten, and what they gave. */
 export interface Treats { came: number; tried: number; got: number[]; /** Seconds since somebody went for one or had it, at the end. */ since: number }
-export interface Outcome { treats: Treats; warned: number; feasts: number[]; length: number; seconds: number; score: number; behind: number; against: string; wrong: number; endsWrong: boolean; feast: number; bites: number[]; held: number; stays: number }
+export interface Outcome { treats: Treats; warned: number; feasts: number[]; length: number; seconds: number; score: number; behind: number; against: string; wrong: number; endsWrong: boolean; feast: number; bites: number[]; /** When anything was eaten, treats too. */ eaten: number[]; held: number; stays: number }
 
 export async function setUp(hand: "a" | "b" = "a", tree = new URL("..", import.meta.url).pathname) {
   const load = (file: string) => import(pathToFileURL(`${tree}/${file}`).href);
   const { createRules } = await load("src/rules/index.ts"), { createHand } = await load("src/hand/index.ts"), { createRandom } = await load("src/rules/random.ts");
   return (person: Person, seed: number, aspect = 1.6): Outcome => {
     const rules: Rules = createRules({ seed, aspect, spares: !!process.env.FIRST }), own = createHand(hand), random = createRandom(seed * 31 + 7), mouse = arm(person, random), stay = createStay();
-    const { truth } = rules, turns: number[] = [], bites: number[] = [];
+    const { truth } = rules, turns: number[] = [], bites: number[] = [], eaten: number[] = [];
     let warnedAt = 0, time = 0, next = 0, seen = -1, last = 0, wrong = 0, lastWrong = -9, sinceWrong = 0, feast = Infinity, detour = 0, against = "nothing", held = 0, safe = 0, wantsTreat = false, treatId = 0, notedAt = 0;
     const feasts: number[] = [], treats: Treats = { came: 0, tried: 0, got: [], since: Infinity };
     rules.restart(seed, true);
@@ -195,6 +195,7 @@ export async function setUp(hand: "a" | "b" = "a", tree = new URL("..", import.m
       held += Number(truth.press.depth > 0.5) * PICTURE;
       for (const event of events) {
         if (event.kind === "treat") treats.came++;
+        if (event.kind === "gulp") eaten.push(time);
         if (event.kind === "gulp" && event.fruit.treat) treats.got.push(event.fruit.treat.worth);
         else if (event.kind === "gulp") bites.push(time), event.fruit.big && ((feast = Math.min(feast, time)), feasts.push(time));
         if (event.kind === "bitten") ({ against } = event);
@@ -210,7 +211,7 @@ export async function setUp(hand: "a" | "b" = "a", tree = new URL("..", import.m
         if (away < near) near = away, (behind = i * spacing);
       }
     }
-    return { treats, warned: time - warnedAt, feasts, length: truth.length, seconds: time, score: truth.score, behind, against, wrong, endsWrong: against !== "nothing" && sinceWrong < 1.5, feast, bites, held, stays: stay.longest };
+    return { treats, warned: time - warnedAt, feasts, length: truth.length, seconds: time, score: truth.score, behind, against, wrong, endsWrong: against !== "nothing" && sinceWrong < 1.5, feast, bites, eaten, held, stays: stay.longest };
   };
 }
 
@@ -230,6 +231,8 @@ if (import.meta.main) {
       "seen 10%": +middle(all.map((r) => r.warned), 0.1).toFixed(2), "seen 50%": +middle(all.map((r) => r.warned)).toFixed(2), "seen under 0.7 s": count((r) => r.warned < 0.7),
       "feasts apart": Math.round(middle(all.flatMap((r) => r.feasts.map((at, i) => at - (r.feasts[i - 1] ?? 0))))), length: middle(all.map((r) => r.length)),
       "stays 2 s": all.filter((r) => r.stays > 2).length, "bites apart": +middle(all.flatMap((r) => r.bites.slice(1).map((at, i) => at - r.bites[i]!))).toFixed(1), feast: Math.round(middle(all.map((r) => r.feast))),
+      // Longer than this without anything to eat, a treat included, is a dead moment.
+      "over 6 s": count((r) => r.eaten.some((at, i) => at - (r.eaten[i - 1] ?? 0) > 6)), "longest wait": +Math.max(...all.map((r) => Math.max(...r.eaten.map((at, i) => at - (r.eaten[i - 1] ?? 0))))).toFixed(1),
     };
     if (!process.argv[4]) {
       const own = all.map((r) => r.treats), came = own.reduce((sum, t) => sum + t.came, 0), tried = own.reduce((sum, t) => sum + t.tried, 0), got = own.flatMap((t) => t.got), part = (much: number, of: number) => `${Math.round((100 * much) / of)}%`;

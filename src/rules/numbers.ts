@@ -33,8 +33,10 @@ export const NUMBERS = {
   treat: {
     /** It comes with this bite of every nine. The feast is the ninth. */
     after: 5,
-    /** So long a place is looked for, if there is none at once. */
+    /** So many seconds after the bite, so that both are seen. Then a place is looked for `again` and again, but not longer than `looks`. */
+    waits: 0.2,
     looks: 3,
+    again: 0.25,
     /** How large it is, fresh and at the end. */
     radius: 1.15,
     last: 0.55,

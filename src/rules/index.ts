@@ -178,14 +178,19 @@ export function createRules(options: RulesOptions): Rules {
       const inside = fromEdge(dish, px, pz) - radius, near = nearest(body, px, pz) - radius - 0.5;
       if (inside < TREAT.inside || near < TREAT.clear) continue;
       if (fruit && Math.hypot(fruit.x - px, fruit.z - pz) < radius + fruit.radius + TREAT.apart) continue;
-      if (taken.some((part) => isUnder(part, px, pz, radius + 0.2)) || openAround(room, px, pz) < TREAT.open) continue;
+      if (taken.some((part) => isUnder(part, px, pz, radius + 0.2))) continue;
       choices.push({ cell, near, inside });
     }
-    if (!choices.length) return false;
     const easy = ({ cell, near, inside }: (typeof choices)[number]) => near > first.clear && inside > first.inside && Math.abs(wrap(Math.atan2(room.z(cell) - z, room.x(cell) - x) - heading)) < first.turn;
     const tempting = [({ near }: (typeof choices)[number]) => near < TREAT.beside, ({ inside }: (typeof choices)[number]) => inside < TREAT.beside, ({ cell }: (typeof choices)[number]) => room.far[cell]! > TREAT.away];
-    const wanted = choices.filter(isLearning ? easy : tempting[Math.floor(random() * tempting.length)]!), from = wanted.length ? wanted : choices;
-    const { cell } = from[Math.floor(random() * from.length)]!;
+    const wanted = choices.filter(isLearning ? easy : tempting[Math.floor(random() * tempting.length)]!);
+    let cell = -1;
+    // Where one gets out again takes longest to find out, so only of those that chance picks.
+    for (const from of [wanted, choices]) while (cell < 0 && from.length) {
+      const [{ cell: one }] = from.splice(Math.floor(random() * from.length), 1) as [(typeof choices)[number]];
+      if (openAround(room, room.x(one), room.z(one)) >= TREAT.open) cell = one;
+    }
+    if (cell < 0) return false;
     slower = isLearning ? first.slower : 1;
     isLearning = false;
     treatAge = -TREAT.drops;
@@ -211,9 +216,9 @@ export function createRules(options: RulesOptions): Rules {
 
   function enjoy(): void {
     if (treatDue > 0 && !truth.treat) {
-      const before = Math.floor(treatDue / 0.25);
+      const before = Math.ceil(treatDue / TREAT.again);
       treatDue -= TICK;
-      if (Math.floor(treatDue / 0.25) !== before && dropTreat()) treatDue = 0;
+      if (treatDue <= TREAT.looks && Math.ceil(treatDue / TREAT.again) !== before && dropTreat()) treatDue = 0;
     }
     if (!truth.treat) return;
     treatAge += TICK;
@@ -360,7 +365,7 @@ export function createRules(options: RulesOptions): Rules {
     truth.fruit = null;
     swallow(fruit, worth, worth);
     findPlace();
-    if (eaten % FRUIT.radii.length === TREAT.after) treatDue = TREAT.looks;
+    if (eaten % FRUIT.radii.length === TREAT.after) treatDue = TREAT.waits + TREAT.looks;
   }
 
   /** Down it goes. It is worth so much, and makes longer by `gain`. */
