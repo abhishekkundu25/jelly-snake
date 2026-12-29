@@ -271,7 +271,7 @@ function frame(now: number): void {
   let ending: Ending | null = null;
   for (const event of events) {
     if (event.kind === "gulp") eaten++, gain.show(event.fruit, picture.toTable);
-    if (event.kind === "treat") treat.knows();
+    if (event.kind === "treat" && !isLook) treat.knows();
     if (event.kind === "bitten") bittenAt = now;
     if (event.kind === "thrown") edge.knows(), hand.yield(picture.toTable);
     if (event.kind !== "over") continue;
