@@ -21,6 +21,18 @@ export interface Fruit {
   readonly big: boolean;
   /** One in about thirty. Its colour is the rainbow. */
   readonly rare: boolean;
+  /** Only what melts has it. Its `radius` gets smaller all the time, and it is `big` as long as it is worth a feast. */
+  readonly treat?: Treat;
+}
+
+/** What is left of a treat, which melts from the moment it has landed. */
+export interface Treat {
+  /** Seconds that it still falls, 0 once it lies there. */
+  readonly lands: number;
+  /** 1 as long as it is fresh, 0 when only its puddle is there. */
+  readonly left: number;
+  /** What it gives now. The number goes up by that, the snake does not get longer. */
+  readonly worth: number;
 }
 
 export type GamePhase = "waiting" | "running" | "bitten" | "over";
@@ -38,7 +50,7 @@ export interface Truth {
   readonly head: { readonly x: number; readonly z: number; readonly heading: number; readonly speed: number };
   /** Length of the body along the way, in widths. Grows only when a lump has arrived at the tail. */
   readonly length: number;
-  /** What one has: what the number shows. */
+  /** What one has: what the number shows. Fruits count for it and for the length, a treat only for this. */
   readonly score: number;
   readonly best: number;
   /** How hot the run is: 0 to 1 in eight steps, fading softly. */
@@ -46,6 +58,8 @@ export interface Truth {
   /** Colour of each width of the body, from the head on. */
   readonly colours: readonly number[];
   readonly fruit: Fruit | null;
+  /** Lies there for a few seconds beside the fruit, now and then. The same record all the time, which changes as it melts. */
+  readonly treat: Fruit | null;
   /** 0 = free, 1 = bitten: how far the head is pressed into something, and what it is. */
   readonly press: { readonly depth: number; readonly against: "none" | "rim" | "self"; readonly x: number; readonly z: number };
 }
@@ -54,9 +68,13 @@ export interface Truth {
 export type GameEvent =
   | { readonly kind: "start" }
   | { readonly kind: "fruit"; readonly fruit: Fruit }
-  /** The head has it. From here on it is a lump at place 0. */
+  /** A treat begins to fall, and lands after `treat.lands` seconds. */
+  | { readonly kind: "treat"; readonly fruit: Fruit }
+  /** Nobody came for it. */
+  | { readonly kind: "melted"; readonly fruit: Fruit }
+  /** The head has it, a fruit or a treat. From here on it is a lump at place 0. */
   | { readonly kind: "gulp"; readonly fruit: Fruit }
-  /** A lump has come to the tail, and the snake is longer by `gain`. */
+  /** A lump has come to the tail, and the snake is longer by `gain`: 0 for a treat. */
   | { readonly kind: "grown"; readonly gain: number; readonly colour: number; readonly big: boolean }
   /** The head has begun to press, or has got out of it again. */
   | { readonly kind: "press"; readonly against: "rim" | "self" }
@@ -80,8 +98,8 @@ export interface Rules {
   readonly lumps: readonly Lump[];
   /** Steps of any length. The same seed and wishes give the same game. */
   step(dt: number, wish: Wish): GameEvent[];
-  /** A new round at once, running if `go`. */
-  restart(seed: number, go: boolean): void;
+  /** A new round at once, running if `go`. `treat` is the colour of the treats from now on. */
+  restart(seed: number, go: boolean, treat?: number): void;
 }
 
 /** The jelly itself. Owned by src/body. Moved by the solver of the lab. */

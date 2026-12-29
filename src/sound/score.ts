@@ -1,6 +1,6 @@
 import type { GameEvent, Lump, SnakeBody, Truth } from "../contract";
 import { FEEL } from "../body/feel";
-import { HOLD, seenAt } from "../body/gulp";
+import { HOLD, isFeast, seenAt } from "../body/gulp";
 import type { Melody } from "../worlds/world";
 import { melodyOf, scaleAt } from "../worlds/melodies";
 import { voices } from "./voices";
@@ -25,6 +25,7 @@ export function score(ctx: BaseAudioContext, initial?: Melody) {
   let wave: { start: number; next: number; best: boolean; place: number } | undefined;
   let release: ((at: number) => void) | undefined;
   let ending: { elapsed: number; duration: number; next: number; positions: Float32Array } | undefined;
+  let splash: { time: number; x: number } | undefined, nextDrip = 0;
   const chords: { time: number; x: number; f: number; gain: number; attack: number; decay: number }[] = [];
 
   function enter(next: Melody, audible = true) {
@@ -38,7 +39,7 @@ export function score(ctx: BaseAudioContext, initial?: Melody) {
     band.stop(at, immediate);
     entered = false;
     replies.length = 0;
-    wave = release = ending = undefined;
+    wave = release = ending = splash = undefined;
     coil = false;
     place = -1;
     nextBubble = nextRub = deepest = chords.length = 0;
@@ -112,7 +113,16 @@ export function score(ctx: BaseAudioContext, initial?: Melody) {
           }
           if (event.fruit.big) wave = { start: time + HOLD, next: 0, best: false, place };
           if (event.fruit.rare) chord([0, 1, 2, 3, 4, 5, 6, 7, 8], .084, .066, .095, .009, .094);
+          // Something fresh is the greatest bite there is, and the whole scale runs up after it.
+          if (event.fruit.treat && isFeast(event.fruit)) chord([0, 2, 3, 5, 6, 8], .13, .052, .1, .007, .16);
           nextBubble = time + .087;
+          break;
+        }
+        case "treat": {
+          // It falls through the scale and lands with a splash.
+          const { x } = event.fruit, { lands } = event.fruit.treat!, side = .72 * x / width;
+          [8, 6, 5, 3].forEach((d, i) => chords.push({ time: time + lands * i / 4, x: side, f: pitch(melody, place, d), gain: .1, attack: .006, decay: .05 }));
+          splash = { time: time + lands, x: side };
           break;
         }
         case "grown": {
@@ -176,6 +186,18 @@ export function score(ctx: BaseAudioContext, initial?: Melody) {
         coil = false;
       }
 
+      if (splash && time >= splash.time) {
+        band.land(at, splash.x, pitch(melody, place, 0));
+        nextDrip = time + 1.2;
+        splash = undefined;
+      }
+      // It drips quicker the less there is left of it.
+      const { treat } = truth;
+      if (treat && treat.treat!.left < 1 && time >= nextDrip) {
+        const { left } = treat.treat!;
+        band.drip(at, .72 * treat.x / width, 620 + 420 * left + 90 * Math.random());
+        nextDrip = time + .2 + .36 * left + .08 * Math.random();
+      }
       while (replies.length && replies[0].time <= time + .033) {
         const reply = replies.shift()!;
         band.answer(melody, at + Math.max(0, reply.time - time), reply.x, pitch(melody, place, reply.degree), reply.level);

@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import type { GameEvent, Rules, Wish } from "../src/contract";
 import { createRules, NUMBERS } from "../src/rules";
 import { fromEdge } from "../src/rules/dish";
+import { treatAt } from "../src/rules/treat";
 import { LAZY, middle, person, play, SKILLS } from "./players";
 
 function run(rules: Rules, seconds: number, wish: (rules: Rules) => Wish = () => null, dt = 1 / 60): GameEvent[] {
@@ -154,4 +155,81 @@ test("whoever does not know the edge is thrown back once, and bitten the next ti
   // Steering into the wall all the time, it still had to swim there again.
   rules.restart(1, true);
   expect(run(rules, 5, () => ({ x: 1, z: 0 })).some(({ kind }) => kind === "thrown")).toBe(false);
+});
+
+/** A game in which a treat begins to drop just now. */
+function* withTreat(options: Partial<Parameters<typeof createRules>[0]> = {}): Generator<Rules> {
+  for (let seed = 1; seed < 60; seed++) {
+    const rules = createRules({ seed, ...options });
+    rules.restart(seed, true, 3);
+    for (let i = 0; i < 2400 && !rules.truth.treat; i++) rules.step(1 / 60, toFruit(rules));
+    if (rules.truth.treat && rules.truth.phase === "running") yield rules;
+  }
+}
+
+test("a treat drops with the fifth bite, melts from 5 down to 1, and is gone after six seconds without any harm", () => {
+  const rules = createRules({ seed: 1 }), worths: number[] = [];
+  let seen: number | null = null;
+  for (let seed = 1; seed < 40 && seen === null; seed++) {
+    rules.restart(seed, true, 3);
+    let bites = 0;
+    for (const event of run(rules, 20, toFruit)) {
+      if (event.kind === "gulp" && !event.fruit.treat) bites++;
+      if (event.kind === "treat") (seen ??= bites), expect(event.fruit.colour).toBe(3);
+    }
+  }
+  expect(seen).toBe(5);
+  let radius = Infinity;
+  for (let age = 0; age < NUMBERS.treat.melts; age += 0.05) {
+    const { treat, radius: now } = treatAt(age);
+    if (worths.at(-1) !== treat.worth) worths.push(treat.worth);
+    expect(now).toBeLessThanOrEqual(radius), (radius = now);
+  }
+  expect(worths).toEqual([5, 4, 3, 2, 1]);
+});
+
+test("a treat gives points but no length, and counts for the best", () => {
+  let count = 0;
+  for (const rules of withTreat({ best: 7 })) {
+    const { truth } = rules, before = truth.score - truth.length - rules.lumps.length, events: GameEvent[] = [];
+    while (truth.phase === "running" && truth.treat) {
+      const { x, z } = truth.treat, dx = x - truth.head.x, dz = z - truth.head.z, far = Math.hypot(dx, dz);
+      events.push(...rules.step(1 / 60, { x: dx / far, z: dz / far }));
+    }
+    const eaten = events.find((event) => event.kind === "gulp" && event.fruit.treat);
+    if (eaten?.kind !== "gulp") continue;
+    count++;
+    // All lumps that are still on their way are fruits of one width, but for the treat.
+    expect(truth.score - truth.length - (rules.lumps.length - 1) - before).toBe(eaten.fruit.treat!.worth);
+    if (truth.score > 7) expect(events.some(({ kind }) => kind === "best")).toBe(true);
+  }
+  expect(count).toBeGreaterThan(20);
+});
+
+test("a treat lies where one gets to: clear of body, edge, fruit and number", () => {
+  const taken = [{ left: 0, top: 0, right: 0.25, bottom: 0.2 }];
+  let count = 0;
+  for (const aspect of [0.51, 1.6]) for (let seed = 1; seed < 60; seed++) {
+    const { truth } = createRules({ seed, aspect, length: 6 + (seed % 45), taken, treated: true }), { treat, fruit, dish } = truth;
+    if (!treat) continue;
+    count++;
+    expect(fromEdge(dish, treat.x, treat.z)).toBeGreaterThan(treat.radius + 0.3);
+    expect(treat.x - treat.radius > -0.5 * dish.halfWidth || treat.z - treat.radius > -0.6 * dish.halfDepth).toBe(true);
+    if (fruit) expect(Math.hypot(fruit.x - treat.x, fruit.z - treat.z)).toBeGreaterThan(fruit.radius + treat.radius + 2.9);
+    for (let i = 0; i < truth.length / truth.spacing; i++) expect(Math.hypot(truth.way[i * 2]! - treat.x, truth.way[i * 2 + 1]! - treat.z)).toBeGreaterThan(treat.radius + 0.8);
+  }
+  expect(count).toBeGreaterThan(90);
+});
+
+test("the first treat of a visitor melts at half the speed", () => {
+  /** How long it lay there, for those that swim in circles until it is gone. */
+  const lasted = (learns: boolean): number[] => [...withTreat({ learns })].flatMap((rules) => {
+    let time = 0;
+    for (; rules.truth.treat && rules.truth.phase === "running"; time += 1 / 60) if (rules.step(1 / 60, { x: Math.cos(4 * time), z: Math.sin(4 * time) }).some(({ kind }) => kind === "melted")) return [time];
+    return [];
+  });
+  const { drops, melts, first } = NUMBERS.treat, early = lasted(true), later = lasted(false);
+  expect(Math.min(early.length, later.length)).toBeGreaterThan(5);
+  for (const time of early) expect(time).toBeCloseTo(drops + melts * first.slower, 0);
+  for (const time of later) expect(time).toBeCloseTo(drops + melts, 0);
 });

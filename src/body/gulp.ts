@@ -1,4 +1,4 @@
-import type { Lump } from "../contract.ts";
+import type { Fruit, Lump } from "../contract.ts";
 
 /** From this place on one sees a lump where the rules have it. Before that it stays in the throat for a moment, a big one for longer, and then catches up. */
 const FREE = 2.6, FREE_BIG = 5.5;
@@ -18,3 +18,6 @@ export function swelling({ at, big }: Lump, length: number): number {
 
 /** A big fruit is held in the mouth for so many seconds before it gushes. */
 export const HOLD = 0.08;
+
+/** Whether it is a treat that was got while it was still fresh: that is the greatest bite there is. */
+export const isFeast = ({ treat }: Fruit): boolean => !!treat && treat.worth === 5;

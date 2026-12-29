@@ -29,6 +29,39 @@ export const NUMBERS = {
     near: [4, 8.5],
     far: [8.5, 24],
   },
+  /** Something special that melts: points, but no length. */
+  treat: {
+    /** It comes with this bite of every nine. The feast is the ninth. */
+    after: 5,
+    /** So long a place is looked for, if there is none at once. */
+    looks: 3,
+    /** How large it is, fresh and at the end. */
+    radius: 1.15,
+    last: 0.55,
+    /** It falls for so long, begins to melt a moment after it has landed, and after `melts` seconds only its puddle is there. */
+    drops: 0.42,
+    firm: 0.4,
+    melts: 6,
+    /** What it gives for the first `fresh` seconds. Then one less at even steps, down to 1. */
+    worth: 5,
+    fresh: 2,
+    /** Worth a feast from here on. */
+    feast: 3,
+    /** So far one swims to it. */
+    far: [12, 30],
+    /** So much room it needs beside its skin: to the body, to an edge, and to the fruit, so that one has to choose. */
+    clear: 0.45,
+    inside: 0.35,
+    apart: 3,
+    /** Within so many widths around it at least this part has to be free, or one would get in there and not out again. */
+    around: 3,
+    open: 0.5,
+    /** Beside the own body or an edge is nearer than this, and the far side is further than that. */
+    beside: 1.6,
+    away: 17,
+    /** The very first one lies in the open and takes its time. */
+    first: { far: [7, 13], inside: 2.5, clear: 1.6, turn: 1.2, slower: 2 },
+  },
   /** Bites within `within` seconds make it hotter by one of `steps`, then it cools by `fade` steps a second. */
   heat: { steps: 8, within: 3, fade: 1.1 },
   /** At these lengths the room changes its light. */

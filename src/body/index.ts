@@ -1,6 +1,6 @@
 import type { Fruit, GameEvent, Lump, SnakeBody, Truth } from "../contract.ts";
 import { FEEL } from "./feel.ts";
-import { HOLD, seenAt, swelling } from "./gulp.ts";
+import { HOLD, isFeast, seenAt, swelling } from "./gulp.ts";
 import { AROUND, CHAIN, CHAINS, FINEST, GUIDE, Kernel, Settings, SLAB, SLICES, TOUCH } from "./kernel.ts";
 import {
   BALL_RINGS, blend, CELL, CHUNK_RINGS, layRings, mostRings, place, SMALL_POINTS, SMALL_RINGS, weave, writeShapes,
@@ -33,7 +33,7 @@ interface Small {
   readonly slot: number;
   readonly first: number;
   readonly shown: Piece;
-  kind: "fruit" | "swallowed" | "piece";
+  kind: "fruit" | "swallowed" | "melted" | "piece";
   x: number;
   z: number;
   radius: number;
@@ -246,12 +246,12 @@ export function createBody(): SnakeBody {
   }
 
   /** The mouth opens for a fruit that lies ahead, and snaps shut on it. The head swells at once and rings. */
-  function chew({ head: { x, z, heading }, fruit, phase, press }: Truth, events: readonly GameEvent[], dt: number): void {
+  function chew({ head: { x, z, heading }, fruit, treat, phase, press }: Truth, events: readonly GameEvent[], dt: number): void {
     const feel = FEEL.mouth;
     let want = 0;
-    if (fruit && phase === "running") {
-      const dx = fruit.x - x, dz = fruit.z - z, far = Math.hypot(dx, dz), facing = (dx * Math.cos(heading) + dz * Math.sin(heading)) / (far || 1);
-      want = ease(clamp(1 - (far - fruit.radius - 0.55) / feel.sees, 0, 1)) * clamp(1.6 * facing - 0.4, 0, 1);
+    if (phase === "running") for (const meal of [fruit, treat]) if (meal) {
+      const dx = meal.x - x, dz = meal.z - z, far = Math.hypot(dx, dz), facing = (dx * Math.cos(heading) + dz * Math.sin(heading)) / (far || 1);
+      want = Math.max(want, ease(clamp(1 - (far - meal.radius - 0.55) / feel.sees, 0, 1)) * clamp(1.6 * facing - 0.4, 0, 1));
     }
     for (const event of events) if (event.kind === "gulp") bulge.speed += FEEL.gulp.kick * (event.fruit.big ? 1.7 : 1), (mouth.speed -= feel.snap);
     for (const [spring, goal, often, damp] of [[mouth, want, feel.often, feel.damp], [bulge, FEEL.press.head * press.depth, FEEL.gulp.often, FEEL.gulp.damp], [birth, 0, FEEL.birth.often, FEEL.birth.damp]] as const) {
@@ -440,7 +440,7 @@ export function createBody(): SnakeBody {
     small.shown.id = fruit.id;
     small.shown.colour = fruit.colour;
     small.size.fill(fruit.radius);
-    const ax = Math.cos(small.turn), az = Math.sin(small.turn), up = isFalling ? FEEL.fruit.from : 0;
+    const ax = Math.cos(small.turn), az = Math.sin(small.turn), lands = fruit.treat?.lands, up = lands !== undefined ? 0.5 * FEEL.fall * lands ** 2 : isFalling ? FEEL.fruit.from : 0;
     for (let k = 0; k < 27; k++) {
       const s = (1 - Math.floor(k / 9)) * fruit.radius, w = ((k % 3) - 1) * fruit.radius, at = 4 * (9 * small.first + k);
       X[at] = fruit.x + ax * s - az * w;
@@ -477,6 +477,13 @@ export function createBody(): SnakeBody {
       if (part >= 1) drop(small);
       return;
     }
+    if (small.kind === "melted") {
+      small.size.fill(radius * (1 - 0.7 * Math.min(1, small.age / FEEL.treat.sinks)));
+      weighSmall(small);
+      if (small.age >= FEEL.treat.sinks) drop(small);
+      return;
+    }
+    if (truth.treat?.id === small.shown.id) soften(small, truth.treat, dt);
     const dx = mouthX - small.x, dz = mouthZ - small.z, far = Math.hypot(dx, dz);
     if (truth.phase === "bitten" || truth.phase === "over") return agePiece(small, dt);
     if (far < feel.feels && (small.nextFright -= dt) <= 0) {
@@ -498,6 +505,21 @@ export function createBody(): SnakeBody {
         V[at + 1]! += ey * by;
         V[at + 2]! += ez * by;
       }
+  }
+
+  /** It gets smaller as it melts, never quite still, and at last it swings as if it could not hold itself any more. */
+  function soften(small: Small, { radius, treat }: Fruit, dt: number): void {
+    const { first } = small, { tremble, swings, often, last } = FEEL.treat, { left, lands } = treat!;
+    small.radius = radius;
+    small.size.fill(radius);
+    weighSmall(small);
+    if (lands > 0) return;
+    const weak = ease(clamp(1 - left / last, 0, 1)), swing = weak * swings * Math.cos(TWO_PI * often * small.age) * dt, shake = (1 - left) * tremble * (random() < 12 * dt ? 1 : 0), turn = random() * TWO_PI;
+    for (let k = 0; k < 27; k++) {
+      const high = Math.floor((k % 9) / 3) / 2, at = 4 * (9 * first + k);
+      V[at]! += high * (swing + shake * Math.cos(turn));
+      V[at + 2]! += high * (0.5 * swing + shake * Math.sin(turn));
+    }
   }
 
   /** The last cells of the snake go their own way. */
@@ -651,7 +673,8 @@ export function createBody(): SnakeBody {
       }
 
       for (const event of events) {
-        if (event.kind === "gulp") for (const small of smalls) if (small.kind === "fruit" && small.shown.id === event.fruit.id) small.kind = "swallowed", (small.age = 0);
+        if (event.kind === "gulp") for (const small of smalls) if (small.kind === "fruit" && small.shown.id === event.fruit.id) small.kind = "swallowed", (small.age = 0), (small.radius = Math.min(small.radius, FEEL.fruit.most));
+        if (event.kind === "melted") for (const small of smalls) if (small.kind === "fruit" && small.shown.id === event.fruit.id) small.kind = "melted", (small.age = 0);
         if (event.kind === "bitten") {
           const parts = Math.ceil(cells / 2), whole = Math.max(0.3, event.time - 0.28);
           letting.isOn = true;
@@ -661,10 +684,11 @@ export function createBody(): SnakeBody {
           for (const small of smalls) if (small.kind === "fruit") small.life = small.age + 0.6 * event.time;
         }
       }
-      const { fruit } = truth;
-      if (fruit && !letting.isOn && !smalls.some((s) => s.kind === "fruit" && s.shown.id === fruit.id)) {
-        for (const small of [...smalls]) if (small.kind === "fruit") drop(small);
-        serve(fruit, truth.phase === "running");
+      const { fruit, treat } = truth;
+      if (!letting.isOn) for (const meal of [fruit, treat]) {
+        if (!meal || smalls.some(({ kind, shown }) => kind === "fruit" && shown.id === meal.id)) continue;
+        for (const small of [...smalls]) if (small.kind === "fruit" && small.shown.id !== fruit?.id && small.shown.id !== treat?.id) drop(small);
+        serve(meal, truth.phase === "running");
       }
 
       if (letting.isOn) {
@@ -679,7 +703,7 @@ export function createBody(): SnakeBody {
       if (cells) {
         chew(truth, events, dt);
         if (!letting.isOn) touch(truth, dt), holdWide(dt);
-        for (const event of events) if (event.kind === "best" || event.kind === "thrown") wave = -1;
+        for (const event of events) if (event.kind === "best" || event.kind === "thrown" || (event.kind === "gulp" && isFeast(event.fruit))) wave = event.kind === "gulp" ? -4 : -1;
         wave += FEEL.best.speed * dt;
         shapeSnake(truth, letting.isOn ? [] : lumps, dt);
         const speed = letting.isOn ? 0 : head.speed;

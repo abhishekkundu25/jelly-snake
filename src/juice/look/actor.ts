@@ -27,7 +27,7 @@ export class Actor {
     this.truth = {
       phase: "running", dish, way: this.way, count: Math.min(FULL, Math.ceil((length + 30) / SPACING)), spacing: SPACING,
       head: { x: -2, z: this.deep, heading: 0, speed: 8.5 }, length, score: Math.round(length), best: 0, heat: 0,
-      colours: Array.from({ length: Math.ceil(length) }, (_, k) => (k < 2 ? HEAD : (k * 5 + (k >> 2)) % HEAD)), fruit: null, press: { depth: 0, against: "none", x: 0, z: 0 },
+      colours: Array.from({ length: Math.ceil(length) }, (_, k) => (k < 2 ? HEAD : (k * 5 + (k >> 2)) % HEAD)), fruit: null, treat: null, press: { depth: 0, against: "none", x: 0, z: 0 },
     };
     for (let i = 0; i < this.truth.count; i++) this.way.set([-2 - i * SPACING, this.deep], 2 * i);
     for (let i = 0; i < 600; i++) this.swim(1 / 60);

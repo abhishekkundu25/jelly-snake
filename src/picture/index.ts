@@ -1,7 +1,7 @@
 import type { Dish, Free, Fruit, GameEvent, Juice, Lump, Picture, SnakeBody, Truth } from "../contract";
 import { lookOf } from "../worlds/looks";
 import type { Look, Mark } from "../worlds/world";
-import { HOLD, seenAt, swelling } from "../body/gulp";
+import { HOLD, isFeast, seenAt, swelling } from "../body/gulp";
 import { Eye } from "./camera";
 import { COLOURS, HEAD, type Colour } from "./colours";
 import { Face } from "./face";
@@ -226,7 +226,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   /** Which juice the light on the ground was worked out for, when there was nothing else. */
   let litFor = -1;
   /** Seconds since a bite for each lump that is on its way, by how far it is. */
-  let sinceGush = Infinity, shake = 0, clock = 0, isWaving = false, isDressed = false;
+  let sinceGush = Infinity, /** How hard that was, a feast is 1. */ blow = 1, shake = 0, clock = 0, isWaving = false, isDressed = false;
   const bites: { at: number; shine: number; rare: boolean }[] = [];
 
   function resize(width: number, height: number, ratio: number, free: Free = { left: 0, top: 0, width, height }): void {
@@ -295,7 +295,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     const { lamp, jelly: stuff, ground: { grain, gloss, at, more = [0, 0], inks, sheen = 0 }, marks } = look;
     ground = groundOf(look), isFloored = false;
     ({ colours } = look);
-    light.enter(look.moods), fruits.enter(look.fruits, colours, look.kinds), pieces.forget();
+    light.enter(look.moods), fruits.enter(look.fruits, colours, look.treat!, look.kinds), pieces.forget();
     shared.uToLamp.value = normalize([...lamp.from]), spill = 0.05 + 0.8 * stuff.glow, spillLoose = 5 * stuff.glow;
     shared.uGround.value = [grain, gloss, ...more], shared.uGroundAt.value = at, shared.uSheen.value = sheen, shared.uMapped.value = ground.maps ? 1 : 0;
     if (inks) shared.uGroundInk.value = inks.flat();
@@ -323,23 +323,26 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
 
   /** The pieces as they are drawn: the fruit in its own shape. */
   const shown: Dressed[] = [];
-  function showPieces(fruit: Fruit | null, all: SnakeBody["pieces"]): void {
+  function showPieces(fruit: Fruit | null, treat: Fruit | null, all: SnakeBody["pieces"]): void {
+    if (treat) melting.id = treat.id, melting.part = 1 - treat.treat!.left;
     shown.length = 0;
     for (const piece of all) {
       // Below 0 are the pieces of what was a snake.
       if (piece.id < 0) { shown.push(piece); continue; }
       const { id } = piece;
       if (id === fruit?.id) rare = fruit.rare ? id : rare === id ? 0 : rare;
-      shown.push(fruits.dress(piece, id === rare));
+      shown.push(id === melting.id ? fruits.melt(piece, melting.part, clock) : fruits.dress(piece, id === rare));
     }
     jelly[1]!.isThere = pieces.update(shown, dyeOf);
     fruits.prepare();
   }
+  /** The treat, also while it is swallowed, and how much of it has melted. */
+  const melting = { id: 0, part: 0 };
   /** The rainbow fruit, until the next one comes: it is still seen while it is swallowed. */
   let rare = 0;
 
   function dyeOf(into: Uint8Array, at: number, { colour, position, id, model }: Dressed, i: number): void {
-    const painted = model?.dye, shy = model && nearness < 1 ? fruits.shyOf(colour, id === rare) : undefined;
+    const painted = model?.dye, shy = model && nearness < 1 && id !== melting.id ? fruits.shyOf(colour, id === rare) : undefined;
     if (id === rare && (!painted || painted[4 * i + 3])) {
       const turn = 0.9 * position[3 * i]! + 0.7 * position[3 * i + 1]! + 0.12 * clock * 6;
       for (let k = 0; k < 3; k++) into[at + k] = 70 + 185 * Math.max(0, Math.min(1, 0.5 + 0.75 * Math.cos(2 * Math.PI * (turn - k / 3))));
@@ -444,9 +447,10 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
         const { big, rare, colour } = event.fruit;
         bites.push({ at: 0, shine: big || rare ? 1.6 : 1, rare });
         face.rejoice(big);
-        if (big) sinceGush = -HOLD;
+        if (big) sinceGush = -HOLD, blow = isFeast(event.fruit) ? 2.6 : 1;
         if (big || rare) colours[colour]!.absorb.forEach((takes, k) => (flood[k] = 0.16 * Math.exp(-0.8 * takes)));
-      } else if (event.kind === "best") startWave(2.4), flood[0] = 0.17, flood[1] = 0.11, flood[2] = 0.02;
+      } else if (event.kind === "melted") melting.part = 1;
+      else if (event.kind === "best") startWave(2.4), flood[0] = 0.17, flood[1] = 0.11, flood[2] = 0.02;
       else if (event.kind === "place") light.turn(event.step);
       else if (event.kind === "bitten") shake = 0.7;
     }
@@ -486,7 +490,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     const isOver = truth.phase === "bitten" || truth.phase === "over";
     shared.uLoose.value = isOver ? Math.min(1, shared.uLoose.value + dt / 0.8) : 0;
     shared.uSpill.value = spill * (1 + spillLoose * shared.uLoose.value);
-    if (sinceGush < 0 && sinceGush + dt >= 0) shake = 1, startWave(0.8);
+    if (sinceGush < 0 && sinceGush + dt >= 0) shake = Math.min(1.4, blow), startWave(0.8 * blow);
     sinceGush += dt;
     const settled = Math.max(0, Math.min(1, (sinceGush - SETTLES.from) / (SETTLES.to - SETTLES.from)));
     shared.uWet.value = Math.max(shared.uLoose.value, 1 - settled * settled * (3 - 2 * settled));
@@ -498,7 +502,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     if (isWhole) snake.update(body.skin);
     const { fruit, head } = truth;
     nearness = fruit ? Math.max(0, Math.min(1, (SHY.far - Math.hypot(fruit.x - head.x, fruit.z - head.z)) / (SHY.far - SHY.near))) : 1;
-    showPieces(fruit, body.pieces);
+    showPieces(fruit, truth.treat, body.pieces);
     const before = drops.version;
     jelly[2]!.isThere = drops.update(juice?.skin);
     if (juice && drops.version !== before) showStain(juice.stain);

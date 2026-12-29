@@ -158,11 +158,11 @@ export function createHand(kind: "a" | "b" = "a"): Hand {
     mouse.restX += (mouse.x - mouse.restX) * slow;
     mouse.restY += (mouse.y - mouse.restY) * slow;
   }
-  function followMouse({ dish, head, fruit }: Truth, toTable: ToTable): void {
+  function followMouse({ dish, head, fruit, treat }: Truth, toTable: ToTable): void {
     const here = toTable(mouse.x, mouse.y), ahead = (x: number, z: number) => (x - head.x) * Math.cos(head.heading) + (z - head.z) * Math.sin(head.heading);
     if (place.isSet) {
       const away = Math.hypot(here.x - place.x, here.z - place.z), isBack = place.isPassed && ahead(here.x, here.z) < 0;
-      const isAtFruit = !!fruit && place.isPassed && Math.hypot(here.x - fruit.x, here.z - fruit.z) < HAND.points && Math.hypot(here.x - head.x, here.z - head.z) > HAND.calm;
+      const isAtFruit = [fruit, treat].some((one) => one && Math.hypot(here.x - one.x, here.z - one.z) < HAND.points) && place.isPassed && Math.hypot(here.x - head.x, here.z - head.z) > HAND.calm;
       if (away > (isBack ? HAND.leaveBack : HAND.leave) || isAtFruit) place.isSet = place.isPassed = false;
     }
     if (place.isPassed) return void (goal = null);

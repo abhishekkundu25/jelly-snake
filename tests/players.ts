@@ -53,9 +53,14 @@ function goOn(from: Going, goal: Spot, speed: number, time: number): Going {
 /** Sees, thinks and moves the hand `late` seconds after. Chooses among a few ways what looks best a second ahead. */
 export function person(skill: Skill, seed: number): Aim {
   const random = createRandom(seed * 7919 + 13), between = ([a, b]: readonly [number, number]) => a + random() * (b - a);
+  /** The treat that they go for, if they think that they get there in time. */
+  let sweet = 0, isTempted = false;
   const cursor = { x: 0, z: 0 }, plans: (Spot & { at: number })[] = [];
   let next = 0, goal: Spot | null = null, blindUntil = 0, seen: number | undefined;
-  return ({ truth }, time) => {
+  return ({ truth: all }, time) => {
+    const { treat, head: { x, z, speed } } = all;
+    if (treat && treat.id !== sweet) sweet = treat.id, isTempted = random() < 0.9 && (1.25 * Math.hypot(treat.x - x, treat.z - z) + 2) / Math.max(5, speed) < 5.5;
+    const truth = treat && isTempted ? { ...all, fruit: treat } : all;
     // A new fruit catches the eye.
     if (truth.fruit?.id !== seen) next = Math.min(next, time + 0.05), seen = truth.fruit?.id;
     if (time >= next) {
@@ -171,7 +176,7 @@ export function play(aim: Aim, seed: number, aspect = 1.6): Round {
     const now = 1000 * (time + PICTURE), at = aim(rules, time);
     if (at) hand.mouse(at.x * POINTS, at.z * POINTS, now);
     for (const event of rules.step(PICTURE, hand.wish(now, rules.truth, toTable)) as readonly GameEvent[]) {
-      if (event.kind === "gulp") bites.push(time), (event.fruit.big && (feast = Math.min(feast, time)));
+      if (event.kind === "gulp" && !event.fruit.treat) bites.push(time), (event.fruit.big && (feast = Math.min(feast, time)));
       if (event.kind === "bitten") ({ against } = event);
       if (event.kind === "best") passed = true;
     }

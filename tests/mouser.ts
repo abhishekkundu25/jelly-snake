@@ -25,11 +25,13 @@ export interface Person {
   /** How far ahead of the head they look, in widths, and how often they look, in seconds. */
   readonly looks: number;
   readonly every: number;
+  /** How often somebody goes for a treat that they think they can get to. */
+  readonly greed: number;
 }
 export const PERSONS: Record<string, Person> = {
-  beginner: { late: [0.3, 0.45], takes: [0.4, 0.65], over: [0.05, 0.12], back: 0.25, trembles: [3, 6], sees: 0.65, looks: 5.5, every: 0.25 },
-  normal: { late: [0.25, 0.4], takes: [0.3, 0.6], over: [0.05, 0.1], back: 0.15, trembles: [2, 5], sees: 0.85, looks: 5.5, every: 0.25 },
-  practised: { late: [0.2, 0.3], takes: [0.2, 0.4], over: [0.02, 0.06], back: 0.04, trembles: [1, 3], sees: 0.98, looks: 7.5, every: 0.12 },
+  beginner: { late: [0.3, 0.45], takes: [0.4, 0.65], over: [0.05, 0.12], back: 0.25, trembles: [3, 6], sees: 0.65, looks: 5.5, every: 0.25, greed: 0.85 },
+  normal: { late: [0.25, 0.4], takes: [0.3, 0.6], over: [0.05, 0.1], back: 0.15, trembles: [2, 5], sees: 0.85, looks: 5.5, every: 0.25, greed: 0.85 },
+  practised: { late: [0.2, 0.3], takes: [0.2, 0.4], over: [0.02, 0.06], back: 0.04, trembles: [1, 3], sees: 0.98, looks: 7.5, every: 0.12, greed: 0.9 },
 };
 
 interface Move { x0: number; y0: number; x1: number; y1: number; from: number; takes: number; isAim: boolean }
@@ -110,7 +112,9 @@ function isThreatened(truth: Truth, turning: number, most: number): boolean {
   return false;
 }
 
-export interface Outcome { warned: number; feasts: number[]; length: number; seconds: number; score: number; behind: number; against: string; wrong: number; endsWrong: boolean; feast: number; bites: number[]; held: number; stays: number }
+/** What became of the treats: how many came, were gone for and eaten, and what they gave. */
+export interface Treats { came: number; tried: number; got: number[]; /** Seconds since somebody went for one or had it, at the end. */ since: number }
+export interface Outcome { treats: Treats; warned: number; feasts: number[]; length: number; seconds: number; score: number; behind: number; against: string; wrong: number; endsWrong: boolean; feast: number; bites: number[]; held: number; stays: number }
 
 export async function setUp(hand: "a" | "b" = "a", tree = new URL("..", import.meta.url).pathname) {
   const load = (file: string) => import(pathToFileURL(`${tree}/${file}`).href);
@@ -118,8 +122,8 @@ export async function setUp(hand: "a" | "b" = "a", tree = new URL("..", import.m
   return (person: Person, seed: number, aspect = 1.6): Outcome => {
     const rules: Rules = createRules({ seed, aspect, spares: !!process.env.FIRST }), own = createHand(hand), random = createRandom(seed * 31 + 7), mouse = arm(person, random), stay = createStay();
     const { truth } = rules, turns: number[] = [], bites: number[] = [];
-    let warnedAt = 0, time = 0, next = 0, seen = -1, last = 0, wrong = 0, lastWrong = -9, sinceWrong = 0, feast = Infinity, detour = 0, against = "nothing", held = 0, safe = 0;
-    const feasts: number[] = [];
+    let warnedAt = 0, time = 0, next = 0, seen = -1, last = 0, wrong = 0, lastWrong = -9, sinceWrong = 0, feast = Infinity, detour = 0, against = "nothing", held = 0, safe = 0, wantsTreat = false, treatId = 0, notedAt = 0;
+    const feasts: number[] = [], treats: Treats = { came: 0, tried: 0, got: [], since: Infinity };
     rules.restart(seed, true);
     own.mouse(0, 0, 0);
     const late = () => mouse.between(person.late);
@@ -131,12 +135,26 @@ export async function setUp(hand: "a" | "b" = "a", tree = new URL("..", import.m
       mouse.go(mouse.x + (dx / far) * stroke, mouse.y + (dz / far) * stroke, from, isAim);
     };
     for (; time < LONGEST && truth.phase === "running"; time += PICTURE) {
-      const { fruit, head } = truth;
+      const { head, treat } = truth;
+      if (treat && treat.id !== treatId) {
+        // It is seen when it falls, and one decides at once whether it can be got.
+        if (!notedAt) notedAt = time + late();
+        else if (time >= notedAt) {
+          treatId = treat.id, notedAt = 0;
+          const swim = 1.25 * Math.hypot(treat.x - head.x, treat.z - head.z) + 2;
+          wantsTreat = random() < person.greed && swim / Math.max(5, head.speed) < 5.5;
+          treats.tried += Number(wantsTreat);
+        }
+      }
+      wantsTreat &&= !!treat;
+      if (wantsTreat) treats.since = 0;
+      else treats.since += PICTURE;
+      const fruit = wantsTreat ? treat : truth.fruit;
       if (fruit && fruit.id !== seen) {
         // A new fruit: the hand starts for it.
         seen = fruit.id;
         detour = 0;
-        const start = time + late();
+        const start = time + (wantsTreat ? 0.02 : late());
         aimAt(fruit.x, fruit.z, start);
         next = start + 0.45;
       } else if (time >= next && fruit) {
@@ -176,7 +194,9 @@ export async function setUp(hand: "a" | "b" = "a", tree = new URL("..", import.m
       sinceWrong = time - lastWrong;
       held += Number(truth.press.depth > 0.5) * PICTURE;
       for (const event of events) {
-        if (event.kind === "gulp") bites.push(time), event.fruit.big && ((feast = Math.min(feast, time)), feasts.push(time));
+        if (event.kind === "treat") treats.came++;
+        if (event.kind === "gulp" && event.fruit.treat) treats.got.push(event.fruit.treat.worth);
+        else if (event.kind === "gulp") bites.push(time), event.fruit.big && ((feast = Math.min(feast, time)), feasts.push(time));
         if (event.kind === "bitten") ({ against } = event);
       }
     }
@@ -190,7 +210,7 @@ export async function setUp(hand: "a" | "b" = "a", tree = new URL("..", import.m
         if (away < near) near = away, (behind = i * spacing);
       }
     }
-    return { warned: time - warnedAt, feasts, length: truth.length, seconds: time, score: truth.score, behind, against, wrong, endsWrong: against !== "nothing" && sinceWrong < 1.5, feast, bites, held, stays: stay.longest };
+    return { treats, warned: time - warnedAt, feasts, length: truth.length, seconds: time, score: truth.score, behind, against, wrong, endsWrong: against !== "nothing" && sinceWrong < 1.5, feast, bites, held, stays: stay.longest };
   };
 }
 
@@ -198,7 +218,7 @@ export const middle = (values: readonly number[], part = 0.5) => [...values].sor
 
 if (import.meta.main) {
   const only = process.env.WHO, rounds = Number(process.argv[2] ?? 200), hand = (process.argv[3] ?? "a") as "a" | "b", play = await setUp(hand, process.argv[4]);
-  const table: Record<string, Record<string, string | number>> = {};
+  const table: Record<string, Record<string, string | number>> = {}, given: Record<string, Record<string, string | number>> = {};
   for (const [name, person] of Object.entries(PERSONS)) {
     if (only && only !== name) continue;
     const all = Array.from({ length: rounds }, (_, i) => play(person, i + 1)), seconds = all.map((round) => round.seconds), minutes = seconds.reduce((a, b) => a + b, 0) / 60;
@@ -211,6 +231,14 @@ if (import.meta.main) {
       "feasts apart": Math.round(middle(all.flatMap((r) => r.feasts.map((at, i) => at - (r.feasts[i - 1] ?? 0))))), length: middle(all.map((r) => r.length)),
       "stays 2 s": all.filter((r) => r.stays > 2).length, "bites apart": +middle(all.flatMap((r) => r.bites.slice(1).map((at, i) => at - r.bites[i]!))).toFixed(1), feast: Math.round(middle(all.map((r) => r.feast))),
     };
+    if (!process.argv[4]) {
+      const own = all.map((r) => r.treats), came = own.reduce((sum, t) => sum + t.came, 0), tried = own.reduce((sum, t) => sum + t.tried, 0), got = own.flatMap((t) => t.got), part = (much: number, of: number) => `${Math.round((100 * much) / of)}%`;
+      given[name] = {
+        "a round": +(came / rounds).toFixed(1), "gone for": part(tried, came), "got of those": part(got.length, tried), ...Object.fromEntries([5, 4, 3, 2, 1].map((worth) => [`got ${worth}`, part(got.filter((one) => one === worth).length, got.length)])),
+        "gives a round": +(got.reduce((a, b) => a + b, 0) / rounds).toFixed(1), "ends because of it": count((r) => r.treats.since < 1.5), "kills one in": Math.round(tried / Math.max(1, all.filter((r) => r.treats.since < 1.5).length)),
+      };
+    }
   }
   console.table(table);
+  console.table(given);
 }

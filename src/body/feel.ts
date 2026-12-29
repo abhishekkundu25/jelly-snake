@@ -35,6 +35,8 @@ export const FEEL = {
   breath: { size: 0.03, speed: 2.1 },
   /** New jelly at the tail comes out within about so long. */
   grow: 0.11,
-  fruit: { from: 2.6, pull: 3, feels: 3, fear: 2.6, suck: 1.9, draws: 330, swallow: 0.12 },
+  fruit: { from: 2.6, pull: 3, feels: 3, fear: 2.6, suck: 1.9, draws: 330, swallow: 0.12, /** No more of it fits into the mouth. */ most: 0.88 },
+  /** What melts is shaken a little all the time, and swings to and fro over the last part of its life: how fast, widths a second, and how often. */
+  treat: { tremble: 0.9, swings: 26, often: 2.4, last: 0.3, sinks: 0.35 },
   piece: { first: 0.03, up: [7, 13], aside: 5.5, spin: 14, life: [0.42, 0.75], swell: 0.09 },
 } as const;

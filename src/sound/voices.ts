@@ -164,6 +164,16 @@ export function voices(ctx: BaseAudioContext) {
         }
       }
     },
+    land(at: number, x: number, f: number) {
+      const out = pan(x);
+      tone(out, at, 104, .3, .006, .09, 300, .03);
+      spray(out, at + .004, 700, 1900, .17, .02, .09);
+      bubble(out, at + .05, f * 2, .1);
+      bubble(out, at + .13, f * 2.7, .07);
+    },
+    drip(at: number, x: number, f: number) {
+      bubble(pan(x), at, f, .045);
+    },
     glint(at: number, x: number, f: number, gain: number) {
       const out = pan(x);
       tone(out, at, f, gain, .021, .069, f * .89, .012);

@@ -1,6 +1,7 @@
 // One moment of a round in the real page, at every 33 ms (or every so many 60ths of a second), as a sheet and as a film:
 // node scripts/moment.mjs <folder with a build> <out> [--event gulp] [--nth 1] [--from -0.3] [--to 0.9] [--around 7] [--query seed=7] [--size 1440x900] [--ratio 1] [--columns 6] [--every 2]
 // `--around` is how many widths beside the head are seen, 0 for all of the field. `--event at` counts from the start, `--nth` in seconds.
+// `--event feast` is a big fruit eaten, `--event treat` one that drops, and `--event treat5` one that is eaten when it still gives 5.
 // `--still 1` leaves the player out, and `--keys "3:ArrowUp 20:KeyA"` steers by keys at these pictures.
 import { execFileSync } from "node:child_process";
 import { createReadStream, existsSync, mkdirSync, rmSync, statSync } from "node:fs";
@@ -54,7 +55,7 @@ async function open() {
     let px = innerWidth / 2, py = innerHeight / 2, time = 0;
     window.told = [];
     body.step = (dt, truth, lumps, events) => {
-      for (const event of events) window.told.push([event.kind, time, event.fruit?.big ?? false, event.fruit?.rare ?? false]);
+      for (const event of events) window.told.push([event.kind, time, event.fruit?.big ?? false, event.fruit?.rare ?? false, event.kind === "gulp" ? (event.fruit.treat?.worth ?? 0) : 0]);
       step(dt, truth, lumps, events);
     };
     window.tick = (by) => {
@@ -82,13 +83,13 @@ const STEP = 1000 / 60;
 let page = await open(), at = nth;
 if (kind !== "at") {
   const found = await page.evaluate(([kind, nth, STEP]) => {
-    const { jellysnake: { picture } } = window, { draw } = picture, isWanted = ([one, , big, rare]) => (kind === "feast" ? one === "gulp" && big : kind === "rare" ? one === "gulp" && rare : one === kind);
+    const { jellysnake: { picture } } = window, { draw } = picture, isWanted = ([one, , big, rare, worth]) => (kind === "feast" ? one === "gulp" && big && !worth : kind.startsWith("treat") && kind !== "treat" ? worth === Number(kind.slice(5)) : kind === "rare" ? one === "gulp" && rare : one === kind);
     picture.draw = () => {};
     for (let i = 0; i < 60 * 240 && window.told.filter(isWanted).length < nth && window.tick(STEP) !== "over"; i++);
     picture.draw = draw;
     return [window.told.filter(isWanted)[nth - 1]?.[1], window.told];
   }, [kind, nth, STEP]);
-  if (rest.includes("--list")) console.log(found[1].map(([one, time, big, rare]) => `${time.toFixed(2)} ${one}${big ? " BIG" : ""}${rare ? " RARE" : ""}`).join("\n"));
+  if (rest.includes("--list")) console.log(found[1].map(([one, time, big, rare, worth]) => `${time.toFixed(2)} ${one}${worth ? ` TREAT ${worth}` : ""}${big ? " BIG" : ""}${rare ? " RARE" : ""}`).join("\n"));
   at = found[0];
   if (at === undefined) { console.log(`no ${kind} ${nth}`); process.exit(1); }
   await page.close();

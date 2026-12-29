@@ -3,7 +3,8 @@ import type { GameEvent } from "./contract";
 import { createHand, type Ask } from "./hand";
 import { createJuice } from "./juice";
 import { forJuice, forPicture } from "./page/calm";
-import { addFruits, isNewAtEdge, knowsEdge, readBest, readJourney, writeBest, writeWorlds } from "./page/keep";
+import { addFruits, edge, readBest, readJourney, treat, writeBest, writeWorlds } from "./page/keep";
+import { createGain } from "./page/gain";
 import { createPane } from "./page/pane";
 import { createRow } from "./page/row";
 import { createSigns, toWorld, type Ending } from "./page/signs";
@@ -46,13 +47,13 @@ const SPRINGS = 3.5, AROUND = 1.7;
 
 const query = new URLSearchParams(location.search);
 /** Rounds that begin with a long snake or a made-up memory are only for looking at. */
-const isLook = ["length", "best", "fruits"].some((name) => query.has(name));
+const isLook = ["length", "best", "fruits", "treat"].some((name) => query.has(name));
 const canvas = document.getElementById("scene") as HTMLCanvasElement;
 /** All of the page but the notch and the home bar. */
 const field = document.getElementById("field")!;
 const newSeed = () => (query.has("seed") ? Number(query.get("seed")) : Math.floor(Math.random() * 2 ** 32));
 const aspectNow = () => field.clientWidth / Math.max(1, field.clientHeight);
-const newRules = () => createRules({ seed: roundSeed(), spares: isNewAtEdge() && !isLook, aspect: (aspect = aspectNow()), taken: signs.places(), best: Math.max(best, readBest(), Number(query.get("best")) || 0), length: Number(query.get("length")) || undefined });
+const newRules = () => createRules({ seed: roundSeed(), spares: edge.isNew() && !isLook, learns: treat.isNew() && !isLook, treated: query.has("treat"), aspect: (aspect = aspectNow()), taken: signs.places(), best: Math.max(best, readBest(), Number(query.get("best")) || 0), length: Number(query.get("length")) || undefined });
 
 const wanted = WAY.find(({ family }) => family === query.get("world"))?.family;
 /** Where the visit begins. Its look may be a file of its own, for which the loading snake waits. */
@@ -76,7 +77,7 @@ let areLettersOld = false;
 /** `a`: the snake swims to the pointer. `b`: it swims the way the mouse is pushed. */
 const kind = query.get("hand") === "b" ? "b" : "a";
 document.documentElement.dataset.hand = kind;
-const hand = createHand(kind), signs = createSigns(field), pane = createPane(field), sound = createSound();
+const hand = createHand(kind), signs = createSigns(field), pane = createPane(field), gain = createGain(field), sound = createSound();
 const row = createRow(document.getElementById("row")!, journey, {
   near: prepare,
   pick(family, at) {
@@ -175,7 +176,7 @@ function begin(now: number): boolean {
     begun(ask.since);
     return true;
   }
-  rules.restart(roundSeed(), true);
+  rules.restart(roundSeed(), true, world.look.treat!.colour);
   return true;
 }
 
@@ -192,7 +193,7 @@ function begun(since: number): void {
   if (!stays) washOver(take(coming), true);
   if (isEarly || aspectNow() !== aspect) rules = newRules();
   hand.fresh(since);
-  rules.restart(roundSeed(), true);
+  rules.restart(roundSeed(), true, world.look.treat!.colour);
   journey.played(world.family);
   if (!isLook) writeWorlds(journey.worlds);
   if (stays && !isWashing) return;
@@ -269,9 +270,10 @@ function frame(now: number): void {
   }
   let ending: Ending | null = null;
   for (const event of events) {
-    if (event.kind === "gulp") eaten++;
+    if (event.kind === "gulp") eaten++, gain.show(event.fruit, picture.toTable);
+    if (event.kind === "treat") treat.knows();
     if (event.kind === "bitten") bittenAt = now;
-    if (event.kind === "thrown") knowsEdge(), hand.yield(picture.toTable);
+    if (event.kind === "thrown") edge.knows(), hand.yield(picture.toTable);
     if (event.kind !== "over") continue;
     overAt = now;
     idleAt = now + PAGE.prepares;

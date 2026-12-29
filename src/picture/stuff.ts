@@ -53,7 +53,7 @@ export class PieceSkins {
   /** `paint` writes the dye of a vertex: where to, of which piece, and which of its points. */
   update(pieces: readonly Dressed[], paint: (into: Uint8Array, at: number, piece: Dressed, point: number) => void): boolean {
     let vertices = 0, indices = 0, key = "";
-    for (const { id, colour, position, index } of pieces) vertices += position.length / 3, indices += index.length, key += `${id}:${colour}:${index.length} `;
+    for (const { id, colour, position, index, step = 0 } of pieces) vertices += position.length / 3, indices += index.length, key += `${id}:${colour}:${index.length}:${step} `;
     if (indices === 0) return false;
     if (3 * vertices > this.position.length) {
       const room = 2 * vertices;
@@ -70,7 +70,7 @@ export class PieceSkins {
       for (let i = 0; i < count; i++) paint(this.colour, 4 * (at + i), piece, i);
       if (isNew) {
         for (let i = 0; i < index.length; i++) this.index[next + i] = index[i]! + at;
-        if (piece.model) this.finish.set(piece.model.finish, 4 * at), this.place.set(piece.model.position, 3 * at);
+        if (piece.model) this.finish.set(piece.finish ?? piece.model.finish, 4 * at), this.place.set(piece.model.position, 3 * at);
         else this.finish.fill(0, 4 * at, 4 * (at + count));
       }
       at += count, next += index.length;

@@ -1,6 +1,6 @@
 import type { Kept } from "../worlds/journey";
 
-const BEST = "jelly-snake.best", EDGE = "jelly-snake.edge", FRUITS = "jelly-snake.fruits", OPENED = "jelly-snake.opened", WORLDS = "jelly-snake.worlds";
+const BEST = "jelly-snake.best", EDGE = "jelly-snake.edge", TREAT = "jelly-snake.treat", FRUITS = "jelly-snake.fruits", OPENED = "jelly-snake.opened", WORLDS = "jelly-snake.worlds";
 
 /** A whole number from 0 on, whatever is written there. */
 function read(key: string): number {
@@ -48,19 +48,24 @@ export function addFruits(more: number, known: number): number {
   return all;
 }
 
-/** Whether this visitor has never yet driven into the edge. Without a memory nobody is spared, or it would never end there. */
-export function isNewAtEdge(): boolean {
-  try {
-    return localStorage.getItem(EDGE) === null;
-  } catch {
-    return false;
-  }
+/** Something that is easier for whoever meets it for the first time. Without a memory it never is, or it would be easy each time. */
+function meeting(key: string): { isNew(): boolean; knows(): void } {
+  return {
+    isNew() {
+      try {
+        return localStorage.getItem(key) === null;
+      } catch {
+        return false;
+      }
+    },
+    knows() {
+      try {
+        localStorage.setItem(key, "1");
+      } catch {
+        // Then it was the last time until the page is opened again.
+      }
+    },
+  };
 }
-
-export function knowsEdge(): void {
-  try {
-    localStorage.setItem(EDGE, "1");
-  } catch {
-    // Then it was the last time until the page is opened again.
-  }
-}
+/** The edge, which throws back once instead of biting, and what melts, which lies near by and takes its time once. */
+export const edge = meeting(EDGE), treat = meeting(TREAT);

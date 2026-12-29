@@ -33,6 +33,8 @@ export interface Look {
   readonly ground: Ground;
   /** One for each colour that is a fruit, and that of the rainbow at the end. */
   readonly fruits: readonly FruitRecipe[];
+  /** What drops in now and then and melts: how it is made, and which of the juices it is, in the order of `Fruit.colour`. */
+  readonly treat?: { readonly recipe: FruitRecipe; readonly colour: number };
   /** Fruits of its own, beside those in src/picture/kinds.ts. */
   readonly kinds?: Kinds;
   /** How the snake is marked beside the juice that runs in it: at most two, the first one below. */

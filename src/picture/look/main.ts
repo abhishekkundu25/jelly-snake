@@ -2,7 +2,8 @@
 import type { Fruit, GameEvent, Truth, Wish } from "../../contract";
 import { createBody } from "../../body";
 import { createJuice } from "../../juice";
-import { createRules } from "../../rules";
+import { createRules, NUMBERS } from "../../rules";
+import { treatAt } from "../../rules/treat";
 import { createPicture } from "..";
 import { fetchLook, isThere, lookOf } from "../../worlds/looks";
 import { even, juice as mix } from "../../worlds/looks/colour";
@@ -94,6 +95,24 @@ function pose(frames: number, colour = 1, rare = false, mood = 0, big = 4): void
   picture.draw(10, truth, lumps, both, juice, []), picture.draw(0, truth, lumps, both, juice, []);
 }
 
+/** A treat of this world from when it falls on, drawn at each of these seconds after it has landed, by whoever is called. */
+async function melt(family: FamilyId, seed: number, mood: number, seconds: readonly number[], drawn: () => Promise<unknown>): Promise<void> {
+  enter(family, seed);
+  const { dish } = rules.truth, spacing = 1 / 16, way = Float32Array.from({ length: 400 }, (_, i) => (i % 2 ? -dish.halfDepth + 1.2 : dish.halfWidth - 1.5 - (i / 2) * spacing));
+  const fruit: Fruit = { id: 5000 + seed, x: -2.6, z: 1, radius: 0.45, colour: (look.treat!.colour + 1) % 6, big: false, rare: false }, land = 0.42;
+  let next = 0;
+  for (let i = 0; next < seconds.length; i++) {
+    const age = i / 60 - land, treat = age < NUMBERS.treat.melts ? { ...fruit, id: fruit.id + 1, x: 0, z: 0.4, colour: look.treat!.colour, ...treatAt(age) } : null;
+    const truth: Truth = { ...rules.truth, phase: "running", way, count: 200, spacing, head: { x: way[0]!, z: way[1]!, heading: 0, speed: 0 }, length: 8, colours: [6, 6, 6, 0, 1, 2, 3, 4], fruit, treat, heat: 0, press: { depth: 0, against: "none", x: 0, z: 0 } };
+    const told: GameEvent[] = i === 0 ? [{ kind: "start" }, { kind: "treat", fruit: treat! }, ...(mood ? [{ kind: "place", step: mood as 1 } as const] : [])] : !treat && window.look.truth?.treat ? [{ kind: "melted", fruit: window.look.truth.treat }] : [];
+    window.look.truth = truth;
+    body.step(1 / 60, truth, [], told), juice.step(1 / 60, truth, [], body, told);
+    if (i === 0) picture.draw(0, truth, [], body, juice, told), picture.draw(10, truth, [], body, juice, []);
+    picture.draw(1 / 60, truth, [], body, juice, told);
+    if (age >= seconds[next]!) next++, await drawn();
+  }
+}
+
 /** All fruits of a list side by side, without a snake. */
 function basket(world: Look, fruits: readonly { recipe: FruitRecipe; colour: Colour }[], columns: number, gap = 3.1, radius = 0.88): void {
   picture.enter({ ...world, fruits: [...fruits.map(({ recipe }) => recipe), fruits[0]!.recipe], colours: [...fruits.map(({ colour }) => colour), world.colours.at(-1)!] });
@@ -110,9 +129,9 @@ function basket(world: Look, fruits: readonly { recipe: FruitRecipe; colour: Col
 }
 
 declare global {
-  interface Window { look: { enter: typeof enter; basket: typeof basket; worlds: { families: FamilyId[]; lookOf: typeof lookOf; juice: typeof mix; even: typeof even } & typeof seen; juice: typeof juice; step: typeof step; pose: typeof pose; draw: typeof draw; picture: typeof picture; rules: typeof rules; body: typeof body; truth: Truth | null; /** Of the snake that lies still. */ worn: number[] | null; /** Steers in the place of the one that finds fruit. */ hand: ((truth: Truth) => Wish) | null } }
+  interface Window { look: { melt: typeof melt; enter: typeof enter; basket: typeof basket; worlds: { families: FamilyId[]; lookOf: typeof lookOf; juice: typeof mix; even: typeof even } & typeof seen; juice: typeof juice; step: typeof step; pose: typeof pose; draw: typeof draw; picture: typeof picture; rules: typeof rules; body: typeof body; truth: Truth | null; /** Of the snake that lies still. */ worn: number[] | null; /** Steers in the place of the one that finds fruit. */ hand: ((truth: Truth) => Wish) | null } }
 }
-window.look = { enter, basket, worlds: { families, lookOf, juice: mix, even, ...seen }, juice, step, pose, draw, picture, rules, body, truth: null, worn: null, hand: null };
+window.look = { melt, enter, basket, worlds: { families, lookOf, juice: mix, even, ...seen }, juice, step, pose, draw, picture, rules, body, truth: null, worn: null, hand: null };
 picture.resize(innerWidth, innerHeight, devicePixelRatio);
 rules.restart(number("seed", 3), true);
 // Nothing moves until there is something to see.

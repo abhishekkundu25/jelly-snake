@@ -5,6 +5,7 @@
 //   table     each of WORLDS as one eats it: its fruits large, the snake among them, a feast and the end picture
 //   contrast  how far the fruits of 20 worlds of each family are from the ground, in every mood, as it is drawn
 //   ends      what is left on the ground at the end of a round
+//   treats    what melts in each of WORLDS, fresh, half gone, nearly gone and as a puddle, each row a world
 //   still     one picture of each world in WORLDS, such as midnight:0,sweets:12
 // FAMILIES, FROM and COUNT say which.
 const { WHAT = "sheet", FAMILIES = "", FROM = "3000", COUNT = "20", WORLDS = "orchard:0,midnight:0,sweets:0", MOOD = "0" } = process.env;
@@ -49,6 +50,20 @@ export default async ({ page, width, shoot, sheet }) => {
       window.look.basket(first, all, columns, 24 / columns, 7 / columns);
     }, family);
     await settle(), await shoot(`fruits-${family}`);
+  }
+  if (WHAT === "treats") {
+    const shots = [], seconds = (process.env.SECONDS_ ?? "0.03,0.9,2.6,3.9,5,5.8,6.6").split(",").map(Number), { height } = page.viewportSize(), wide = Number(process.env.WIDE ?? 0.42) * width, high = 0.62 * wide;
+    let label = "";
+    await page.exposeFunction("drawn", async () => {
+      await settle();
+      shots.push({ label, data: await page.screenshot({ clip: { x: width / 2 - wide / 2, y: height / 2 - 0.5 * high, width: wide, height: high } }) }), (label = "");
+    });
+    for (const world of WORLDS.split(",")) {
+      const [family, seed] = world.split(":");
+      label = world;
+      await page.evaluate(([family, seed, mood, seconds]) => window.look.melt(family, seed, mood, seconds, () => new Promise((done) => requestAnimationFrame(() => window.drawn().then(done)))), [family, Number(seed), Number(MOOD), seconds]);
+    }
+    await sheet("treats", shots, { columns: seconds.length, wide: Number(process.env.EACH ?? 300) });
   }
   if (WHAT === "table") for (const world of WORLDS.split(",")) {
     const [family, seed] = world.split(":"), shots = [];

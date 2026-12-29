@@ -1,9 +1,10 @@
-import type { Dish, GameEvent, GamePhase, Lump, Rules, Truth, Wish } from "../contract.ts";
+import type { Dish, Fruit, GameEvent, GamePhase, Lump, Rules, Truth, Wish } from "../contract.ts";
 import { createDish, fromEdge } from "./dish.ts";
 import { NUMBERS } from "./numbers.ts";
 import { createRandom } from "./random.ts";
-import { measureRoom } from "./room.ts";
+import { measureRoom, type Room } from "./room.ts";
 import { createTrail, FINE } from "./trail.ts";
+import { treatAt } from "./treat.ts";
 
 export { clampInto } from "./dish.ts";
 export { NUMBERS } from "./numbers.ts";
@@ -25,6 +26,10 @@ export interface RulesOptions {
   readonly best?: number;
   /** To look at long snakes. */
   readonly length?: number;
+  /** The first treat is one for whoever has never seen any. */
+  readonly learns?: boolean;
+  /** To look at a treat: one lies there from the start. */
+  readonly treated?: boolean;
 }
 
 export interface Taken { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number }
@@ -35,17 +40,17 @@ export const wrap = (angle: number) => angle - 2 * Math.PI * Math.round(angle / 
 
 export function createRules(options: RulesOptions): Rules {
   const { aspect = 1.6, taken = [] } = options, dish: Dish = createDish(aspect), upright = aspect < 1;
-  const { start, speed: pace, turn, press: PRESS, fruit: FRUIT, lump: LUMP, heat: HEAT, letGo } = NUMBERS;
+  const { start, speed: pace, turn, press: PRESS, fruit: FRUIT, treat: TREAT, lump: LUMP, heat: HEAT, letGo } = NUMBERS;
   const firstLength = Math.min(NUMBERS.longest, Math.max(start.length, Math.round(options.length ?? start.length)));
   const trail = createTrail();
 
   const head = { x: 0, z: 0, heading: 0, speed: 0 };
   const press: Writable<Truth["press"]> = { depth: 0, against: "none", x: 0, z: 0 };
-  const lumps: Writable<Lump>[] = [];
+  const lumps: (Writable<Lump> & { readonly gain: number })[] = [];
   const colours: number[] = [];
   const truth: Writable<Truth> = {
     phase: "waiting", dish, way: new Float32Array(2 * Math.ceil((NUMBERS.longest + BEYOND) / SPACING + 1)), count: 0, spacing: SPACING, head,
-    length: 0, score: 0, best: options.best ?? 0, heat: 0, colours, fruit: null, press,
+    length: 0, score: 0, best: options.best ?? 0, heat: 0, colours, fruit: null, treat: null, press,
   };
   let random = createRandom(options.seed), told: GameEvent[] = [], heard: GameEvent[] = [];
   let x = 0, z = 0, heading = 0, movedX = 0, movedZ = 0;
@@ -53,8 +58,13 @@ export function createRules(options: RulesOptions): Rules {
   let solid = 0;
   let owed = 0, deepFor = 0, isPressed = false, rolledFor = 0, thrownFor = 0, thrownTo = 0, edgeX = 0, edgeZ = 0, isSpared = options.spares ?? false, latelyX = 0, latelyZ = 0, eaten = 0, ids = 0, retryIn = 0, ending = 0;
   let hot = 0, sinceBite = Infinity, hasPassed = false;
+  /** What fruits have given, which is what makes longer and faster. */
+  let fed = 0;
+  /** The treat: its colour, since when it lies there, how much slower it melts, and for how long a place is still looked for. */
+  let sweet = 0, treatAge = 0, slower = 1, treatDue = 0, isLearning = options.learns ?? false;
+  const treat: Writable<Fruit> = { id: 0, x: 0, z: 0, colour: 0, rare: false, ...treatAt(0) };
 
-  const speedNow = () => start.speed + (pace.top - start.speed) * (1 - Math.exp(-truth.score / pace.over));
+  const speedNow = () => start.speed + (pace.top - start.speed) * (1 - Math.exp(-fed / pace.over));
 
   function layOut(): void {
     // As if it had swum here: straight, or to and fro if it is long.
@@ -120,13 +130,23 @@ export function createRules(options: RulesOptions): Rules {
     told.push({ kind: "fruit", fruit: truth.fruit });
   }
 
-  function findPlace(): void {
-    const radius = FRUIT.radii[eaten % FRUIT.radii.length]!;
+  /** Where the body is, x and z in turn, and how far it is to everywhere. */
+  function lookAround(): { body: number[]; room: Room } {
     const body: number[] = [];
     const every = Math.round(0.5 / FINE);
     for (let i = 0; i * FINE < truth.length + 1 && i < trail.count; i += every) body.push(trail.x(i), trail.z(i));
     // What lies right behind the head must not lock it in.
-    const { far, x: cellX, z: cellZ } = measureRoom(dish, body.slice(6), 0.95, x, z);
+    return { body, room: measureRoom(dish, body.slice(6), 0.95, x, z) };
+  }
+  function nearest(body: readonly number[], px: number, pz: number): number {
+    let near = Infinity;
+    for (let i = 0; i < body.length; i += 2) near = Math.min(near, Math.hypot(body[i]! - px, body[i + 1]! - pz));
+    return near;
+  }
+
+  function findPlace(): void {
+    const radius = FRUIT.radii[eaten % FRUIT.radii.length]!;
+    const { body, room: { far, x: cellX, z: cellZ } } = lookAround();
     // The first ones lie in the open and near by, later ones wherever there is room.
     const ease = Math.max(0, 1 - eaten / 12), [least, most] = eaten < 5 ? FRUIT.near : FRUIT.far;
     for (const strict of [1, 0.6, 0.25, 0]) {
@@ -138,16 +158,73 @@ export function createRules(options: RulesOptions): Rules {
         if (Math.abs(wrap(Math.atan2(pz - z, px - x) - heading)) > Math.PI - 1.6 * ease * strict) continue;
         if (fromEdge(dish, px, pz) < radius + 0.3 + (FRUIT.inside + 0.6 * ease) * strict) continue;
         if (taken.some((part) => isUnder(part, px, pz, radius + 0.2))) continue;
-        const clear = radius + 0.5 + (0.35 + 0.6 * ease) * strict;
-        let isFree = true;
-        for (let i = 0; i < body.length && isFree; i += 2) isFree = Math.hypot(body[i]! - px, body[i + 1]! - pz) >= clear;
-        if (isFree) choices.push(cell);
+        if (truth.treat && Math.hypot(treat.x - px, treat.z - pz) < radius + TREAT.radius + TREAT.apart * strict) continue;
+        if (nearest(body, px, pz) >= radius + 0.5 + (0.35 + 0.6 * ease) * strict) choices.push(cell);
       }
       if (!choices.length) continue;
       const cell = choices[Math.floor(random() * choices.length)]!;
       return serve(cellX(cell), cellZ(cell));
     }
     retryIn = 0.15;
+  }
+
+  /** Drops a treat on the far side, beside the own body or near an edge, wherever one gets to and away from again. Tells whether there was such a place. */
+  function dropTreat(): boolean {
+    const { radius, first } = TREAT, { body, room } = lookAround(), [least, most] = isLearning ? first.far : TREAT.far, { fruit } = truth;
+    const choices: { cell: number; near: number; inside: number }[] = [];
+    for (let cell = 0; cell < room.far.length; cell++) {
+      const swim = room.far[cell]!, px = room.x(cell), pz = room.z(cell);
+      if (swim < least || swim > most) continue;
+      const inside = fromEdge(dish, px, pz) - radius, near = nearest(body, px, pz) - radius - 0.5;
+      if (inside < TREAT.inside || near < TREAT.clear) continue;
+      if (fruit && Math.hypot(fruit.x - px, fruit.z - pz) < radius + fruit.radius + TREAT.apart) continue;
+      if (taken.some((part) => isUnder(part, px, pz, radius + 0.2)) || openAround(room, px, pz) < TREAT.open) continue;
+      choices.push({ cell, near, inside });
+    }
+    if (!choices.length) return false;
+    const easy = ({ cell, near, inside }: (typeof choices)[number]) => near > first.clear && inside > first.inside && Math.abs(wrap(Math.atan2(room.z(cell) - z, room.x(cell) - x) - heading)) < first.turn;
+    const tempting = [({ near }: (typeof choices)[number]) => near < TREAT.beside, ({ inside }: (typeof choices)[number]) => inside < TREAT.beside, ({ cell }: (typeof choices)[number]) => room.far[cell]! > TREAT.away];
+    const wanted = choices.filter(isLearning ? easy : tempting[Math.floor(random() * tempting.length)]!), from = wanted.length ? wanted : choices;
+    const { cell } = from[Math.floor(random() * from.length)]!;
+    slower = isLearning ? first.slower : 1;
+    isLearning = false;
+    treatAge = -TREAT.drops;
+    Object.assign(treat, { id: ++ids, x: room.x(cell), z: room.z(cell), colour: sweet });
+    truth.treat = treat;
+    Object.assign(treat, treatAt(treatAge / slower));
+    told.push({ kind: "treat", fruit: asNow() });
+    return true;
+  }
+  /** Which part of what lies around a place the snake can get to. */
+  function openAround(room: Room, px: number, pz: number): number {
+    const PLACES = 24;
+    let open = 0;
+    for (let i = 0; i < PLACES; i++) {
+      const angle = (2 * Math.PI * i) / PLACES, far = i % 2 ? TREAT.around : 0.6 * TREAT.around, ax = px + far * Math.cos(angle), az = pz + far * Math.sin(angle);
+      if (fromEdge(dish, ax, az) > 0.5 && room.far[room.at(ax, az)]! < Infinity) open++;
+    }
+    return open / PLACES;
+  }
+
+  /** It as it is now, for whoever is told of it. */
+  const asNow = (): Fruit => ({ ...treat, treat: { ...treat.treat! } });
+
+  function enjoy(): void {
+    if (treatDue > 0 && !truth.treat) {
+      const before = Math.floor(treatDue / 0.25);
+      treatDue -= TICK;
+      if (Math.floor(treatDue / 0.25) !== before && dropTreat()) treatDue = 0;
+    }
+    if (!truth.treat) return;
+    treatAge += TICK;
+    Object.assign(treat, treatAt(treatAge / slower));
+    if (treatAge >= TREAT.melts * slower) {
+      truth.treat = null;
+      told.push({ kind: "melted", fruit: asNow() });
+    } else if (treatAge >= 0 && Math.hypot(treat.x - x, treat.z - z) <= treat.radius + FRUIT.reach) {
+      truth.treat = null;
+      swallow(asNow(), treat.treat!.worth, 0);
+    }
   }
 
   function isUnder({ left, top, right, bottom }: Taken, px: number, pz: number, around: number): boolean {
@@ -277,10 +354,19 @@ export function createRules(options: RulesOptions): Rules {
       return;
     }
     if (Math.hypot(fruit.x - x, fruit.z - z) > fruit.radius + FRUIT.reach) return;
-    truth.score += fruit.big ? FRUIT.bigWorth : FRUIT.worth;
+    const worth = fruit.big ? FRUIT.bigWorth : FRUIT.worth;
     eaten++;
-    lumps.unshift({ at: 0, radius: fruit.big ? LUMP.big : LUMP.radius, colour: fruit.colour, big: fruit.big });
+    fed += worth;
     truth.fruit = null;
+    swallow(fruit, worth, worth);
+    findPlace();
+    if (eaten % FRUIT.radii.length === TREAT.after) treatDue = TREAT.looks;
+  }
+
+  /** Down it goes. It is worth so much, and makes longer by `gain`. */
+  function swallow(fruit: Fruit, worth: number, gain: number): void {
+    truth.score += worth;
+    lumps.unshift({ at: 0, radius: fruit.big ? LUMP.big : LUMP.radius, colour: fruit.colour, big: fruit.big, gain });
     told.push({ kind: "gulp", fruit });
     if (sinceBite < HEAT.within) hot = Math.min(HEAT.steps, Math.round(hot) + 1);
     sinceBite = 0;
@@ -288,7 +374,6 @@ export function createRules(options: RulesOptions): Rules {
       hasPassed = true;
       told.push({ kind: "best" });
     }
-    findPlace();
   }
 
   function cool(): void {
@@ -307,7 +392,7 @@ export function createRules(options: RulesOptions): Rules {
     const quick = Math.max(LUMP.pace * speed, truth.length / LUMP.atMost);
     for (const lump of lumps) lump.at += quick * TICK;
     while (lumps.length && lumps.at(-1)!.at >= truth.length) {
-      const { colour, big } = lumps.pop()!, gain = big ? FRUIT.bigWorth : FRUIT.worth;
+      const { colour, big, gain } = lumps.pop()!;
       arrive(truth.length, truth.length + gain);
       truth.length += gain;
       for (let i = 0; i < gain; i++) colours.push(colour);
@@ -322,7 +407,7 @@ export function createRules(options: RulesOptions): Rules {
   function finish(): void {
     const { score, best } = truth, isBest = score > best;
     truth.phase = "over";
-    truth.fruit = null;
+    truth.fruit = truth.treat = null;
     truth.best = Math.max(best, score);
     told.push({ kind: "over", score, isBest, missing: Math.max(0, best - score + 1) });
   }
@@ -347,13 +432,15 @@ export function createRules(options: RulesOptions): Rules {
     truth.count = count;
   }
 
-  function restart(seed: number, go: boolean): void {
+  function restart(seed: number, go: boolean, colour = sweet): void {
     random = createRandom(seed);
     layOut();
     truth.phase = (go ? "running" : "waiting") satisfies GamePhase;
     truth.length = solid = firstLength;
-    truth.score = firstLength - start.length;
-    truth.fruit = null;
+    truth.score = fed = firstLength - start.length;
+    truth.fruit = truth.treat = null;
+    sweet = colour;
+    treatDue = 0;
     lumps.length = colours.length = 0;
     for (let i = 0; i < firstLength; i++) colours.push(i < start.length ? FRUIT.colours : Math.floor(random() * FRUIT.colours));
     owed = deepFor = eaten = retryIn = movedX = movedZ = 0;
@@ -370,6 +457,7 @@ export function createRules(options: RulesOptions): Rules {
     arrive(0, firstLength);
     if (firstLength === start.length) serve(x + Math.cos(heading) * FRUIT.first, z + Math.sin(heading) * FRUIT.first);
     else findPlace();
+    if (options.treated) dropTreat();
     show();
   }
 
@@ -387,6 +475,7 @@ export function createRules(options: RulesOptions): Rules {
           move(speed, !!wish);
           if (truth.phase !== "running") continue;
           eat();
+          enjoy();
           cool();
           digest(speed);
         } else if (truth.phase === "bitten" && (ending -= TICK) <= 0) finish();
