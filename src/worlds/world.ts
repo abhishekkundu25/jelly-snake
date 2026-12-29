@@ -33,8 +33,8 @@ export interface Look {
   readonly ground: Ground;
   /** One for each colour that is a fruit, and that of the rainbow at the end. */
   readonly fruits: readonly FruitRecipe[];
-  /** What drops in now and then and melts: how it is made, and which of the juices it is, in the order of `Fruit.colour`. */
-  readonly treat?: { readonly recipe: FruitRecipe; readonly colour: number };
+  /** What drops in now and then and melts: how it is made, and which of the juices it runs down into, in the order of `Fruit.colour`. */
+  readonly treat: { readonly recipe: FruitRecipe; readonly kinds: Kinds; readonly colour: number };
   /** Fruits of its own, beside those in src/picture/kinds.ts. */
   readonly kinds?: Kinds;
   /** How the snake is marked beside the juice that runs in it: at most two, the first one below. */
@@ -46,6 +46,9 @@ export interface Look {
   /** Of the page, for each mood. */
   readonly ink: readonly Ink[];
 }
+
+/** What a family makes. Its treat comes in beside, since that needs the juices as they are in the end. */
+export type Bare = Omit<Look, "treat">;
 
 /** As CSS: the letters, the light around them that keeps them readable, and the ground, for the bars that a phone shows around the page. */
 export interface Ink { readonly letters: string; readonly halo: string; readonly bar: string }

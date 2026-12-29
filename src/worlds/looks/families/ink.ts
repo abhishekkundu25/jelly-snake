@@ -1,7 +1,7 @@
 import paper from "../../../picture/grounds/paper.glsl?raw";
 import { mixed } from "../../../picture/kinds";
 import type { Mood } from "../../../picture/moods";
-import type { FruitRecipe, Look, Mark } from "../../world";
+import type { Bare, FruitRecipe, Mark } from "../../world";
 import { juice, type Rgb } from "../colour";
 import { dice, type Dice } from "../dice";
 import { mended, type Tone } from "../mend";
@@ -53,7 +53,9 @@ function fruitsOf(chance: Dice, box: Box, tones: readonly Tone[], isFirst: boole
   });
 }
 
-export function ink(seed: number): Look {
+export { treat } from "../treats/ink";
+
+export function ink(seed: number): Bare {
   const chance = dice(seed + 33), rare = seed !== 0 && chance.next() < 0.02, drawing = seed === 0 ? 0 : Math.floor(chance.next() * DRAWINGS.length), later = LATER.map((moods) => (seed === 0 ? moods[0]! : chance.pick(moods)));
   const [L, C, hue] = seed === 0 ? PAPERS[0]! : chance.pick(PAPERS), start = rare ? later.pop()! : moodOf([L + chance.sway(0.006), C, hue], DAY, AIR, 0.47), moods = rare ? [start, later[0]!, later[1]!, later[2]!, LATER[3]![0]!] : [start, ...later];
   const box = seed === 0 ? BOXES[0]! : chance.pick(BOXES), wanted = box.map(([[name, L, C, hue]], i): Tone => (i === 6 ? (rare ? GILT : [name, L, C, hue]) : [name, L + chance.sway(0.02), C, hue + chance.sway(7)]));

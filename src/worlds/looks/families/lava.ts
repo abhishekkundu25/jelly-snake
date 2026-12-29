@@ -1,6 +1,6 @@
 import embers from "../../../picture/grounds/embers.glsl?raw";
 import type { Mood } from "../../../picture/moods";
-import type { FruitRecipe, Look, Mark } from "../../world";
+import type { Bare, FruitRecipe, Mark } from "../../world";
 import { juice, type Rgb } from "../colour";
 import { dice } from "../dice";
 import { mended, type Tone } from "../mend";
@@ -49,7 +49,9 @@ const CHORDS: readonly (readonly Flavour[])[] = [
 ];
 const GREEN: Rgb = [0.12, 0.40, 0.07], TWIG: Rgb = [0.30, 0.17, 0.08];
 
-export function lava(seed: number): Look {
+export { treat } from "../treats/lava";
+
+export function lava(seed: number): Bare {
   const chance = dice(seed + 23), rare = seed !== 0 && chance.next() < 0.02, first = rare ? BLUE : seed === 0 ? HEARTHS[0]! : chance.pick(HEARTHS), lights = 0.02;
   const hues = (a: Hearth, b: Hearth): boolean => Math.abs(((a.ground[2] - b.ground[2] + 540) % 360) - 180) > 30;
   const moods = [first, ...chance.row(HEARTHS, 3, first, hues), LAST].map(({ ground: [L, C, hue], lamp, room, below }): Mood => ({ ...moodOf([L + chance.sway(0.012), C, hue + chance.sway(6)], lamp, room, 0.16), below }));

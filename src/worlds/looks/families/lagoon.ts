@@ -1,6 +1,6 @@
 import sand from "../../../picture/grounds/lagoon.glsl?raw";
 import type { Mood } from "../../../picture/moods";
-import type { FruitRecipe, Look, Mark } from "../../world";
+import type { Bare, FruitRecipe, Mark } from "../../world";
 import { cut, juice, type Rgb } from "../colour";
 import { dice, type Dice } from "../dice";
 import { mended, type Tone } from "../mend";
@@ -54,7 +54,9 @@ function fruitsOf(chance: Dice, plate: Plate, isFirst: boolean): FruitRecipe[] {
   });
 }
 
-export function lagoon(seed: number): Look {
+export { treat } from "../treats/lagoon";
+
+export function lagoon(seed: number): Bare {
   const chance = dice(seed + 31), rare = seed !== 0 && chance.next() < 0.02, first = seed === 0 ? BAYS[0]! : chance.pick(BAYS);
   const night = bay("phosphor night", [0.235, 0.060, 235], [0.55, 0.85, 1.05], 0.8, 0, [2.8, 2.8, 2.8], [0.65, 0.95, 1.10]), start = rare ? night : first, [L, C, hue] = start.ground;
   const opening: Mood = moodOf([L + chance.sway(0.01), C, hue + chance.sway(7)], start.lamp, start.room, rare ? 0.20 : 0.44);

@@ -176,7 +176,7 @@ function begin(now: number): boolean {
     begun(ask.since);
     return true;
   }
-  rules.restart(roundSeed(), true, world.look.treat!.colour);
+  rules.restart(roundSeed(), true, world.look.treat.colour);
   return true;
 }
 
@@ -193,7 +193,7 @@ function begun(since: number): void {
   if (!stays) washOver(take(coming), true);
   if (isEarly || aspectNow() !== aspect) rules = newRules();
   hand.fresh(since);
-  rules.restart(roundSeed(), true, world.look.treat!.colour);
+  rules.restart(roundSeed(), true, world.look.treat.colour);
   journey.played(world.family);
   if (!isLook) writeWorlds(journey.worlds);
   if (stays && !isWashing) return;

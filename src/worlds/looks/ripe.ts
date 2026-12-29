@@ -1,4 +1,4 @@
-import type { Look } from "../world";
+import type { Bare, Look } from "../world";
 import { even } from "./colour";
 
 /** Which hues (OKLCH, in degrees, below 0 for what lies before red) a real fruit can have. Nobody wants to eat a blue pear. */
@@ -31,7 +31,7 @@ export function isRaw(colours: Look["colours"]): boolean {
 /** How far a juice may move from where its fruit was chosen, to be told from the others. */
 const STEP = 20;
 /** Whether all fruits still look ripe after their juices were moved apart. The last one has all colours. */
-export const staysRipe = ({ fruits, colours }: Look): boolean => fruits.slice(0, colours.length - 1).every(({ kind }, i) => {
+export const staysRipe = ({ fruits, colours }: Bare): boolean => fruits.slice(0, colours.length - 1).every(({ kind }, i) => {
   const [r, g, b] = colours[i]!.absorb, [light, x, y] = even([Math.exp(-r), Math.exp(-g), Math.exp(-b)]), hue = (Math.atan2(y, x) * 180) / Math.PI;
   return light <= (PALEST[kind] ?? 1) && [-STEP, 0, STEP].some((off) => isRipe(kind, hue + off));
 });

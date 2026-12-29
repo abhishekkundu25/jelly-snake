@@ -1,6 +1,6 @@
 import { COLOURS } from "../../../picture/colours";
 import { MOODS, TO_LAMP, WALL, WINDOW, type Mood } from "../../../picture/moods";
-import type { FruitRecipe, Look } from "../../world";
+import type { Bare, FruitRecipe } from "../../world";
 import { cut, juice, type Rgb } from "../colour";
 import { dice, type Dice } from "../dice";
 import { mended, type Tone } from "../mend";
@@ -78,7 +78,9 @@ function fruitsOf(chance: Dice, { juices, rare }: Basket): FruitRecipe[] {
   });
 }
 
-export function orchard(seed: number): Look {
+export { treat } from "../treats/orchard";
+
+export function orchard(seed: number): Bare {
   const jelly = { deep: 1.8, murk: 0.8, cloud: 0.42, glow: 0 };
   // As it was before there were worlds.
   if (seed === 0) return {

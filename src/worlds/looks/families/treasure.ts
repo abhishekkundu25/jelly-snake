@@ -1,6 +1,6 @@
 import velvet from "../../../picture/grounds/velvet.glsl?raw";
 import type { Mood } from "../../../picture/moods";
-import type { FruitRecipe, Look, Mark } from "../../world";
+import type { Bare, FruitRecipe, Mark } from "../../world";
 import { juice, type Rgb } from "../colour";
 import { dice, type Dice } from "../dice";
 import { mended, type Tone } from "../mend";
@@ -47,7 +47,9 @@ function fruitsOf(chance: Dice, casket: Casket, tones: readonly Tone[], isFirst:
   });
 }
 
-export function treasure(seed: number): Look {
+export { treat } from "../treats/treasure";
+
+export function treasure(seed: number): Bare {
   const chance = dice(seed + 47), rare = seed !== 0 && chance.next() < 0.035, first = seed === 0 ? CLOTHS[0]! : chance.pick(CLOTHS), lights = rare ? HOARD : LIGHTS;
   const far = (a: Cloth, b: Cloth): boolean => Math.abs(((a.ground[2] - b.ground[2] + 540) % 360) - 180) > 50;
   // Red gems are lost on red cloth with gold on it.

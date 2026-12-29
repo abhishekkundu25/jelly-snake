@@ -11,14 +11,16 @@ const [name, commit] = process.argv.slice(2).filter((one) => !one.includes("="))
 if (!name) throw new Error("Which name?");
 process.chdir(new URL("..", import.meta.url).pathname);
 const from = resolve(".builds/perf/source", name), out = resolve(".builds/perf", name);
-const OWN = ["src/body", "src/juice", "src/picture", "src/worlds", "src/page", "src/sw.js", "index.html", "vite.config.ts"];
+/** Of the rules only what a treat is, for the moments with one. Nothing else in there has changed. */
+const ALONG = ["src/rules/numbers.ts", "src/rules/treat.ts"];
+const OWN = ["src/body", "src/juice", "src/picture", "src/worlds", "src/page", "src/sw.js", "index.html", "vite.config.ts", ...ALONG];
 for (const folder of [from, out]) rmSync(folder, { recursive: true, force: true });
 mkdirSync(from, { recursive: true });
 const take = (what, paths = []) => execFileSync("sh", ["-c", 'commit=$1; to=$2; shift 2; git archive "$commit" "$@" | tar -x -C "$to"', "sh", what, from, ...paths]);
 take(option("base", "84edd1e"));
 for (const path of OWN) {
   rmSync(`${from}/${path}`, { recursive: true, force: true });
-  if (!commit) cpSync(path, `${from}/${path}`, { recursive: true });
+  if (!commit && existsSync(path)) cpSync(path, `${from}/${path}`, { recursive: true });
 }
 // Not all of them were there from the start.
 if (commit) take(commit, OWN.filter((path) => execFileSync("git", ["ls-tree", commit, "--", path]).length));

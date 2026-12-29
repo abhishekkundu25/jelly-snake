@@ -573,6 +573,10 @@ void main() {
   if (GLOW > 0.0) wet *= 1.0 - (0.55 + 0.33 * uLit) * flat_;
   else if (uLit > 0.0) wet *= 1.0 - 0.8 * smoothstep(0.9, 0.3, vHeight);
 #endif
+#ifdef PIECE
+  // Light that runs over what calls to be eaten.
+  light += (1.0 - vDye.a) * uLampColor * (0.16 + 0.30 * smoothstep(0.2, 0.9, dot(normal, uToLamp))) * mix(vec3(1.0), exp(-0.3 * absorbOf(vDye.rgb)), 0.4);
+#endif
   vec3 off = reflect(view, skinNormal);
   float share = fresnel(max(-dot(view, skinNormal), 0.0), IOR);
 #if !defined(SNAKE) && !defined(PIECE)

@@ -46,7 +46,7 @@ function* making(recipe: FruitRecipe, { dye: own }: Colour, kinds?: Kinds, melts
 }
 
 /** A piece as it is drawn: with a model if it is a fruit. */
-export type Dressed = Piece & { readonly model?: Model; /** How it is turned, squashed and stretched, and where its middle is. */ readonly turn?: readonly number[]; readonly middle?: readonly number[]; /** Instead of that of the model, and which of them it is: it gets wetter as it melts. */ readonly finish?: Uint8Array; readonly step?: number };
+export type Dressed = Piece & { readonly model?: Model; /** How it is turned, squashed and stretched, and where its middle is. */ readonly turn?: readonly number[]; readonly middle?: readonly number[]; /** Instead of that of the model, and which of them it is: it gets wetter as it melts. */ readonly finish?: Uint8Array; readonly step?: number; /** How much light runs over each point, 255 for none. */ readonly shine?: Uint8Array };
 
 /** Turns the ball that the body moves into a fruit that anybody knows, squashed and stretched just as that. */
 export class Fruits {
@@ -60,9 +60,9 @@ export class Fruits {
   private readonly weight = [1, 1, 1];
 
   /** One for each colour, and the rainbow at the end. */
-  enter(recipes: readonly FruitRecipe[], colours: readonly Colour[], treat: NonNullable<Look["treat"]>, kinds?: Kinds): void {
+  enter(recipes: readonly FruitRecipe[], colours: readonly Colour[], treat: Look["treat"], kinds?: Kinds): void {
     this.recipes = [...recipes, treat.recipe], this.models = [];
-    this.steps = [...recipes.map((recipe, i) => making(recipe, colours[i % (colours.length - 1)]!, kinds)), making(treat.recipe, colours[treat.colour]!, kinds, true)];
+    this.steps = [...recipes.map((recipe, i) => making(recipe, colours[i % (colours.length - 1)]!, kinds)), making(treat.recipe, colours[treat.colour]!, treat.kinds, true)];
   }
 
   /** Goes one step ahead with what nobody has seen yet. */
@@ -97,7 +97,7 @@ export class Fruits {
     soft!.melt(part, clock);
     const { turn, ...shown } = this.turn(piece, own, soft), low = soft!.sunk(part), middle = shown.middle!;
     // What stands in it sinks down with it.
-    return { ...shown, turn: turn!.map((v, i) => (Math.floor(i / 3) === 1 ? v * low : v)), middle: middle.map((v, k) => (k < 3 ? v + turn![3 + k]! * (low - 1) : v)), finish: soft!.finish, step: soft!.step };
+    return { ...shown, turn: turn!.map((v, i) => (Math.floor(i / 3) === 1 ? v * low : v)), middle: middle.map((v, k) => (k < 3 ? v + turn![3 + k]! * (low - 1) : v)), finish: soft!.finish, step: soft!.step, shine: soft!.shine };
   }
 
   private turn({ id, colour, position }: Piece, own: Model, from: { readonly position: Float32Array; readonly normal: Float32Array } = own): Dressed {

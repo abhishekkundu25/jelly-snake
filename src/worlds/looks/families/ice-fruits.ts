@@ -1,34 +1,8 @@
 // What one eats at the ice bar: lollies, sorbet, frozen berries, and fruit in clear cubes.
 import { blueberries, boxy, cherries, citrus, grapes, half, ICE, mixed, PITH, raspberry, slice, spun, strawberry, vivid, WHITE, WOOD } from "../../../picture/fresh";
+import { LEAN, lolly, scoop, wafer } from "../../../picture/frozen";
 import { CREAM, LEAF, smooth, TURN, type Asked, type Built, type Kinds } from "../../../picture/kinds";
-import { Shape, type Paint, type Point } from "../../../picture/shape";
-
-const LEAN = -0.95;
-
-/**
- * An ice lolly that lies there with its stick to the lower right. `paint` is asked with how far up it goes, from -1 at the stick to 1, and how
- * far across, both as one sees them.
- */
-function lolly(jelly: Shape, plant: Shape, paint: (along: number, across: number, isTop: boolean) => Paint, { wide = 0.68, high = 0.40, long = 1.12, grooves = 0.10, bite = false } = {}): void {
-  const turn = spun(LEAN), MIDDLE = -1 + high;
-  const side = (a: number): number => (a > 0.38 ? Math.sqrt(Math.max(0, 1 - ((a - 0.38) / 0.62) ** 2)) : a < -0.86 ? Math.sqrt(Math.max(0, 1 - ((-0.86 - a) / 0.14) ** 2)) ** 0.8 : 1);
-  jelly.skin(72, 56, (row, round) => {
-    const a = -Math.cos(Math.PI * row), s = side(a), c = Math.cos(TURN * round), up = Math.sin(TURN * round), across = boxy(c, 0.55) * wide * s, edge = s ** 0.45;
-    const groove = up > 0 ? grooves * smooth(0.62, 0.30, a) * smooth(-0.92, -0.70, a) * (Math.exp(-(((across - 0.30) / 0.09) ** 2)) + Math.exp(-(((across + 0.30) / 0.09) ** 2))) : 0;
-    // Somebody could not wait.
-    const gone = bite ? 0.55 * Math.max(0, 1 - Math.hypot(a * long - 1.05, across - 0.42) / 0.62) : 0;
-    return turn(across * (1 - gone), MIDDLE + high * boxy(up, 0.60) * edge - groove, -a * long + 0.12 + 0.6 * gone - 0.22);
-  }, (x, y, z) => {
-    const [across, , back] = spun(-LEAN)(x, y, z);
-    return paint(-(back + 0.10) / long, across, y > MIDDLE);
-  });
-  const from = turn(0, MIDDLE - 0.05, long - 0.16), to = turn(0, MIDDLE - 0.12, long + 0.62);
-  plant.sheet(12, 10, (t, v) => {
-    // A flat stick with a round end.
-    const end = 0.135 * Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.86) / 0.14) ** 2)), [ax, , az] = spun(LEAN)(end * v, 0, 0);
-    return { at: [from[0] + (to[0] - from[0]) * t + ax, from[1] + (to[1] - from[1]) * t + 0.05 * Math.sqrt(1 - v * v), from[2] + (to[2] - from[2]) * t + az], look: [0.5 * v, 0.86, 0], colour: WOOD, vein: 1.8 };
-  });
-}
+import { Shape, type Point } from "../../../picture/shape";
 
 /** Two juices that run into each other. */
 const pop = ({ own, other, random }: Asked): Built => {
@@ -103,16 +77,6 @@ const cube = ({ own, leaf = LEAF, random }: Asked): Built => {
   return { jelly, plant: new Shape().leaf([0.05, 0.90, -0.30], -0.9, 0.72, leaf, 0.42) };
 };
 
-/** A ball of ice cream as it comes out of the spoon: with folds, and a torn hem. */
-function scoop(jelly: Shape, middle: Point, size: number, paint: Paint, random: () => number, hem = 1): void {
-  const a = TURN * random(), b = TURN * random();
-  jelly.ball(middle, (x, y, z) => {
-    const turn = Math.atan2(z, x), low = Math.exp(-(((y + 0.42) / 0.20) ** 2)), flat = 1 - y * y, grain = 0.022 * Math.sin(8 * y + 2.4 * flat * Math.sin(2 * turn + a)) + 0.012 * Math.sin(15 * y + 4 * x + 3 * z + b) + 0.010 * Math.sin(23 * x + 9 * z + a) * Math.sin(19 * z - 7 * y);
-    const out = 1 + grain + hem * low * (0.11 + 0.05 * Math.sin(7 * turn + a) + 0.03 * Math.sin(12 * turn + b));
-    return [size * x * out, size * (y < -0.45 ? -0.45 + 0.4 * (y + 0.45) : y) * (1 + 0.5 * grain), size * z * out];
-  }, { rows: 40, round: 66, paint: () => paint });
-}
-
 /** Sorbet in the shell of the fruit that it was made of. */
 const sorbet = ({ own, other, leaf = LEAF, random }: Asked): Built => {
   const jelly = new Shape();
@@ -123,15 +87,8 @@ const sorbet = ({ own, other, leaf = LEAF, random }: Asked): Built => {
 
 /** A crisp cone with two balls, lying there. */
 const cone = ({ own, other, random }: Asked): Built => {
-  const jelly = new Shape(), turn = spun(-0.72), LONG = 1.55, second = (other?.dye ?? CREAM) as Point;
-  jelly.skin(46, 64, (row, round) => {
-    const t = row, r = 0.05 + 0.56 * t ** 0.92, end = t === 1 || t === 0 ? 0 : r, a = TURN * round, net = Math.abs(Math.sin(11 * t + 4 * a)) * Math.abs(Math.sin(11 * t - 4 * a));
-    const out = end * (1 - 0.10 * net ** 0.6);
-    return turn(out * Math.cos(a), -0.38 + out * Math.sin(a), 1.50 - LONG * Math.min(t, 0.985));
-  }, (t, round) => {
-    const a = TURN * round, net = Math.abs(Math.sin(11 * t + 4 * a)) * Math.abs(Math.sin(11 * t - 4 * a));
-    return { dye: mixed([255, 208, 128], [244, 160, 72], smooth(0.05, 0.5, net)), milk: 0.85, matt: 0.5 };
-  }, { painted: (row, round) => [row, round, 0] });
+  const jelly = new Shape(), turn = spun(-0.72), second = (other?.dye ?? CREAM) as Point;
+  wafer(jelly, turn);
   const [ax, , az] = turn(0.02, 0, -0.20), [bx, , bz] = turn(0, 0, -0.86);
   const ball = (x: number, y: number, z: number, size: number, dye: Point): void => scoop(jelly, [x, y, z], size, { dye, milk: 0.92, glow: 0.24, matt: 0.6 }, random, 0.55);
   ball(ax, -0.32, az, 0.70, vivid(second, 0.6)), ball(bx, -0.26, bz, 0.66, vivid(own, 0.8));

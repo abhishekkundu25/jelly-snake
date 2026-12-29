@@ -1,6 +1,6 @@
 import space from "../../../picture/grounds/galaxy.glsl?raw";
 import type { Mood } from "../../../picture/moods";
-import type { FruitRecipe, Look, Mark } from "../../world";
+import type { Bare, FruitRecipe, Mark } from "../../world";
 import { cut, juice, type Rgb } from "../colour";
 import { dice, type Dice } from "../dice";
 import { mended, type Tone } from "../mend";
@@ -53,7 +53,9 @@ function fruitsOf(chance: Dice, basket: Basket, isFirst: boolean): FruitRecipe[]
   });
 }
 
-export function galaxy(seed: number): Look {
+export { treat } from "../treats/galaxy";
+
+export function galaxy(seed: number): Bare {
   const chance = dice(seed + 83), rare = seed !== 0 && chance.next() < 0.02, hole = sky("black hole", [0.240, 0.045, 275], [1.35, 0.60, 0.95], [0.35, 0.80, 1.45], [0.900, 0.460, 0.130]);
   const start = rare ? hole : seed === 0 ? SKIES[0]! : chance.pick(SKIES), [L, C, hue] = start.ground, room = (h: number): Rgb => [0.85 + 0.12 * Math.cos((h * Math.PI) / 180), 0.86, 0.95 - 0.10 * Math.sin((h * Math.PI) / 180)];
   const moods: Mood[] = [[start.ground, start.glow] as const, ...HOURS.map((hours) => (seed === 0 ? hours[0]! : chance.pick(hours)))].map(([[l, c, h], below], i) => {

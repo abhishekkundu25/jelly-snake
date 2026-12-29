@@ -7,6 +7,9 @@ const float GLOSS = 0.10;
 uniform sampler2D uMirror;
 uniform vec2 uScreen;
 uniform float uLoose; // 1 once the snake has let go
+uniform vec4 uCall; // where a treat lies, how large it is, and how strongly it calls
+uniform vec3 uCallDye;
+uniform vec3 uCallRing; // of the ring of light that goes out from it: how far it is, how wide and how strong
 
 void main() {
   vec3 view = normalize(vWorld - uEye);
@@ -36,5 +39,12 @@ void main() {
 #ifdef LIGHT
   light = groundLight(light, xz, key, view);
 #endif
+  if (uCall.w > 0.0) {
+    float far = distance(xz, uCall.xy) - uCall.z, ring = (far - uCallRing.x) / uCallRing.y;
+    float much = 0.55 * uCall.w * exp(-max(far, 0.0) * 1.1) + uCallRing.z * exp(-ring * ring);
+    // Pale ground turns to the colour, as bright as it is, and dark ground shines in it.
+    float bright = luminance(light);
+    light = mix(light, (0.30 + 1.05 * uCallDye) * bright, min(0.75 * much, 0.85)) + 0.16 * much * uCallDye * uLampColor * smoothstep(1.0, 0.1, bright);
+  }
   outColor = developed(light);
 }

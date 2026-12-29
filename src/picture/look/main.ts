@@ -99,10 +99,10 @@ function pose(frames: number, colour = 1, rare = false, mood = 0, big = 4): void
 async function melt(family: FamilyId, seed: number, mood: number, seconds: readonly number[], drawn: () => Promise<unknown>): Promise<void> {
   enter(family, seed);
   const { dish } = rules.truth, spacing = 1 / 16, way = Float32Array.from({ length: 400 }, (_, i) => (i % 2 ? -dish.halfDepth + 1.2 : dish.halfWidth - 1.5 - (i / 2) * spacing));
-  const fruit: Fruit = { id: 5000 + seed, x: -2.6, z: 1, radius: 0.45, colour: (look.treat!.colour + 1) % 6, big: false, rare: false }, land = 0.42;
+  const fruit: Fruit = { id: 5000 + seed, x: -2.6, z: 1, radius: 0.45, colour: (look.treat.colour + 1) % 6, big: false, rare: false }, land = 0.42;
   let next = 0;
   for (let i = 0; next < seconds.length; i++) {
-    const age = i / 60 - land, treat = age < NUMBERS.treat.melts ? { ...fruit, id: fruit.id + 1, x: 0, z: 0.4, colour: look.treat!.colour, ...treatAt(age) } : null;
+    const age = i / 60 - land, treat = age < NUMBERS.treat.melts ? { ...fruit, id: fruit.id + 1, x: 0, z: 0.4, colour: look.treat.colour, ...treatAt(age) } : null;
     const truth: Truth = { ...rules.truth, phase: "running", way, count: 200, spacing, head: { x: way[0]!, z: way[1]!, heading: 0, speed: 0 }, length: 8, colours: [6, 6, 6, 0, 1, 2, 3, 4], fruit, treat, heat: 0, press: { depth: 0, against: "none", x: 0, z: 0 } };
     const told: GameEvent[] = i === 0 ? [{ kind: "start" }, { kind: "treat", fruit: treat! }, ...(mood ? [{ kind: "place", step: mood as 1 } as const] : [])] : !treat && window.look.truth?.treat ? [{ kind: "melted", fruit: window.look.truth.treat }] : [];
     window.look.truth = truth;

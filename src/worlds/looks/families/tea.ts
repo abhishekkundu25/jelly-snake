@@ -1,6 +1,6 @@
 import tea_ from "../../../picture/grounds/tea.glsl?raw";
 import type { Mood } from "../../../picture/moods";
-import type { FruitRecipe, Look, Mark } from "../../world";
+import type { Bare, FruitRecipe, Mark } from "../../world";
 import { juice, type Rgb } from "../colour";
 import { dice, type Dice } from "../dice";
 import { mended, type Tone } from "../mend";
@@ -66,7 +66,9 @@ function fruitsOf(chance: Dice, tray: Tray, tones: readonly Tone[], isFirst: boo
   });
 }
 
-export function tea(seed: number): Look {
+export { treat } from "../treats/tea";
+
+export function tea(seed: number): Bare {
   const chance = dice(seed + 21), rare = seed !== 0 && chance.next() < 0.02, first = seed === 0 ? ROOMS[0]! : chance.pick(ROOMS);
   const snow = room("snow on blossom", WOOD, BRANCH, [0.920, 0.018, 240], [0.84, 0.86, 0.90], [0.80, 0.80, 0.90], [2.2, 2.15, 2.15], [0.98, 1.02, 1.10]), start = rare ? snow : first;
   const [L, C, hue] = start.ground, later = HOURS.map((hours) => (seed === 0 ? hours[0]! : chance.pick(hours)));

@@ -1,6 +1,6 @@
 import frost from "../../../picture/grounds/frost.glsl?raw";
 import type { Mood } from "../../../picture/moods";
-import type { FruitRecipe, Look, Mark } from "../../world";
+import type { Bare, FruitRecipe, Mark } from "../../world";
 import { juice, type Rgb } from "../colour";
 import { dice } from "../dice";
 import { mended, type Tone } from "../mend";
@@ -61,7 +61,9 @@ function lifted(mood: Mood, lights: number): Mood {
   return { ...mood, floor: mood.floor.map((v) => (1 - SHARE) * v) as unknown as Rgb, below: seen.map((v) => (SHARE * v) / lights) as unknown as Rgb };
 }
 
-export function ice(seed: number): Look {
+export { treat } from "../treats/ice";
+
+export function ice(seed: number): Bare {
   const chance = dice(seed + 11), rare = seed !== 0 && chance.next() < 0.02, lights = 0.58;
   const { bars, flavours } = seed === 0 ? MENUS[0]! : chance.pick(MENUS), chord = seed === 0 ? flavours : chance.mixed(flavours), wanted = [...chord.map(({ tone: [name, L, C, hue] }): Tone => [name, L + chance.sway(0.008), C, hue + chance.sway(2)]), SNOW];
   const taken = new Set<string>(), kindOf = ({ kinds }: Flavour): string => {

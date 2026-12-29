@@ -1,6 +1,6 @@
 import pearl from "../../../picture/grounds/pearl.glsl?raw";
 import type { Mood } from "../../../picture/moods";
-import type { FruitRecipe, Look, Mark } from "../../world";
+import type { Bare, FruitRecipe, Mark } from "../../world";
 import { even, juice, light, type Rgb } from "../colour";
 import { dice, type Dice } from "../dice";
 import { mended, type Tone } from "../mend";
@@ -48,7 +48,9 @@ const KINDS: Readonly<Record<string, Maker>> = {
   raspberry: () => ({ sugar: 0.6, leaf: GREEN }),
 };
 
-export function sweets(seed: number): Look {
+export { treat } from "../treats/sweets";
+
+export function sweets(seed: number): Bare {
   const chance = dice(seed + 7), rare = seed !== 0 && chance.next() < 0.02, first = rare ? DARK[0]! : seed === 0 ? PALE[0]! : chance.pick(PALE);
   const far = (a: Counter, b: Counter): boolean => Math.abs(((a.ground[2] - b.ground[2] + 540) % 360) - 180) > 60;
   const pale = chance.row(PALE.slice(0, 7), 2, first, far), dark = chance.mixed(DARK.slice(rare ? 1 : 0));

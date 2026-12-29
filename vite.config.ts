@@ -75,7 +75,7 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             // What only a late world draws comes with that world.
-            { name: "drawing", test: /src\/picture\/(?!grounds\/|fresh)/ },
+            { name: "drawing", test: /src\/picture\/(?!grounds\/|fresh|frozen)/ },
             { name: "solver", test: /src\/body\/module/ },
             { name: "liquid", test: /src\/juice\/wasm/ },
           ],

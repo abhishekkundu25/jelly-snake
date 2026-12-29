@@ -1,7 +1,7 @@
 import slate from "../../../picture/grounds/slate.glsl?raw";
 import type { Kinds } from "../../../picture/kinds";
 import type { Mood } from "../../../picture/moods";
-import type { FruitRecipe, Look, Mark } from "../../world";
+import type { Bare, FruitRecipe, Mark } from "../../world";
 import { cut, juice, type Rgb } from "../colour";
 import { dice, type Dice } from "../dice";
 import { mended, type Tone } from "../mend";
@@ -54,7 +54,9 @@ function fruitsOf(chance: Dice, basket: Basket, leaf: Rgb): FruitRecipe[] {
   });
 }
 
-export function midnight(seed: number): Look {
+export { treat } from "../treats/midnight";
+
+export function midnight(seed: number): Bare {
   const chance = dice(seed), rare = seed !== 0 && chance.next() < 0.02, first = seed === 0 ? NIGHTS[0]! : chance.pick(NIGHTS);
   const side = seed === 0 || chance.next() < 0.6 ? 1 : -1, slant = chance.sway(0.12);
   const far = (a: Night, b: Night): boolean => Math.abs(((a.ground[2] - b.ground[2] + 540) % 360) - 180) > 45;

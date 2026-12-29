@@ -1,6 +1,6 @@
 import leaves from "../../../picture/grounds/jungle.glsl?raw";
 import type { Mood } from "../../../picture/moods";
-import type { FruitRecipe, Look, Mark } from "../../world";
+import type { Bare, FruitRecipe, Mark } from "../../world";
 import { cut, juice, type Rgb } from "../colour";
 import { dice, type Dice } from "../dice";
 import { mended, type Tone } from "../mend";
@@ -52,7 +52,9 @@ function fruitsOf(chance: Dice, basket: Basket, leaf: Rgb, isFirst: boolean): Fr
   });
 }
 
-export function jungle(seed: number): Look {
+export { treat } from "../treats/jungle";
+
+export function jungle(seed: number): Bare {
   const chance = dice(seed + 57), rare = seed !== 0 && chance.next() < 0.02, first = seed === 0 ? GROVES[0]! : chance.pick(GROVES);
   const rain = grove("orchid rain", [0.240, 0.070, 175], [0.75, 0.95, 1.30], 0.5, [1.4, 1.5, 1.5], [3.0, 2.8, 2.9], [0.86, 0.92, 1.08]), ORCHIDS: Rgb = [0.34, 0.09, 0.26];
   const start = rare ? rain : first, [L, C, hue] = start.ground, opening: Mood = { ...moodOf([L + chance.sway(0.012), C, hue + chance.sway(6)], start.lamp, start.room, 0.24), ...(rare && { below: ORCHIDS }) };

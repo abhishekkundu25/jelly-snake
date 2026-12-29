@@ -81,6 +81,8 @@ const SOON = 500;
 /** Juice on the ground begins to flatten so many seconds after a big fruit, and lies as a film from then on. */
 const SETTLES = { from: 0.6, to: 2.1 };
 const CROWDED = 0.3;
+/** The ring of light from a treat that was eaten takes so many seconds. */
+const LAST_RING = 0.7;
 /** So many widths from the head a shy fruit begins to show its colour, and has all of it. */
 const SHY = { far: 6, near: 2.4 };
 /** So many places at most from which a picture is washed away, and how softly they run into each other, as a part of the rim. */
@@ -166,7 +168,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     uSpine: { value: spine.texture }, uSpineCount: { value: 1 }, uSkin: { value: skinColours }, uSkinWidths: { value: SKIN }, uDye: { value: dye }, uReach: { value: SKIN },
     uWave: { value: wave }, uRows: { value: 2 }, uAir: { value: air.texture }, uLumps: { value: lumpAt }, uLumpDye: { value: lumpDye }, uLumpCount: { value: 0 }, uGush: { value: gush }, uLength: { value: 1 },
     uEyes: { value: face.eyes }, uLook: { value: face.look }, uUp: { value: face.up }, uAhead: { value: face.ahead }, uLid: { value: face.lid }, uLidDye: { value: [1, 1, 1] },
-    uTurn: { value: [] as readonly number[] }, uMiddle: { value: [] as readonly number[] }, uFlood: { value: flood }, uLoose: { value: 0 }, uStain: { value: stain }, uCell: { value: 1 }, uPalette: { value: [] as readonly number[] }, uWet: { value: 0 },
+    uTurn: { value: [] as readonly number[] }, uMiddle: { value: [] as readonly number[] }, uFlood: { value: flood }, uLoose: { value: 0 }, uCall: { value: [0, 0, 1, 0] }, uCallDye: { value: [1, 1, 1] as Readonly<Triple> }, uCallRing: { value: [0, 1, 0] }, uStain: { value: stain }, uCell: { value: 1 }, uPalette: { value: [] as readonly number[] }, uWet: { value: 0 },
   } satisfies Uniforms;
 
   const shader = ({ vertex, fragment, uniforms = shared, ...options }: Partial<PassOptions> & Pick<PassOptions, "vertex" | "fragment">): Pass => gpu.pass({ vertex: `${common}\n${vertex}`, fragment: `${common}\n${fragment}`, uniforms, ...options });
@@ -295,7 +297,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     const { lamp, jelly: stuff, ground: { grain, gloss, at, more = [0, 0], inks, sheen = 0 }, marks } = look;
     ground = groundOf(look), isFloored = false;
     ({ colours } = look);
-    light.enter(look.moods), fruits.enter(look.fruits, colours, look.treat!, look.kinds), pieces.forget();
+    light.enter(look.moods), fruits.enter(look.fruits, colours, look.treat, look.kinds), pieces.forget();
     shared.uToLamp.value = normalize([...lamp.from]), spill = 0.05 + 0.8 * stuff.glow, spillLoose = 5 * stuff.glow;
     shared.uGround.value = [grain, gloss, ...more], shared.uGroundAt.value = at, shared.uSheen.value = sheen, shared.uMapped.value = ground.maps ? 1 : 0;
     if (inks) shared.uGroundInk.value = inks.flat();
@@ -324,7 +326,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
   /** The pieces as they are drawn: the fruit in its own shape. */
   const shown: Dressed[] = [];
   function showPieces(fruit: Fruit | null, treat: Fruit | null, all: SnakeBody["pieces"]): void {
-    if (treat) melting.id = treat.id, melting.part = 1 - treat.treat!.left;
+    if (treat) melting.id = treat.id, melting.part = 1 - treat.treat!.left, shared.uCallDye.value = colours[treat.colour]!.absorb.map((takes) => Math.exp(-0.8 * takes)) as unknown as Triple;
     shown.length = 0;
     for (const piece of all) {
       // Below 0 are the pieces of what was a snake.
@@ -336,12 +338,26 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     jelly[1]!.isThere = pieces.update(shown, dyeOf);
     fruits.prepare();
   }
+  /** The ground around a treat is lit in its colour, and rings of light go out from it, one after the other, the quicker the less there is left. One that is eaten sends out a last one, the larger the fresher it was. */
+  function callOut(dt: number, treat: Fruit | null): void {
+    const { uCall: { value: call }, uCallRing: { value: ring } } = shared, isThere = !!treat && treat.treat!.lands === 0;
+    if (isThere) call[0] = treat.x, call[1] = treat.z, call[2] = treat.radius, calling.part = (calling.part + dt * (0.75 + 1.1 * (1 - treat.treat!.left))) % 1, calling.last = 0;
+    else calling.part += dt / LAST_RING;
+    call[3] = Math.max(0, call[3]! + ((isThere ? 1 : 0) - call[3]!) * (1 - Math.exp(-dt * (isThere ? 9 : 5))) - (isThere ? 0 : 1e-3));
+    const { part, last } = calling, fades = Math.max(0, 1 - part);
+    ring[0] = isThere ? 2.2 * part : (3 + 9 * last) * (1 - fades ** 2);
+    ring[1] = isThere ? 0.16 + 0.22 * part : 0.3 + (0.5 + 1.1 * last) * part;
+    ring[2] = isThere ? 0.75 * fades * Math.min(1, 8 * part) * call[3]! : 0.95 * last * fades;
+    if (ring[2] > 0 && !isThere) call[3] = Math.max(call[3]!, 1e-3);
+  }
+  /** How far the ring of light is, from 0 to 1, and how strong the last one is. */
+  const calling = { part: 0, last: 0 };
   /** The treat, also while it is swallowed, and how much of it has melted. */
   const melting = { id: 0, part: 0 };
   /** The rainbow fruit, until the next one comes: it is still seen while it is swallowed. */
   let rare = 0;
 
-  function dyeOf(into: Uint8Array, at: number, { colour, position, id, model }: Dressed, i: number): void {
+  function dyeOf(into: Uint8Array, at: number, { colour, position, id, model, shine }: Dressed, i: number): void {
     const painted = model?.dye, shy = model && nearness < 1 && id !== melting.id ? fruits.shyOf(colour, id === rare) : undefined;
     if (id === rare && (!painted || painted[4 * i + 3])) {
       const turn = 0.9 * position[3 * i]! + 0.7 * position[3 * i + 1]! + 0.12 * clock * 6;
@@ -352,7 +368,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
       into[at] = own[0], into[at + 1] = own[1], into[at + 2] = own[2];
     }
     if (shy) for (let k = 0; k < 3; k++) into[at + k]! += (shy.dye[k]! - into[at + k]!) * (1 - nearness);
-    into[at + 3] = 255;
+    into[at + 3] = shine ? shine[i]! : 255;
   }
   /** How near the head is to the fruit, from 0 to 1, for those that are shy. */
   let nearness = 1;
@@ -444,10 +460,11 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     for (const event of events) {
       if (event.kind === "start") bites.length = 0, isWaving = isDressed = false, light.turn(0), face.rejoice(false);
       else if (event.kind === "gulp") {
-        const { big, rare, colour } = event.fruit;
+        const { big, rare, colour, treat } = event.fruit;
         bites.push({ at: 0, shine: big || rare ? 1.6 : 1, rare });
         face.rejoice(big);
         if (big) sinceGush = -HOLD, blow = isFeast(event.fruit) ? 2.6 : 1;
+        if (treat) calling.part = -HOLD / LAST_RING, calling.last = treat.worth / 5;
         if (big || rare) colours[colour]!.absorb.forEach((takes, k) => (flood[k] = 0.16 * Math.exp(-0.8 * takes)));
       } else if (event.kind === "melted") melting.part = 1;
       else if (event.kind === "best") startWave(2.4), flood[0] = 0.17, flood[1] = 0.11, flood[2] = 0.02;
@@ -493,7 +510,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     if (sinceGush < 0 && sinceGush + dt >= 0) shake = Math.min(1.4, blow), startWave(0.8 * blow);
     sinceGush += dt;
     const settled = Math.max(0, Math.min(1, (sinceGush - SETTLES.from) / (SETTLES.to - SETTLES.from)));
-    shared.uWet.value = Math.max(shared.uLoose.value, 1 - settled * settled * (3 - 2 * settled));
+    shared.uWet.value = Math.max(shared.uLoose.value, 1 - settled * settled * (3 - 2 * settled), shared.uCall.value[3]!);
     shared.uLength.value = truth.length;
     eye.look(0.09 * shake * Math.sin(clock * 47), 0.07 * shake * Math.sin(clock * 39));
 
@@ -503,6 +520,7 @@ export function createPicture(canvas: HTMLCanvasElement): FullPicture {
     const { fruit, head } = truth;
     nearness = fruit ? Math.max(0, Math.min(1, (SHY.far - Math.hypot(fruit.x - head.x, fruit.z - head.z)) / (SHY.far - SHY.near))) : 1;
     showPieces(fruit, truth.treat, body.pieces);
+    callOut(dt, truth.treat);
     const before = drops.version;
     jelly[2]!.isThere = drops.update(juice?.skin);
     if (juice && drops.version !== before) showStain(juice.stain);

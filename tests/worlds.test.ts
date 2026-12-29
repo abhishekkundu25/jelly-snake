@@ -60,19 +60,22 @@ test("no juices lie there like raw meat: red beside pale pink, or salmon", () =>
     expect(isRaw(lookOf(family, seed).colours), `${family} ${seed}`).toBe(false);
 }, 60_000);
 
-test("every fruit is a closed skin of about its size", { timeout: 60_000 }, () => {
+const MOST_POINTS = 10000;
+test("every fruit and every treat is a closed skin of about its size", { timeout: 60_000 }, () => {
   const seen = new Set<string>();
   for (const family of FAMILIES) for (const seed of SEEDS.slice(0, 60)) {
-    const { fruits, colours, kinds } = lookOf(family, seed);
-    fruits.forEach((recipe, i) => {
-      const name = kinds?.[recipe.kind] ? `${family} ${recipe.kind}` : recipe.kind;
+    const { fruits, colours, kinds: own, treat } = lookOf(family, seed);
+    [...fruits, treat.recipe].forEach((recipe, i) => {
+      const kinds = recipe === treat.recipe ? treat.kinds : own, name = kinds?.[recipe.kind] ? `${family} ${recipe.kind}` : recipe.kind;
       if (seen.has(name)) return;
       seen.add(name);
-      const { jelly: { position, index, seams } } = build(recipe, colours[i]!.dye, kinds), edges = new Map<string, number>();
+      const { jelly: { position, index, seams } } = build(recipe, colours[recipe === treat.recipe ? treat.colour : i]!.dye, kinds), edges = new Map<string, number>();
       expect(position.every(Number.isFinite), recipe.kind).toBe(true);
+      // What melts gets a new shape in each picture.
+      if (recipe === treat.recipe) expect(position.length / 3, `${family} treat`).toBeLessThan(MOST_POINTS);
       const most = Math.max(...position.filter((_, k) => k % 3 !== 1).map(Math.abs)), low = Math.min(...position.filter((_, k) => k % 3 === 1));
       expect(most, recipe.kind).toBeGreaterThan(0.75);
-      expect(most, recipe.kind).toBeLessThan(1.75);
+      expect(most, recipe.kind).toBeLessThan(1.8);
       expect(low, recipe.kind).toBeGreaterThan(-1.2);
       seams.forEach((to, from) => { for (let d = 0; d < 3; d++) expect(position[3 * from + d], recipe.kind).toBeCloseTo(position[3 * to + d]!, 3); });
       // Each edge is passed once in each direction.

@@ -436,7 +436,7 @@ export function createBody(): SnakeBody {
   function serve(fruit: Fruit, isFalling: boolean): void {
     const small = take();
     if (!small) return;
-    Object.assign(small, { kind: "fruit", x: fruit.x, z: fruit.z, radius: fruit.radius, turn: random() * TWO_PI, nextFright: 0 });
+    Object.assign(small, { kind: "fruit", x: fruit.x, z: fruit.z, radius: fruit.radius, turn: fruit.treat ? FEEL.treat.turned * (random() - 0.5) : random() * TWO_PI, nextFright: 0 });
     small.shown.id = fruit.id;
     small.shown.colour = fruit.colour;
     small.size.fill(fruit.radius);
@@ -484,9 +484,9 @@ export function createBody(): SnakeBody {
       return;
     }
     if (truth.treat?.id === small.shown.id) soften(small, truth.treat, dt);
-    const dx = mouthX - small.x, dz = mouthZ - small.z, far = Math.hypot(dx, dz);
+    const dx = mouthX - small.x, dz = mouthZ - small.z, far = Math.hypot(dx, dz), isTreat = truth.treat?.id === small.shown.id;
     if (truth.phase === "bitten" || truth.phase === "over") return agePiece(small, dt);
-    if (far < feel.feels && (small.nextFright -= dt) <= 0) {
+    if (!isTreat && far < feel.feels && (small.nextFright -= dt) <= 0) {
       small.nextFright = 0.07 + 0.05 * random();
       const turn = random() * TWO_PI, much = feel.fear * (1 - far / feel.feels) * (0.6 + 0.4 * random());
       for (let k = 0; k < 27; k++) {
@@ -509,16 +509,18 @@ export function createBody(): SnakeBody {
 
   /** It gets smaller as it melts, never quite still, and at last it swings as if it could not hold itself any more. */
   function soften(small: Small, { radius, treat }: Fruit, dt: number): void {
-    const { first } = small, { tremble, swings, often, last } = FEEL.treat, { left, lands } = treat!;
+    const { first } = small, { jumps, beats, swings, often, last } = FEEL.treat, { left, lands } = treat!;
     small.radius = radius;
     small.size.fill(radius);
     weighSmall(small);
     if (lands > 0) return;
-    const weak = ease(clamp(1 - left / last, 0, 1)), swing = weak * swings * Math.cos(TWO_PI * often * small.age) * dt, shake = (1 - left) * tremble * (random() < 12 * dt ? 1 : 0), turn = random() * TWO_PI;
+    const weak = ease(clamp(1 - left / last, 0, 1)), swing = weak * swings * Math.cos(TWO_PI * often * small.age) * dt, isBeat = (small.nextFright -= dt) <= 0, turn = random() * TWO_PI;
+    if (isBeat) small.nextFright = 1 / (beats[0] + (beats[1] - beats[0]) * (1 - left));
     for (let k = 0; k < 27; k++) {
       const high = Math.floor((k % 9) / 3) / 2, at = 4 * (9 * first + k);
-      V[at]! += high * (swing + shake * Math.cos(turn));
-      V[at + 2]! += high * (0.5 * swing + shake * Math.sin(turn));
+      V[at]! += high * swing;
+      V[at + 2]! += high * 0.5 * swing;
+      if (isBeat) V[at]! += high * jumps * Math.cos(turn), (V[at + 1]! += 1.6 * high * jumps), (V[at + 2]! += high * jumps * Math.sin(turn));
     }
   }
 

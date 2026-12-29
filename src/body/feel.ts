@@ -36,7 +36,7 @@ export const FEEL = {
   /** New jelly at the tail comes out within about so long. */
   grow: 0.11,
   fruit: { from: 2.6, pull: 3, feels: 3, fear: 2.6, suck: 1.9, draws: 330, swallow: 0.12, /** No more of it fits into the mouth. */ most: 0.88 },
-  /** What melts is shaken a little all the time, and swings to and fro over the last part of its life: how fast, widths a second, and how often. */
-  treat: { tremble: 0.9, swings: 26, often: 2.4, last: 0.3, sinks: 0.35 },
+  /** What melts lies there as one sees it best, turned by no more than half of `turned`. It jumps a little, so many times a second at first and at last. Over the last part of its life it also swings to and fro: how fast, widths / s², and how often. */
+  treat: { turned: 0.6, jumps: 1.5, beats: [1.1, 4.2], swings: 26, often: 2.4, last: 0.3, sinks: 0.35 },
   piece: { first: 0.03, up: [7, 13], aside: 5.5, spin: 14, life: [0.42, 0.75], swell: 0.09 },
 } as const;

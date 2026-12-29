@@ -14,10 +14,14 @@ const MOST_PIECES = 160;
 const DRIES = 0.007, DRIES_FAST = 0.09, CLEANED = 2;
 /** A big fruit gushes for so many seconds. */
 const GUSH = 0.34;
-/** A treat bursts into so many fingers of juice for what it is still worth, each so long, and they fly so fast. Of a fresh one every third is of another colour. */
-const FINGERS = [0, 4, 6, 9, 13, 21], LONG = [0, 16, 22, 34, 44, 52], FAST = [0, 0.5, 0.6, 0.75, 0.9, 1.25], OTHERS = 3;
+/** A treat bursts into so many fingers of juice for what it is still worth, each of so many particles, and they fly so fast. */
+const FINGERS = [0, 4, 6, 9, 13, 18], LONG = [0, 16, 22, 34, 42, 48], FAST = [0, 0.5, 0.6, 0.75, 0.95, 2.1];
+/** Of a fresh one every third finger is of another colour, and so many drops of all of them shoot up and rain down again far around. */
+const OTHERS = 3, RAIN = 190;
 /** A treat that melts pours so much into its puddle, about so many times a second, and so far around it. */
-const MELTS = { much: 0.44, every: 0.11, least: 0.5, most: 1.25 };
+const MELTS = { much: 1.15, early: 1.75, every: 0.07, inside: 0.45, beyond: 0.5 };
+/** It is seen so much larger than the rules count it. */
+const SEEN = 1.2;
 /** Drops that spring up around it when it lands. */
 const LANDS = 90;
 /** So far from the middle of the head juice begins, which is swollen then. */
@@ -138,7 +142,7 @@ export class Outside {
         if (big || treat) (this.held = HOLD), (this.due = 0);
         else for (let i = 0; i < 4; i++) this.spit(head, 0.35 + 0.3 * this.random(), 4 + 3 * this.random());
       } else if (event.kind === "treat") (this.hasLanded = false), (this.wasLeft = 1);
-      else if (event.kind === "melted") this.drip(event.fruit, 0);
+      else if (event.kind === "melted") this.sink(event.fruit);
     }
     if (truth.treat && truth.phase === "running") this.melt(dt, truth.treat);
     if (this.held > 0 && (this.held -= dt) <= 0) this.treat ? this.shatter(this.treat, head) : (this.gush = GUSH);
@@ -175,7 +179,7 @@ export class Outside {
 
   /** A treat lands in a ring of drops, and then runs down into its puddle, the faster the less there is left of it. */
   private melt(dt: number, fruit: Fruit): void {
-    const { kernel } = this, { x, z, radius, colour, treat } = fruit, { lands, left } = treat!;
+    const { kernel } = this, { x, z, colour, treat } = fruit, radius = SEEN * fruit.radius, { lands, left } = treat!;
     if (lands > 0) return;
     if (!this.hasLanded) {
       this.hasLanded = true, this.drips = 0;
@@ -183,32 +187,42 @@ export class Outside {
         const way = 6.28 * this.random(), far = 3 + 4.5 * this.random(), cos = Math.cos(way), sin = Math.sin(way);
         kernel.throw(this.colour(colour), 0.8, x + radius * cos, 0.15 + 0.2 * this.random(), z + radius * sin, far * cos, 4 + 5 * this.random(), far * sin);
       }
-      kernel.pour(this.colour(colour), 0.05, x, z, 0.9 * radius);
+      for (let i = 0; i < 14; i++) kernel.pour(this.colour(colour), 0.036, x + radius * Math.cos(0.45 * i), z + radius * Math.sin(0.45 * i), 0.36 + 0.16 * this.random());
     }
     if (left < 1 && (this.drips -= dt) <= 0) this.drip(fruit, left);
   }
+  /** The last of it goes down where it stood. */
+  private sink({ x, z, colour }: Fruit): void {
+    for (let i = 0; i < 5; i++) this.kernel.pour(this.colour(colour), 0.05, x + 0.3 * Math.cos(1.26 * i), z + 0.3 * Math.sin(1.26 * i), 0.55);
+  }
   /** What has run down since the last time, and a drop that falls off it. */
-  private drip({ x, z, radius, colour }: Fruit, left: number): void {
-    const { kernel } = this, way = 6.28 * this.random(), cos = Math.cos(way), sin = Math.sin(way), out = MELTS.least + (MELTS.most - MELTS.least) * (1 - left) * Math.sqrt(this.random());
-    kernel.pour(this.colour(colour), MELTS.much * (this.wasLeft - left), x + out * cos, z + out * sin, 0.45 + 0.25 * this.random());
-    if (left > 0) kernel.throw(this.colour(colour), 0.7, x + 0.95 * radius * cos, 1.1 * radius, z + 0.95 * radius * sin, 0.9 * cos, 0.8, 0.9 * sin);
+  private drip({ x, z, radius: counted, colour }: Fruit, left: number): void {
+    const { kernel } = this, radius = SEEN * counted, way = 6.28 * this.random(), cos = Math.cos(way), sin = Math.sin(way), out = radius * (MELTS.inside + (1 - MELTS.inside) * Math.sqrt(this.random())) + MELTS.beyond * (0.75 + 1.25 * (1 - left)) * (0.55 + 0.45 * Math.sin(3 * way + x) + 0.3 * Math.sin(5 * way + z));
+    kernel.pour(this.colour(colour), MELTS.much * (MELTS.early * left + 2 * (1 - left) * (1 - MELTS.early / 2)) * (this.wasLeft - left), x + out * cos, z + out * sin, 0.42 + 0.2 * this.random());
+    // Every third time a heavy drop falls off it.
+    if (this.random() < 0.34) for (let i = 0; i < 5; i++) kernel.throw(this.colour(colour), 1, x + (0.95 * radius + 0.05 * i) * cos, 1.0 * radius + 0.05 * i, z + (0.95 * radius + 0.05 * i) * sin, 1.5 * cos, 1.4, 1.5 * sin);
     this.wasLeft = left, this.drips = MELTS.every * (0.7 + 0.6 * this.random());
   }
 
   /** A treat bursts where it lay: fingers of juice to all sides, long and short in turn, and the rest splashes down below. */
   private shatter({ x, z, radius, colour, treat }: Fruit, { heading, speed }: Truth["head"]): void {
-    const { kernel } = this, { worth } = treat!, fingers = FINGERS[worth]!, turn = 6.28 * this.random(), each = Math.round(this.fine * LONG[worth]!);
+    const { kernel } = this, { worth } = treat!, fingers = FINGERS[worth]!, turn = 6.28 * this.random(), each = Math.round(this.fine * LONG[worth]!), isFresh = worth === FINGERS.length - 1;
     const own = 0.25 * speed, ownX = own * Math.cos(heading), ownZ = own * Math.sin(heading);
     for (let f = 0; f < fingers; f++) {
-      const way = turn + (6.28 * (f + 0.35 * this.random())) / fingers, cos = Math.cos(way), sin = Math.sin(way), isLong = f % 2 === 0, fast = FAST[worth]! * (isLong ? 8.5 + 3 * this.random() : 4.5 + 2 * this.random()), up = FAST[worth]! * (isLong ? 7 : 11);
-      const dye = worth === FINGERS.length - 1 && f % OTHERS === 1 ? this.colour(-1) : this.colour(colour);
+      const way = turn + (6.28 * (f + 0.35 * this.random())) / fingers, cos = Math.cos(way), sin = Math.sin(way), isLong = f % 2 === 0, fast = FAST[worth]! * (isLong ? 8.5 + 3 * this.random() : 4.5 + 2 * this.random()), up = Math.sqrt(FAST[worth]!) * (isLong ? 7.5 : 11);
+      const dye = isFresh && f % OTHERS === 1 ? this.colour(-1) : this.colour(colour);
       for (let k = 0; k < each; k++) {
         const part = 0.22 + (0.78 * (k + 1)) / each, wide = 0.42 * (1 - part) + 0.10, shake = wide * (this.random() - 0.5), out = 0.35 + 0.7 * radius * part;
-        kernel.throw(dye, 1, x + out * cos - shake * sin, 0.25 + 0.6 * part + 0.3 * (this.random() - 0.5), z + out * sin + shake * cos, ownX + fast * part * cos, up * part * (0.85 + 0.3 * this.random()), ownZ + fast * part * sin);
+        kernel.throw(dye, isFresh ? 1.4 : 1, x + out * cos - shake * sin, 0.25 + 0.6 * part + 0.3 * (this.random() - 0.5), z + out * sin + shake * cos, ownX + fast * part * cos, up * part * (0.85 + 0.3 * this.random()), ownZ + fast * part * sin);
       }
-      kernel.pour(dye, 0.004 * worth, x + 0.8 * radius * cos, z + 0.8 * radius * sin, 0.4);
+      kernel.pour(dye, 0.006 * worth, x + SEEN * radius * cos, z + SEEN * radius * sin, 0.4);
     }
-    kernel.pour(this.colour(colour), 0.02 * worth, x, z, 0.8);
+    kernel.pour(this.colour(colour), 0.03 * worth, x, z, 0.9);
+    if (isFresh) for (let i = 0; i < RAIN * this.fine; i += 3) {
+      // Three together make a drop that one sees.
+      const way = 6.28 * this.random(), far = 9 * Math.sqrt(this.random()), up = 11 + 7 * this.random(), dye = this.random() < 0.4 ? this.colour(colour) : this.colour(-1);
+      for (let k = 0; k < 3; k++) kernel.throw(dye, 1.3, x + 0.4 * Math.cos(way) + 0.07 * k, 0.9 + 0.07 * k, z + 0.4 * Math.sin(way), far * Math.cos(way), up, far * Math.sin(way));
+    }
   }
 
   /** A drop from a corner of the mouth. */

@@ -1,6 +1,6 @@
 import neon from "../../../picture/grounds/neon.glsl?raw";
 import type { Mood } from "../../../picture/moods";
-import type { FruitRecipe, Look, Mark } from "../../world";
+import type { Bare, FruitRecipe, Mark } from "../../world";
 import { juice, type Rgb } from "../colour";
 import { dice } from "../dice";
 import { mended, type Tone } from "../mend";
@@ -37,7 +37,9 @@ const CHORDS: readonly (readonly Flavour[])[] = [
 const HEADS: readonly Tone[] = [["neon rose", 0.74, 0.20, 350], ["ice blue", 0.80, 0.14, 222], ["lilac", 0.74, 0.18, 308]];
 const GREEN: Rgb = [0.07, 0.38, 0.10], TWIG: Rgb = [0.26, 0.16, 0.12];
 
-export function arcade(seed: number): Look {
+export { treat } from "../treats/arcade";
+
+export function arcade(seed: number): Bare {
   const chance = dice(seed + 37), rare = seed !== 0 && chance.next() < 0.02, first = rare ? DAWN : seed === 0 ? HALLS[0]! : chance.pick(HALLS), lights = 0.10;
   const others = chance.mixed(HALLS.filter((one) => one !== first)), last = rare ? others.pop()! : DAWN;
   const moods = [first, ...others.slice(0, 3), last].map(({ ground: [L, C, hue], one, two }): Mood => ({ ...moodOf([L + chance.sway(0.010), C, hue + chance.sway(6)], tinted(one), one, 0.18), below: two }));
