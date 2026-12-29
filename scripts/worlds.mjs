@@ -52,7 +52,7 @@ export default async ({ page, width, shoot, sheet }) => {
     await settle(), await shoot(`fruits-${family}`);
   }
   if (WHAT === "treats") {
-    const shots = [], seconds = (process.env.SECONDS_ ?? "0.03,0.9,2.6,3.9,5,5.8,6.6").split(",").map(Number), { height } = page.viewportSize(), wide = Number(process.env.WIDE ?? 0.42) * width, high = 0.62 * wide;
+    const shots = [], seconds = (process.env.AGES ?? "0.03,0.9,2.6,3.9,5,5.8,6.6").split(",").map(Number), { height } = page.viewportSize(), wide = Number(process.env.WIDE ?? 0.42) * width, high = 0.62 * wide;
     let label = "";
     await page.exposeFunction("drawn", async () => {
       await settle();

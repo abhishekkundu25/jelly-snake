@@ -36,12 +36,15 @@ export class Soft {
     this.wide = wide, this.high = top + 1;
     this.position = rest.slice(), this.normal = new Float32Array(rest.length), this.sum = new Float32Array(rest.length), this.finish = dry.slice(), this.seams = Uint32Array.from(seams), this.shine = new Uint8Array(count).fill(NO_SHINE);
     this.own = new Float32Array(7 * count);
+    const threads = Array.from({ length: THREADS }, (_, k) => ({ at: (2 * Math.PI * (k + 0.8 * chance(k))) / THREADS, wide: 0.10 + 0.09 * chance(k + 40), much: 0.6 + 0.4 * chance(k + 80), late: chance(k + 20) }));
     for (let i = 0; i < count; i++) {
       const x = rest[3 * i]!, z = rest[3 * i + 2]!, out = Math.hypot(x, z), angle = Math.atan2(z, x);
       let run = 0, late = 0;
-      for (let k = 0; k < THREADS; k++) {
-        const off = angle - (2 * Math.PI * (k + 0.8 * chance(k))) / THREADS, away = Math.atan2(Math.sin(off), Math.cos(off)) / (0.10 + 0.09 * chance(k + 40)), much = (0.6 + 0.4 * chance(k + 80)) * Math.exp(-away * away);
-        if (much > run) run = much, late = chance(k + 20);
+      for (const thread of threads) {
+        const off = angle - thread.at, away = (off - 2 * Math.PI * Math.round(off / (2 * Math.PI))) / thread.wide;
+        if (away * away > 9) continue;
+        const much = thread.much * Math.exp(-away * away);
+        if (much > run) run = much, late = thread.late;
       }
       const edge = Math.min(1, out / (0.5 * wide)), lobe = 1 + 0.28 * Math.sin(2 * angle + 1) + 0.22 * Math.sin(3 * angle + 4) + 0.14 * Math.sin(5 * angle);
       this.own.set([(rest[3 * i + 1]! + 1) / (top + 1), out, out ? x / out : 0, out ? z / out : 0, run * edge, lobe * edge, late], 7 * i);

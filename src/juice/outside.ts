@@ -15,15 +15,17 @@ const DRIES = 0.007, DRIES_FAST = 0.09, CLEANED = 2;
 /** A big fruit gushes for so many seconds. */
 const GUSH = 0.34;
 /** A treat bursts into so many fingers of juice for what it is still worth, each of so many particles, and they fly so fast. */
-const FINGERS = [0, 4, 6, 9, 13, 18], LONG = [0, 16, 22, 34, 42, 48], FAST = [0, 0.5, 0.6, 0.75, 0.95, 2.1];
+const FINGERS = [0, 4, 6, 9, 13, 18], LONG = [0, 16, 22, 34, 40, 42], FAST = [0, 0.5, 0.6, 0.75, 0.95, 2.1];
 /** Of a fresh one every third finger is of another colour, and so many drops of all of them shoot up and rain down again far around. */
-const OTHERS = 3, RAIN = 190;
+const OTHERS = 3, RAIN = 150;
 /** A treat that melts pours so much into its puddle, about so many times a second, and so far around it. */
 const MELTS = { much: 1.15, early: 1.75, every: 0.07, inside: 0.45, beyond: 0.5 };
 /** It is seen so much larger than the rules count it. */
 const SEEN = 1.2;
 /** Drops that spring up around it when it lands. */
-const LANDS = 90;
+const LANDS = 60;
+/** Once the treat is gone its puddle dries sooner than other juice: so much depth in a second, for so many seconds. Then all is as it was before it came. */
+const THIRST = 0.05, THIRSTY = 4;
 /** So far from the middle of the head juice begins, which is swollen then. */
 const SWOLLEN = 0.75;
 /** The angle between two of the eleven points of its crown. */
@@ -82,6 +84,8 @@ export class Outside {
   private drips = 0;
   private wasLeft = 1;
   private hasLanded = false;
+  /** Seconds for which it still dries sooner. */
+  private thirst = 0;
   private due = 0;
   private undrawn = 0;
   private rehearsals = REHEARSAL;
@@ -133,15 +137,16 @@ export class Outside {
       kernel.clear();
     }
     for (const event of events) {
-      if (event.kind === "start") (this.ends = false), (this.pieceCount = 0), (this.dries = DRIES), (this.cleans = CLEANED), (this.gush = this.held = 0), (this.hasLanded = false);
-      else if (event.kind === "bitten") (this.ends = true), (this.rare = truth.fruit?.rare ? truth.fruit.id : 0), (this.dries = this.cleans = 0), (this.pieceCount = 0), (this.bursts = this.fine * Math.max(16, Math.min(56, 2000 / truth.length)));
+      if (event.kind === "start") (this.ends = false), (this.pieceCount = 0), (this.dries = DRIES), (this.cleans = CLEANED), (this.gush = this.held = 0), (this.hasLanded = false), (this.thirst = 0);
+      else if (event.kind === "bitten") (this.ends = true), (this.rare = truth.fruit?.rare ? truth.fruit.id : 0), (this.dries = this.cleans = this.thirst = 0), (this.pieceCount = 0), (this.bursts = this.fine * Math.max(16, Math.min(56, 2000 / truth.length)));
       else if (event.kind === "gulp") {
         const { big, rare, colour, treat } = event.fruit;
         this.gushColour = rare ? -1 : colour;
         this.treat = treat ? event.fruit : null;
+        this.thirst = treat ? THIRSTY : big ? 0 : this.thirst;
         if (big || treat) (this.held = HOLD), (this.due = 0);
         else for (let i = 0; i < 4; i++) this.spit(head, 0.35 + 0.3 * this.random(), 4 + 3 * this.random());
-      } else if (event.kind === "treat") (this.hasLanded = false), (this.wasLeft = 1);
+      } else if (event.kind === "treat") (this.hasLanded = false), (this.wasLeft = 1), (this.thirst = 0);
       else if (event.kind === "melted") this.sink(event.fruit);
     }
     if (truth.treat && truth.phase === "running") this.melt(dt, truth.treat);
@@ -152,7 +157,8 @@ export class Outside {
       this.skin.vertices = this.skin.indices = 0;
       return;
     }
-    const changed = kernel.step(dt, this.describe(dt, body, truth.phase === "running" || truth.phase === "waiting"), this.cleans > 0 ? DRIES_FAST : this.dries);
+    const changed = kernel.step(dt, this.describe(dt, body, truth.phase === "running" || truth.phase === "waiting"), this.cleans > 0 ? DRIES_FAST : this.thirst > 0 && this.gush <= 0 ? THIRST : this.dries);
+    this.thirst -= dt;
     this.cleans -= dt;
     this.undrawn += dt;
     if (changed && (changed !== 1 || this.undrawn >= REDRAWN)) this.show();
@@ -193,6 +199,7 @@ export class Outside {
   }
   /** The last of it goes down where it stood. */
   private sink({ x, z, colour }: Fruit): void {
+    this.thirst = THIRSTY;
     for (let i = 0; i < 5; i++) this.kernel.pour(this.colour(colour), 0.05, x + 0.3 * Math.cos(1.26 * i), z + 0.3 * Math.sin(1.26 * i), 0.55);
   }
   /** What has run down since the last time, and a drop that falls off it. */

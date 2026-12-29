@@ -39,12 +39,14 @@ Everything of a family is in files of its own, so that several people can add fa
 5. **What one eats**: the kinds in `src/picture/kinds.ts` are for everybody. Own ones go into `look.kinds`, in a file beside the family (`<id>-fruits.ts`), made of `Shape` (`src/picture/shape.ts`) and the helpers that `kinds.ts` exports. Points of a skin have `dye`, `sugar`, `glow`, `milk`, `matt` (for cut faces, which would only mirror the window). A `shy` fruit shows its own colour only when the head comes near.
 6. **Juices**: sets of seven (`Tone`: how light, how strong, which hue) through `mended`, which moves them apart. Keep the strength at 0.12 or more on dark ground, or they get grey.
    A red that has to be told from a dark ground by whoever is colour blind gets lighter until it is pink, so make the ground darker rather than the cherry paler. A blue stays below the strength of a screen's. `ripe.ts` knows which hues, and how pale a red, a fruit can have, and `lookOf` throws again when the juices were moved out of that. New kinds belong in its list.
-7. At least six named variations and a rare one (`rare`, one in fifty). Seed 0 is what everybody sees first.
+7. **A treat** (`src/worlds/looks/treats/<id>.ts`), handed on by the family's file with `export { treat } from "../treats/<id>"`. It is what one would run for: creamy, wet, one clear shape from above. `like` is the juice it wants, and it gets the nearest one of this seed; whatever runs down in it is painted with that (`own`), so that sauce, drops and puddle are one. No red ones: a red splash that covers all is blood. Fewer than 10,000 points, since it gets a new shape in each picture (`src/picture/soft.ts`). Its shapes come from `poured.ts` (a sauce over a skin) and `frozen.ts` (balls, cones, lollies, sprinkles).
+8. At least six named variations and a rare one (`rare`, one in fifty). Seed 0 is what everybody sees first.
 
 Look at it, each with its own `--port`:
 ```
 WHAT=still WORLDS=lagoon:0 node scripts/picture.mjs scripts/worlds.mjs --port 5231 --query length=30 --out .builds/lagoon
 WHAT=sheet FAMILIES=lagoon ... --size 720x450      WHAT=fruits FAMILIES=lagoon ...      WHAT=contrast FAMILIES=lagoon ... --size 720x450 --ratio 1
+WHAT=treats WORLDS=lagoon:0 AGES=0.4,1.6,2.6,3.8,5.2,6.4 ...
 npx vitest run --dir tests tests/worlds.test.ts
 node scripts/perf-build.mjs new only=moments && node scripts/perf-picture.mjs new new world=lagoon:0 cost only=longest,feast,over port=5232
 ```

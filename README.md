@@ -8,6 +8,8 @@ Eat. Grow. Don't bite yourself or the edge.
 
 The snake game everybody knows, and the snake is real jelly. It swings in every bend, squashes against itself and bulges where a fruit slides through it. Every bite bursts inside, and the juice runs down the clear body and swirls into the colours of everything eaten before. The whole screen is the field, and its edges are the walls.
 
+Now and then something special drops in and melts, such as a giant ice lolly: 5 points while it is fresh, down to 1, and you don't get longer from it.
+
 There are twelve worlds, each with its own light, fruits, snake and music. They open one after the other by all the fruits you have ever eaten. One number makes everything in a round, so no visit to a world is like the last one.
 
 ## Play

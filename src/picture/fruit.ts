@@ -27,7 +27,7 @@ interface Model {
 /** A little larger than what the rules count, so that nobody misses a fruit that they seem to touch. */
 const LARGER = 1.22;
 
-/** Made in three steps of about the same length, so that no picture has to wait for all of it. */
+/** Made in three steps of about the same length, or four for what melts, so that no picture has to wait for all of it. */
 function* making(recipe: FruitRecipe, { dye: own }: Colour, kinds?: Kinds, melts = false): Generator<undefined, Model> {
   const { jelly, plant, paintOf } = build(recipe, own, kinds);
   yield;
@@ -42,6 +42,7 @@ function* making(recipe: FruitRecipe, { dye: own }: Colour, kinds?: Kinds, melts
   const grown = (list: readonly number[]): Float32Array => Float32Array.from(list, (v, i) => LARGER * v + (i % 3 === 1 ? LARGER - 1 : 0)), position = grown(jelly.position);
   const green = new Mesh().send("position", grown(plant.position), 3).send("normal", Float32Array.from(plant.normal), 3).send("green", Float32Array.from(plant.green), 4).send("place", Float32Array.from(plant.place), 3).send("index", Uint32Array.from(plant.index), 1);
   const index = Uint32Array.from(jelly.index);
+  if (melts) yield;
   return { position, normal: jelly.normals(position), index, dye, finish, green, ...(melts && { soft: new Soft(position, index, jelly.seams, finish) }), made: { position: new Float32Array(position.length), normal: new Float32Array(position.length) } };
 }
 
