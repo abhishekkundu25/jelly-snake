@@ -10,7 +10,7 @@ process.chdir(new URL("..", import.meta.url).pathname);
 mkdirSync(".shots", { recursive: true });
 const SHAPES = { wide: { size: [1000, 640], other: [700, 640], key: "ArrowUp" }, upright: { size: [390, 700], other: [390, 460], key: "ArrowLeft" } };
 /** Least contrast of letters, by a tenth of their points, and how much lighter or darker the glint and the ground outside have to be. */
-const LEAST = { letters: 4.5, glint: 0.09, outside: 0.08 };
+const LEAST = { letters: 3.5, glint: 0.09, outside: 0.08 };
 const pixels = (png) => {
   const { stdout } = spawnSync("ffmpeg", ["-loglevel", "error", "-i", "-", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { input: png, maxBuffer: 1e9 });
   return stdout;

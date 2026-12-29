@@ -162,6 +162,8 @@ for (const kind of which === "both" ? ["chromium", "webkit"] : [which]) {
     await page.waitForTimeout(10500);
     await play(page, 0);
     const isBack = await opens(page, family, 4000).then(() => true, () => false);
+    // The first moment of the last world is not for going there.
+    await page.waitForTimeout(600);
     await play(page, 0);
     await done();
     console.log(kind, family, "did not load: the game goes on,", isBack ? "and it opens once the line is back" : "BUT IT STAYS AWAY UNTIL THE PAGE IS LOADED AGAIN");

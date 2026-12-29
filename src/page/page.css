@@ -18,8 +18,8 @@ body {
 #score i { display: block; margin-top: 4px; font-style: normal; font-size: clamp(13px, 2vmin, 17px); font-weight: 600; opacity: .75 }
 .waiting #score b { visibility: hidden }
 /* The light around the number keeps an edge in the colour of the halo, or pale letters would melt into it. */
-#score.near b { text-shadow: 0 0 .05em var(--halo), 0 0 .1em var(--halo), 0 0 .25em #ffb03a, 0 0 .6em #ff8a12 }
-#score.passed b { text-shadow: 0 0 .05em var(--halo), 0 0 .1em var(--halo), 0 0 .2em #ffd23a, 0 0 .45em #ff7a12, 0 0 1em #ff7a12 }
+#score.near b { text-shadow: 0 0 .05em var(--halo), 0 0 .1em var(--halo), 0 0 .15em var(--halo), 0 0 .25em #ffb03a, 0 0 .6em #ff8a12 }
+#score.passed b { text-shadow: 0 0 .05em var(--halo), 0 0 .1em var(--halo), 0 0 .15em var(--halo), 0 0 .2em #ffd23a, 0 0 .45em #ff7a12, 0 0 1em #ff7a12 }
 
 #words { left: 0; right: 0; bottom: 7%; padding: 0 20px; text-align: center; text-wrap: balance; font-weight: 650; text-shadow: 0 0 .12em var(--halo), 0 0 .3em var(--halo), 0 0 .5em var(--halo), 0 0 .9em var(--halo) }
 #words p { margin: 0 }
